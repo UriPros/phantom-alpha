@@ -1,0 +1,81 @@
+# ---------------------------------------------------------------------------
+# Phantom Alpha .gitignore
+# Rule of thumb: git holds source, configs, docs, lockfiles and small curated
+# results. It never holds secrets, market-data caches, model weights or
+# anything large / regenerable.
+# ---------------------------------------------------------------------------
+
+# --- Secrets (the project needs none; this is defence in depth) ------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets.*
+credentials.*
+.netrc
+
+# --- Market data: caches and snapshots (regenerable, not redistributable) ---
+/data/
+*.parquet
+*.feather
+*.h5
+*.hdf5
+# Exception: the small synthetic demo dataset that ships with the package.
+!/src/phantom_alpha/demo_data/*.parquet
+!/src/phantom_alpha/demo_data/*.csv
+
+# --- Experiment outputs ------------------------------------------------------
+# Every run writes under runs/ (exploratory AND final). Nothing here is
+# committed automatically. Curated final results are copied to results/ by
+# hand, in their own commit, once the run is complete.
+/runs/
+*.log
+
+# --- Model files (Ollama keeps weights in ~/.ollama, outside the repo) -------
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.mlx
+/models/
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.python-version.local
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Notebooks (exploration only; never a source of reported results)
+.ipynb_checkpoints/
+
+# --- OS / editors ------------------------------------------------------------
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# --- Claude Code local state -------------------------------------------------
+.claude/settings.local.json
+.claude/.cc-writes/
