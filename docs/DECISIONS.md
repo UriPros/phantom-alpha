@@ -4,7 +4,7 @@ Why X and not Y, two or three lines each. Newest at the bottom. A decision that
 is later reversed is not deleted: it gets a dated note and a pointer to the entry
 that replaces it.
 
-Status of D-6 to D-16: **proposed in PLAN.md, pending Oriol's approval.**
+Status of D-6 to D-16: **approved by Oriol on 2026-11-11** together with PLAN.md.
 
 ---
 
@@ -120,3 +120,25 @@ raw output is committed.**
 The compute estimate decides how many seeds and attempts the benchmark can
 afford, so it should be evidence, not a guess. The script has no project
 dependencies so it can run before the project exists and on any other machine.
+
+**D-18 — A synthetic no-alpha control is part of the MVP (Oriol, 2026-11-11),
+built as interchangeable assets with independent days, one market per seed.**
+Real data can never tell us how often a system's "discovery" is selection luck,
+because the truth is unknown. In the control it is known. Removing only the
+planted momentum effect would not be enough: assets with different average
+returns or volatilities, or volatility regimes, leave real edges for momentum,
+inverse-volatility weighting and market timing. With identical assets and
+independent days nothing beats equal weight, so every excess is phantom. Each
+seed gets its own generated market because here, unlike on real data, seeds can
+be independent market observations. The realisations are not committed (eight
+files of about 1 MB): their content hashes are, and regeneration must match.
+Not chosen: a single realisation (all seeds would share one lucky or unlucky
+market) and shuffling the real returns (keeps the real assets' different means).
+
+**D-19 — Stop points after M1, M3 and M4; the OK after M1 means "hand-off
+received", not "metrics implemented" (Claude's reading of Oriol's rule,
+2026-11-11, to be corrected by him if wrong).**
+Oriol asked for a stop after the metrics hand-off and for M0 to M4 to be solid
+by 2026-11-16. M2 to M4 do not call the metric bodies, so waiting for the
+implementation would spend the deadline on nothing. The first milestone that
+needs working metrics is M5.

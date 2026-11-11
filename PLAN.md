@@ -1,6 +1,10 @@
 # Phantom Alpha — Plan
 
-Status: **awaiting approval. Nothing below is implemented yet.**
+Status: **approved by Oriol on 2026-11-11**, with the section 13 defaults
+accepted as written and four additions: a session priority and stop points
+(section 10), the no-alpha control moved into the MVP (sections 5.7 and 8.6),
+and beginner-friendly metrics material (M1). What is implemented so far is
+tracked in [PROGRESS.md](PROGRESS.md), not here.
 Written 2026-11-11. Design decisions referenced as (D-n) are recorded in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
@@ -34,17 +38,18 @@ the data shows.
 **MVP (this plan):** data with snapshots and splits; engine with look-ahead
 tests; baselines; metrics; DSL with hashing; random search; one local LLM agent
 with and without reflection; anonymization; multi-seed runs; frozen protocol;
-logging; `demo` and `benchmark` commands; HTML report.
+logging; a synthetic "no alpha exists" control dataset and a control run on it
+(D-18); `demo` and `benchmark` commands; HTML report.
 
 **If time runs short:** cut from the end of that list. Layer 1 rigor and the
-protocol are never cut.
+protocol are never cut. The control has its own cut order, stated in section 8.6.
 
 **Second iteration (not planned in detail here):** agents writing free Python
 executed in Docker (no network, unprivileged user, no secrets, restricted
 filesystem, CPU/memory/time limits; AST validation only as a quality filter,
 never as the security boundary), compared against the DSL track; several models;
 Deflated Sharpe Ratio with documented assumptions; Streamlit dashboard; a
-risk-free rate series; a synthetic "no alpha exists" control dataset.
+risk-free rate series.
 
 **Non-goals:** live trading, intraday data, short selling, leverage, portfolio
 optimization, any paid service.
@@ -124,7 +129,8 @@ phantom-alpha/
 ├── configs/
 │   ├── universe.toml         # tickers, date range, split boundaries
 │   ├── demo.toml             # synthetic data + mock LLM
-│   └── benchmark.toml        # model, seeds, trials, costs, selection version
+│   ├── benchmark.toml        # model, seeds, trials, costs, selection version
+│   └── control.toml          # same as benchmark.toml, on the no-alpha control datasets
 ├── docs/
 │   ├── DECISIONS.md          # why X and not Y
 │   ├── DATA.md               # source, fields, known limitations
@@ -250,6 +256,48 @@ generator, is the source of truth, because random-number streams can change
 between library versions. It contains correlated random-walk returns with
 volatility regimes and one weak planted momentum effect, documented in the
 generator, so the demo has something to find.
+
+### 5.7 Synthetic no-alpha control (D-18)
+
+A market in which we know there is nothing to find. It answers a question real
+data cannot: when a system reports a good strategy, how often is that pure
+selection luck?
+
+- **Same generator as the demo data**, called with different parameters. One
+  code path, so the control cannot differ from the demo by accident.
+- **What "no alpha" has to mean.** Switching off the planted momentum effect is
+  not enough. If assets keep different average returns or volatilities, a
+  momentum or inverse-volatility rule picks up those persistent differences, and
+  that is a real edge. If volatility comes in regimes, stepping out of the
+  market in turbulent periods is a real edge too. So in the control:
+  1. every asset has the same expected return, the same volatility and the same
+     correlation with every other asset (the assets are interchangeable);
+  2. each day's returns are drawn independently of all earlier days (no
+     momentum, no reversal, no volatility regimes), and the overnight/intraday
+     split of each day is drawn the same way.
+- **Consequence, which is the point of the design:** no rule based on the past
+  can have a higher expected Sharpe ratio than simply holding all assets in
+  equal weights. Whatever a system "discovers" beyond that is phantom alpha by
+  construction. And because we own the generator, the *true* Sharpe of any
+  strategy can be measured to any precision by running it on fresh independent
+  paths.
+- **Same shape as the real dataset:** 10 assets and the same number of trading
+  days in the research, validation and holdout splits, so the protocol runs on
+  it unchanged. The day counts are read off the real calendar once in M2 and
+  then fixed in `configs/control.toml`.
+- **One independent market per seed.** Seed `i` of every system runs on control
+  realisation `i`. On real data ten seeds are one market observation; here each
+  seed can be given its own market, so the rate is estimated over independent
+  worlds, and the systems are still compared on identical data seed by seed.
+- **Storage.** Each realisation is written through the normal snapshot store
+  (immutable, hashed, git-ignored). The expected content hash of each one is
+  committed in `configs/control.toml`; regenerating on another machine must
+  reproduce it or the loader refuses. The lockfile pins the numpy version that
+  makes this possible.
+- **Protected like real data.** The realisations used by the final control run
+  fall under the exploratory rule of section 8.3: no validation or holdout
+  number from them may be seen during development. Development uses the demo
+  dataset and control realisations generated from other seeds.
 
 ## 6. Layer 1 — engine
 
@@ -555,6 +603,44 @@ counts of invalid, failed and duplicate attempts. No claim of superiority unless
 the interval for the difference excludes zero, and the report states the number
 of comparisons made.
 
+### 8.6 The no-alpha control run (D-18)
+
+The whole protocol is run a second time, unchanged, on the control datasets of
+section 5.7: same systems, same model, same prompts, same attempt budget, same
+selection rule. One freeze manifest covers the real run and the control run, so
+nothing can be adjusted between them whichever runs first.
+
+Reported per system, in its own section of the report:
+
+- **Phantom-alpha rate (research):** the share of seeds in which the selected
+  strategy's research Sharpe is above the research Sharpe of the buy-and-hold
+  baseline (which starts in equal weights) on the same data. Every such case is a false discovery, because no
+  strategy truly beats equal weight in this market. This rate is expected to be
+  high for every system; it shows how easily a search manufactures a result.
+- **False-pass rate (holdout):** the share of seeds in which the selected
+  strategy also beats equal weight on the holdout. This measures what the
+  protocol lets through. Luck alone puts it below one half.
+- **Sharpe inflation:** the selected strategy's research Sharpe minus its true
+  Sharpe, where the true value is its mean Sharpe over 200 fresh independent
+  paths from the generator. Median and range across seeds.
+- **Reference:** random search repeated on 200 control realisations (no model
+  calls, so it costs minutes), to show how much the rates move from one random
+  market to another. Labelled as a reference, not part of the paired comparison.
+
+What it cannot show, stated in the report: with 8 seeds a rate is known only to
+about ±0.3 (exact binomial interval), so the control can reveal a large
+difference in phantom-alpha rate between systems and not a small one. A system
+that does well on real data and no worse than random search here has not been
+shown to be skilled; it has only not been shown to be fooled more easily.
+
+The definitions above are fixed now. The numbers 200 and 200 are provisional
+and frozen with the selection rule in M7.
+
+**If time runs short, in this order:** drop the 200-realisation reference; run
+the control with 4 seeds instead of 8; run it for random search only and say
+that the LLM systems were not measured. The control datasets themselves and
+their tests (M2) are not cut.
+
 ## 9. Compute budget
 
 ### 9.1 What was measured
@@ -623,6 +709,12 @@ thermal slowdown and retries. If the M6 re-measurement predicts more than 6
 hours, the first knob is seeds (8 → 6), then attempts (40 → 30). The choice is
 made before the final run, from latency alone, never from results.
 
+**The control run (section 8.6) costs the same again**: the same 960 model
+calls on the control datasets, so another 3 to 4.5 hours, run as a second
+unattended session. Total LLM time for the finished benchmark is therefore
+about 6 to 9 hours over two sessions. The real run and the control run use the
+same seeds and attempts; if one is resized, both are.
+
 Not measured yet, so stated as expectations rather than facts:
 
 - Random search, backtests, the time-matched random baseline, the bootstrap and
@@ -639,6 +731,7 @@ Not measured yet, so stated as expectations rather than facts:
 |---|---|---|---|---|
 | `phantom-alpha demo` | bundled synthetic file | mock | any laptop or the CI runner, offline | target: under 1 minute (to be measured in M9) |
 | `phantom-alpha benchmark --final` | real snapshot | local Ollama, 9B | this Mac: M2 Pro, 16 GB, plugged in | 3 to 5.5 hours (estimate above) |
+| `phantom-alpha benchmark --config configs/control.toml --final` | no-alpha control snapshots | local Ollama, 9B | same | 3 to 5.5 hours (same call count) |
 
 Practical notes for the long run: plug the laptop in; run it under
 `caffeinate -i` (a built-in macOS command that stops the machine sleeping while
@@ -651,6 +744,18 @@ command resumes from the last completed attempt.
 Each milestone ends with: tests run and output shown, a commit, a push, and
 PROGRESS.md updated, with *implemented / tested / verified* stated separately.
 
+**Priority and hand-over (set by Oriol, 2026-11-11).** M0 to M4 are to be done
+and solid by 2026-11-16, in the current sessions. M5 onward may be continued in
+later sessions by another model working from PROGRESS.md, which therefore has to
+be complete enough to start from cold: state, exact next step, open questions,
+known issues.
+
+**Stop points.** Work stops and waits for Oriol's OK after **M1** (metrics
+hand-off), after **M3** (engine) and after **M4** (DSL limits frozen). All other
+milestones continue into the next one automatically. The OK after M1 means "the
+hand-off is received and understood", not "the metrics are implemented": M2 to
+M4 do not depend on the metric bodies (D-19).
+
 ### M0 — Scaffold and tooling
 `pyproject.toml` (uv, Python 3.12 pinned, `requires-python >= 3.11`), `src/`
 layout, ruff, mypy strict, pytest, CLI stub, GitHub Actions workflow.
@@ -661,22 +766,50 @@ layout, ruff, mypy strict, pytest, CLI stub, GitHub Actions workflow.
 ### M1 — Metrics contract (hand-off to Oriol)
 Signatures, docstrings and tests with hand-computed examples for the eight
 metrics. Bodies raise `NotImplementedError`.
+
+These are Oriol's first Python written from scratch, so the material is written
+for a reader who knows C and Java and has only read Python:
+- each docstring gives the definition in words, the formula, the conventions
+  (what is annualised, which standard deviation) and one worked example with
+  small numbers; it says what the function may assume about its input;
+- each test checks one idea, has a name that says which, and shows the
+  arithmetic behind its expected value in a comment, so a failing test tells
+  him what is wrong and not only that something is;
+- tests go from the simplest case to the edge cases (empty input, a single
+  observation, zero variance, no drawdown);
+- `docs/METRICS_GUIDE.md`: the handful of Python and numpy constructs the eight
+  functions need, each next to its C or Java equivalent; a suggested order from
+  easiest to hardest; how to run one test at a time and read a failure;
+- the tests and the guide do not contain the implementations.
+
 - **Accept:** every test fails only for the reason "not implemented"; each
   expected value in the tests is derived by hand in a comment.
 - **Demo:** `uv run pytest tests/metrics -q`
+- **Stop point:** wait for Oriol's OK.
 - **Then:** Oriol implements at his pace while M2 to M4 proceed. Claude reviews
   the code when it is ready. CI shows the metrics tests as a separate job that
   stays red until they pass. M5 cannot be verified before that.
 
 ### M2 — Data
-Universe config, downloader, snapshot store, splits, synthetic demo dataset,
-cross-check against the secondary source, `docs/DATA.md`.
+Universe config, downloader, snapshot store, splits, the synthetic generator
+with its two uses (demo dataset, no-alpha control of section 5.7), cross-check
+against the secondary source, `docs/DATA.md`.
 - **Accept:** a real snapshot exists locally with a manifest; loading verifies
   both hashes; a second write to the same version is refused (test); a
   tampered file is refused (test); splits are chronological and disjoint
   (test); the cross-check report is produced and its mismatches listed.
+- **Accept, control:** the control realisations are generated, snapshotted and
+  their content hashes committed in `configs/control.toml`; regenerating gives
+  the same hashes (test); the control has the real dataset's asset count and
+  split lengths (test); statistical tests on a long generated path find what
+  the design promises and nothing else: equal means and volatilities across
+  assets, no autocorrelation in returns or in squared returns, and the planted
+  momentum effect present in the demo parameters and absent in the control
+  parameters. These are tests of the generator; no strategy is run on the
+  final control realisations.
 - **Demo:** `uv run phantom-alpha data fetch` then
-  `uv run phantom-alpha data verify <dataset_version>`
+  `uv run phantom-alpha data verify <dataset_version>`, and
+  `uv run phantom-alpha data make-control`
 
 ### M3 — Engine
 Return decomposition, features, backtester, cost model, baselines, the five
@@ -686,6 +819,7 @@ look-ahead tests of section 6.3.
   matches to 1e-12; two runs of the same backtest are bit-identical.
 - **Demo:** `uv run phantom-alpha baseline --dataset demo` (prints daily-return
   summary; metric columns appear once M1 is implemented)
+- **Stop point:** wait for Oriol's OK.
 
 ### M4 — DSL
 Spec tables, validator, canonicalizer, hashes, interpreter, sampler,
@@ -696,6 +830,8 @@ Spec tables, validator, canonicalizer, hashes, interpreter, sampler,
   reproduces the hand-coded baseline's weights exactly; the look-ahead tests of
   M3 pass on DSL strategies; the forbidden-import scan passes.
 - **Demo:** `uv run phantom-alpha dsl check examples/momentum.json`
+- **Stop point:** the DSL limits are frozen here; wait for Oriol's OK. This is
+  also the planned hand-over point to later sessions.
 
 ### M5 — Search harness and random search
 `Proposer` interface, research loop, research evaluator on truncated data,
@@ -725,28 +861,37 @@ holdout stage and ledger, exploratory/final separation.
   out of order (test); changing any frozen input changes the freeze hash
   (test); holdout in an exploratory run on real data is refused (test); no
   validation or holdout number appears in any prompt or in any file the
-  research loop reads (test over a full mock run).
+  research loop reads (test over a full mock run); a control configuration
+  gives seed `i` of every system control realisation `i` (test), and the final
+  control realisations are refused in an exploratory run exactly as real data
+  is (test).
 - **Demo:** `uv run phantom-alpha benchmark --config configs/demo.toml`
 
 ### M8 — Statistics and report
 Block bootstrap, paired bootstrap, seed variability, best-so-far curves,
-decay tables, self-contained HTML report.
+decay tables, the no-alpha control section (section 8.6), self-contained HTML
+report.
 - **Accept:** the bootstrap recovers a known Sharpe on simulated returns within
   its stated interval at the nominal rate (coverage test); on i.i.d. data the
   block bootstrap agrees with the plain one; the report builds from a run
   directory with no network access and lists invalid, failed and duplicate
-  attempts.
+  attempts; given a control run directory, the report shows per system the
+  phantom-alpha rate, the false-pass rate and the Sharpe inflation, each with
+  its interval and the number of seeds behind it, and the three quantities are
+  checked against a small hand-built run in a test.
 - **Demo:** `uv run phantom-alpha report runs/exploratory/<run_id>`
 
 ### M9 — Commands, CI demo, README, the final run
 `demo` and `benchmark` polished; CI runs the demo; README with architecture
 diagram, results, limitations and related work (including Morgan Stanley's
-AlphaLab); exploratory runs on research data; then one final run.
+AlphaLab); exploratory runs on research data; then one final run on real data
+and one control run, both under the same freeze.
 - **Accept:** `demo` finishes offline in under a minute and produces the same
-  numbers twice; CI is green; the final run completes; its results are in the
-  README exactly as produced, favourable or not.
-- **Demo:** `uv run phantom-alpha demo` and
-  `uv run phantom-alpha benchmark --config configs/benchmark.toml --final`
+  numbers twice; CI is green; the final run and the control run complete; their
+  results are in the README exactly as produced, favourable or not.
+- **Demo:** `uv run phantom-alpha demo`,
+  `uv run phantom-alpha benchmark --config configs/benchmark.toml --final` and
+  `uv run phantom-alpha benchmark --config configs/control.toml --final`
 
 ### M10 — Independent review
 A fresh read of the whole repository against this plan and CLAUDE.md. Problems
@@ -776,8 +921,10 @@ yfinance, httpx, jinja2, matplotlib. Exact versions are pinned in `uv.lock` in M
 | 9B model too slow or memory-tight on 16 GB | benchmark too long | measured now; 4B model is the fallback, decided before the final run |
 | LLM runs not exactly repeatable across Ollama versions | weaker reproducibility | log version and digest; treat seeds as samples, not as replays |
 | Metrics not implemented in time | M5 onward blocked | M1 is handed over first; everything up to M4 is independent of it |
+| The control generator hides structure nobody intended | the "nothing to find" claim is false | generator tests in M2 check means, volatilities, autocorrelation and the absence of the planted effect |
+| Work is handed to another model after M4 | drift from the plan, repeated mistakes | PROGRESS.md kept complete at every milestone; CLAUDE.md rules; stop points before the hand-over |
 
-## 13. Defaults chosen that you may want to overrule
+## 13. Defaults chosen (all eight accepted by Oriol on 2026-11-11)
 
 1. Universe of 10 asset-class ETFs from 2005 rather than a larger set from a later date.
 2. Splits 2005–2016 / 2017–2020 / 2021–2025.

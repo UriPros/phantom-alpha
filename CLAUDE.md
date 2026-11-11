@@ -57,6 +57,12 @@ must be able to defend every design decision in an interview.
 - One milestone at a time, in the order given in `PLAN.md`: implement, run the
   tests, show the output, commit, push, update `PROGRESS.md` (done / next /
   known issues) so a later session with another model can continue.
+- **Stop and wait for Oriol's OK after M1, after M3 and after M4.** Every other
+  milestone continues into the next one without asking.
+- **PROGRESS.md must be good enough to start from cold.** M5 onward may be done
+  by another model in a later session. After every milestone it states: what is
+  implemented / tested / verified, the exact next step, open questions for
+  Oriol, known issues.
 - One meaningful commit per logical step, clear message, push after each
   milestone commit. Remote: `https://github.com/UriPros/phantom-alpha` (private).
 - When something is ambiguous, choose a sensible default, record it in

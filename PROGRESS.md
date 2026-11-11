@@ -7,7 +7,11 @@ result inspected.
 
 ## Current state (2026-11-11)
 
-**Phase: planning. `PLAN.md` is awaiting Oriol's approval. No project code exists.**
+**Phase: `PLAN.md` approved by Oriol on 2026-11-11 (section 13 defaults accepted;
+no-alpha control moved into the MVP, D-18; stop points after M1, M3, M4, D-19).
+M0 is next. No project code exists yet.**
+
+Deadline that shapes the order of work: M0 to M4 done and solid by 2026-11-16.
 
 ## Done
 
@@ -23,12 +27,10 @@ result inspected.
 
 ## Next
 
-1. **Oriol:** read `PLAN.md`, especially section 13 (defaults you may want to
-   overrule) and section 9 (compute budget), and approve or change it.
-2. **After approval, M0:** scaffold (`pyproject.toml`, uv lockfile, `src/`
-   layout, ruff, mypy, pytest, CLI stub, CI workflow).
-3. **M1:** metrics signatures, docstrings and hand-computed tests, handed to
-   Oriol to implement.
+1. **M0:** scaffold (`pyproject.toml`, uv lockfile, `src/` layout, ruff, mypy,
+   pytest, CLI stub, CI workflow).
+2. **M1:** metrics signatures, docstrings, beginner-friendly hand-computed tests
+   and `docs/METRICS_GUIDE.md`, handed to Oriol to implement. **Stop point.**
 
 ## Known issues and things to remember
 
