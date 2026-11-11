@@ -23,7 +23,7 @@ Oriol's OK to start M4 (DSL).**
 | Milestone | Implemented | Tested | Verified |
 |---|---|---|---|
 | Setup: tools, models, latency measurement | yes | no automated test (one-off script) | yes: versions printed, raw latency output committed |
-| M0 scaffold and tooling | yes | yes | locally yes. **CI result not seen** (see known issues) |
+| M0 scaffold and tooling | yes | yes | locally, and in CI: green on Linux x86-64 at commit `ed7a38c` (451 tests) |
 | M1 metrics | yes: contract, 127 tests, eight bodies, `docs/METRICS.md` | yes | tests checked against 22 deliberately wrong variants, each caught (D-26) |
 | M2 data | yes | yes: 155 tests | `data fetch / verify / list / make-control / diff` run and inspected. **Not done: the independent cross-check** (D-29) |
 | M3 engine | yes: returns, four features, backtester, costs, two baselines, scoring, `baseline` command | yes: 121 engine tests (451 in total), including the five look-ahead tests of PLAN 6.3 and the hand-computed example to 1e-12 | `baseline` run on the demo and on the real data's research period; ten bugs planted in the engine one at a time, all caught (D-36); timings measured (PLAN 9.2) |
@@ -101,23 +101,19 @@ has been computed or seen by anyone.
 - **Independent cross-check of the prices** (D-29): will you download the ten
   CSV files from Stooq in your browser so the comparison can be run, or is the
   internal check against Yahoo's own adjusted close enough for the MVP?
-- **`gh` login:** see known issues.
-
 ## Known issues and things to remember
 
-- **CI has not been observed.** The workflow was pushed with action versions
-  looked up on 2026-11-11 (`actions/checkout@v7.0.1`, `astral-sh/setup-uv@v10.3.3`,
-  uv 0.13.7). If the first run fails for a reason unrelated to the code, that
-  is the first thing to check.
+- **CI is green** (read with `gh run list` on 2026-11-11, after Oriol logged
+  `gh` in): every push since M0 passed, except the M1 push, where the separate
+  `metrics` job was red on purpose (D-27) and the `checks` job passed.
 - **ruff 0.17 formats Python code blocks inside Markdown.** Markdown is
   excluded in `pyproject.toml` because it reflowed the interface sketches in
   `PLAN.md`.
 - **From Claude Code, `uv` and git writes must run outside the shell sandbox**
   (uv's cache and `.git` are outside what the sandbox may write).
-- **GitHub access:** `git push` over HTTPS works through credentials already in
-  the macOS keychain. `gh auth status` still reported "not logged in" from
-  Claude Code's shell on 2026-11-11 after Oriol said he had logged in
-  (`~/.config/gh` did not exist); to be re-checked with him.
+- **GitHub access:** `git push` over HTTPS works through the macOS keychain, and
+  `gh` is logged in (account UriPros). Both need to run outside Claude Code's
+  shell sandbox.
 - **The Ollama server is not a background service.** Start it when needed:
   `ollama serve`. The latency numbers were taken with
   `OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1`. Not needed before M6.
@@ -127,13 +123,9 @@ has been computed or seen by anyone.
   Stooq (or any other vendor) in a browser, then
   `uv run phantom-alpha data crosscheck etf10-20261111-a0f9ff85 --csv-dir <folder>`.
   The command is tested on hand-made files only.
-- **CI and the generator's hashes.** The demo and control hashes were computed
-  on this Mac (arm64). The generator was written to give identical bits on any
-  machine (D-31), but that has not been observed on the Linux CI runner yet,
-  because CI results cannot be read (next item). If
-  `test_demo_file_is_what_the_generator_produces_today` or
-  `test_control_realisations_reproduce_their_recorded_hashes` fails in CI and
-  passes locally, that assumption is wrong and needs looking at first.
+- **The generator's hashes hold on two platforms.** The demo and control hashes
+  were computed on this Mac (arm64) and are regenerated and checked by the
+  tests in CI on Linux x86-64, where they pass. This is what D-31 was for.
 - **The control run doubles the LLM time** of the finished benchmark (about 6 to
   9 hours over two sessions; PLAN 9.2). Its cut order is in PLAN 8.6.
 - **Homebrew side effects of the setup:** installing Ollama pulled in
