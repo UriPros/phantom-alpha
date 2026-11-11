@@ -21,8 +21,9 @@ def turnover(traded: NDArray[np.float64], periods_per_year: int = 252) -> float:
     Input
         `traded` is a 1-D array with one value per period: the fraction of the
         portfolio's value that was traded in that period, as reported by the
-        backtester. 0.0 means no trade; 1.0 means trades worth the whole
-        portfolio. Values are assumed to be >= 0.
+        backtester: purchases plus sales. 0.0 means no trade; 1.0 means trades
+        worth the whole portfolio (investing all the cash); replacing every
+        holding by another is 2.0. Values are assumed to be >= 0.
 
     Definition
         turnover = mean(traded) * periods_per_year
