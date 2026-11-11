@@ -1,0 +1,122 @@
+# Decisions
+
+Why X and not Y, two or three lines each. Newest at the bottom. A decision that
+is later reversed is not deleted: it gets a dated note and a pointer to the entry
+that replaces it.
+
+Status of D-6 to D-16: **proposed in PLAN.md, pending Oriol's approval.**
+
+---
+
+**D-1 — uv for the environment, not pip + venv, Poetry or conda.**
+uv creates the virtual environment, pins the Python version and writes a lockfile
+with exact versions and hashes, in one tool. Reproducibility is a requirement of
+the project, and a lockfile is the cheapest way to get it. pip alone has no
+lockfile; conda is heavier and slower than this project needs.
+
+**D-2 — Python 3.12, pinned through uv; `requires-python >= 3.11`.**
+The system Python is 3.9.6 (too old for the required 3.11+ syntax). Homebrew's
+`python3` is 3.15, which changes whenever Homebrew upgrades it. A uv-managed 3.12
+is isolated from both and is old enough that every scientific library ships
+wheels for it.
+
+**D-3 — Ollama as the Homebrew formula, not the desktop app.**
+The formula is a headless server and CLI with no GUI installer and no login
+item. The server is started explicitly with `ollama serve` when an experiment
+needs it, so nothing runs in the background by default.
+
+**D-4 — Models: `qwen3.5:9b-q4_K_M` as the benchmark model, `qwen3.5:4b-q4_K_M`
+as the small/fallback model. Not `gemma4:12b`, not MLX or 8-bit builds, not any
+`cloud` tag.**
+With 16 GB of RAM the weights must leave room for macOS and the context cache.
+The 9B model at 4-bit uses 4.9 GB when loaded and runs fully on the GPU;
+`gemma4:12b` is 8 GB on disk and the MLX/8-bit builds of the 9B model are 9 to
+11 GB, which would push the machine into swap. Two sizes of one family give a
+clean size comparison later. Exact tags are pinned (never `latest`) and the
+digest is logged, because a tag can be re-pointed. `cloud` tags run on Ollama's
+servers and would break the local-only, zero-cost rule.
+
+**D-5 — Thinking mode off.**
+Measured on this machine: with thinking on, both models spent the entire
+3,000-token allowance thinking and returned no strategy at all (125 s per call
+on the 9B model, against 12.7 s with thinking off; PLAN.md section 9). The
+benchmark would take roughly ten times longer at the very least, and the
+measurement showed no benefit. The reflection variant gives the agent an
+explicit, logged reasoning step instead. Thinking as its own experimental
+variant can be revisited in the second iteration.
+
+**D-6 — Universe: ten asset-class ETFs from 2005, not a larger universe from a
+later date and not individual stocks.**
+Ten funds that all existed in January 2005 give a balanced panel (no
+missing-history handling) and 21 years of data including 2008. More funds would
+force a later start and a shorter research period. Individual stocks would bring
+delistings, which free data does not cover, and with them real survivorship bias.
+
+**D-7 — Splits 2005–2016 / 2017–2020 / 2021–2025, fixed before any experiment.**
+Research gets the longest span because that is where the search happens.
+Validation and holdout each contain at least one crisis, so a strategy cannot
+pass by surviving only calm markets. The end date is the last complete calendar
+year so the dataset does not change while the project is being built.
+
+**D-8 — Risk-free rate zero and cash earning zero in the MVP.**
+Using a real T-bill series needs a second data source and its own snapshot. The
+simplification overstates Sharpe ratios in high-rate years, identically for
+every system and baseline, so comparisons between systems are affected far less
+than absolute levels. Metric functions take the risk-free rate as a parameter so
+a real series can be added later without changing them.
+
+**D-9 — Costs: 5 basis points one-way on traded notional, not zero and not a
+per-asset spread model.**
+Zero cost rewards high turnover, which is the most common way a backtest fools
+its author. A per-asset, time-varying spread model needs quote data that is not
+free. 5 bps is deliberately conservative for these ETFs; the report shows 0 and
+10 bps as a sensitivity check on already-selected strategies.
+
+**D-10 — The DSL cannot name an asset, and prompts are anonymized.**
+An LLM may have memorised which markets did well in which years. If the language
+allowed "buy asset B", that memory could be turned into returns. With one formula
+applied to every asset and selection by score, it cannot. Anonymized labels and
+relative day indices remove the remaining cues. What is left, and documented as
+a limitation: the model still knows which *kinds* of strategy are famous.
+
+**D-11 — Strategies and baselines output target weights; only the backtester
+applies the one-day execution lag.**
+If each strategy shifted its own signals, every strategy would be a new chance
+to get the shift wrong. With a single place where "decided at close t" becomes
+"traded at open t+1", one set of tests covers everything that will ever run.
+
+**D-12 — pandas at the edges, numpy arrays inside the engine.**
+pandas is the right tool for reading files and aligning calendars, but its
+index alignment can silently reorder or shift data, which is exactly the class
+of bug a leakage-free engine must exclude. Inside the engine everything is a
+plain `(days, assets)` array where row `t` means day `t`.
+
+**D-13 — Two duplicate checks: a canonical (syntactic) hash and a behaviour
+hash.**
+Canonicalization catches reordered operands and formatting. It cannot catch
+formulas that differ on paper and trade identically, such as `cs_rank(x)` and
+`cs_rank(2·x)`. Hashing the positions held on the research period does. Counting
+either kind twice would overstate how much a system discovered.
+
+**D-14 — An invalid LLM reply consumes one attempt.**
+The alternative, free retries until the output is valid, would hide a real cost
+of using an LLM and give it more model calls than its stated budget. Invalid
+attempts are logged and reported, and results are shown both per attempt and per
+valid strategy.
+
+**D-15 — Exploratory runs never evaluate real validation or holdout data.**
+The later protocol stages are developed and debugged on synthetic data. If the
+developer sees real validation numbers while tuning prompts or thresholds, the
+developer becomes the information leak the protocol exists to prevent.
+
+**D-16 — The synthetic demo dataset is a committed file, not generated on the fly.**
+Random-number streams are not guaranteed identical across library versions. A
+small committed file with a checked hash makes the demo's numbers identical on
+every machine and in CI; the generator script is kept so the file's origin is
+documented.
+
+**D-17 — Latency is measured by a committed, standard-library-only script and the
+raw output is committed.**
+The compute estimate decides how many seeds and attempts the benchmark can
+afford, so it should be evidence, not a guess. The script has no project
+dependencies so it can run before the project exists and on any other machine.

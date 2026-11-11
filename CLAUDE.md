@@ -1,0 +1,116 @@
+# CLAUDE.md — working rules for Phantom Alpha
+
+Read this first, then `PROGRESS.md` (current state), then `PLAN.md` (the design
+and milestones). `docs/DECISIONS.md` records why each non-obvious choice was made.
+
+## What this project is
+
+A local, reproducible platform where LLM agents do quantitative research against a
+leakage-free backtesting engine, plus a benchmark that measures whether they find
+real alpha or phantom alpha (overfitting). **It is built to test whether the AI
+wins, not to make it win.** A negative result is a valid result and is reported
+as it is.
+
+## The owner
+
+Oriol is a 3rd-year AI & Data Science student, strong in C and Java, who reads
+Python but has not written it from scratch. This is a portfolio project and he
+must be able to defend every design decision in an interview.
+
+- Explain each non-obvious design choice and each Python idiom the first time it
+  appears (in a short code comment or in the milestone summary). Relate idioms
+  to C/Java where that helps (`Protocol` is a structural interface, a
+  `dataclass(frozen=True)` is an immutable record, and so on).
+- Prefer plain, explicit code over clever code. No metaclasses, no decorators
+  that hide control flow, no deep inheritance.
+
+## Non-negotiable rules
+
+1. **Zero running cost.** No paid APIs, no Anthropic/OpenAI API, no API keys, no
+   billed cloud. Free data only. LLM inference only through local Ollama on
+   `127.0.0.1`. Ollama `cloud` models are forbidden; the config loader must
+   reject them.
+2. **Never fake, cherry-pick or hide results.** Report negative results as they are.
+3. **Never claim something works without running it.** In every milestone summary
+   keep three words apart: *implemented* (code exists), *tested* (automated tests
+   pass, output shown), *verified* (run end to end and the result inspected).
+4. **Never weaken a test to make it pass.** If a test is wrong, say why and fix
+   the test in its own commit.
+5. **No mock implementations of critical functionality.** A mock LLM for tests
+   and for the offline demo is fine.
+6. **`src/phantom_alpha/metrics/` belongs to Oriol.** Write only signatures,
+   docstrings and tests there. Never fill in the bodies, even to unblock other
+   work. When he has implemented them, review the code like a senior engineer.
+7. **The protocol order is fixed:** research, freeze, validation, holdout. No
+   validation or holdout number may ever reach an agent prompt. Nothing changes
+   after holdout results are seen. Every holdout evaluation is appended to the
+   holdout ledger.
+8. **Never silently overwrite a dataset snapshot.** A snapshot that an experiment
+   has used is immutable; new data means a new dataset version.
+9. **Layer 1 rigor and the protocol are never traded for scope.** If time runs
+   short, cut from the end of the MVP.
+10. **Secrets, data caches, model files and large artifacts never enter git.**
+    Check `git status` before every commit.
+
+## Working method
+
+- One milestone at a time, in the order given in `PLAN.md`: implement, run the
+  tests, show the output, commit, push, update `PROGRESS.md` (done / next /
+  known issues) so a later session with another model can continue.
+- One meaningful commit per logical step, clear message, push after each
+  milestone commit. Remote: `https://github.com/UriPros/phantom-alpha` (private).
+- When something is ambiguous, choose a sensible default, record it in
+  `docs/DECISIONS.md` (why X and not Y, 2-3 lines) and continue.
+- Ask before installing anything. Anything that needs a password, a login or a
+  GUI installer is done by Oriol.
+- At the end of the MVP: an independent review of the whole repository, with
+  problems reported before anything is changed.
+
+## Environment
+
+- MacBook Pro, Apple M2 Pro (6 performance + 4 efficiency cores), 16 GB RAM, macOS 27.
+- Tools: `uv` (environment and lockfile), `git`, `gh`, `ollama` (Homebrew
+  formula; start the server with `ollama serve`).
+- Python: the project pins 3.12 through uv. Do not use the system Python
+  (3.9.6) or Homebrew's `python3` (3.15) for project code.
+- Ollama models, pinned by exact tag: `qwen3.5:9b-q4_K_M` and
+  `qwen3.5:4b-q4_K_M`. Their roles and the measured latency are in `PLAN.md`
+  section 9. Record the model digest in every experiment's metadata.
+- Claude Code's shell sandbox blocks `sysctl`, writes to `.git`, Homebrew and
+  the Ollama port. Those commands need to run outside the sandbox.
+
+## Commands
+
+These are set up in milestone M0 and do not exist before it. Keep this list
+in step with what actually works.
+
+```bash
+uv sync                      # create .venv from uv.lock
+uv run pytest -q             # tests
+uv run ruff check .          # lint
+uv run ruff format --check . # formatting
+uv run mypy                  # static types
+uv run phantom-alpha demo    # offline demo: synthetic data + mock LLM
+uv run phantom-alpha benchmark --config configs/benchmark.toml   # full run
+```
+
+The one script that exists today:
+
+```bash
+python3 scripts/measure_llm_latency.py --models qwen3.5:9b-q4_K_M --calls 5
+```
+
+## Code conventions
+
+- `src/` layout, package `phantom_alpha`, Python 3.11+ syntax, full type hints,
+  `mypy --strict` on `src/`.
+- pandas only at the edges (I/O, calendar alignment); numpy arrays of shape
+  `(days, assets)` inside the engine. Row `t` holds only information available
+  at the close of day `t`.
+- No `eval`, `exec`, `pickle` of untrusted data, or dynamic imports anywhere.
+  The DSL package must not import `os`, `subprocess`, `socket` or any network
+  library; a test enforces this.
+- All randomness comes from an explicit seed passed in as a parameter. No
+  global random state, no wall-clock time inside anything that must be
+  deterministic.
+- Docstrings say what a function assumes about time (what it may look at).
