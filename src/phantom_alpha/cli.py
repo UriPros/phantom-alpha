@@ -22,6 +22,7 @@ from phantom_alpha.data.config import ConfigError, load_control, load_universe
 from phantom_alpha.data.control import ControlMismatchError, build_control
 from phantom_alpha.data.crosscheck import ReturnComparison, compare_tables, compare_with_csv_dir
 from phantom_alpha.data.demo import DEMO_SPLIT_LENGTHS, demo_dir
+from phantom_alpha.data.panel import truncate
 from phantom_alpha.data.quality import QualityReport, quality_report
 from phantom_alpha.data.snapshot import (
     DatasetManifest,
@@ -32,6 +33,7 @@ from phantom_alpha.data.snapshot import (
     content_sha256,
     list_snapshots,
     load_snapshot,
+    load_snapshot_dir,
     load_snapshot_table,
     snapshot_dir,
     table_to_panel,
@@ -44,7 +46,11 @@ from phantom_alpha.data.sources import (
     library_versions,
     split_vendor_column,
 )
-from phantom_alpha.data.splits import Splits, make_splits, make_splits_from_lengths
+from phantom_alpha.data.splits import IndexRange, Splits, make_splits, make_splits_from_lengths
+from phantom_alpha.engine.backtest import run_backtest
+from phantom_alpha.engine.baselines import buy_and_hold, xs_momentum
+from phantom_alpha.engine.costs import CostModel
+from phantom_alpha.engine.scoring import Score, score
 
 DEFAULT_ROOT = Path("data")
 
@@ -112,6 +118,19 @@ def _print_comparisons(comparisons: list[ReturnComparison], tolerance: float) ->
         )
         for day, first, second in item.worst:
             print(f"    {day}: {first:+.5f} against {second:+.5f}")
+
+
+def _print_scores(period: str, rows: IndexRange, scores: list[tuple[str, Score]]) -> None:
+    print()
+    print(f"{period}: {rows.n_days} days, rows {rows.start}..{rows.end - 1}")
+    header = ("CAGR", "vol", "Sharpe", "Sortino", "max DD", "Calmar", "turnover", "exposure")
+    print(f"{'':<22}" + "".join(f"{name:>10}" for name in header))
+    for label, s in scores:
+        cells = (
+            f"{s.cagr:>10.1%}{s.volatility:>10.1%}{s.sharpe:>10.2f}{s.sortino:>10.2f}"
+            f"{s.max_drawdown:>10.1%}{s.calmar:>10.2f}{s.turnover:>10.2f}{s.exposure:>10.2f}"
+        )
+        print(f"{label:<22}{cells}")
 
 
 # --- handlers: one function per subcommand. Each returns the process exit status. ---
@@ -235,6 +254,48 @@ def _data_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _baseline(args: argparse.Namespace) -> int:
+    panel, manifest = load_snapshot_dir(_dataset_dir(args.dataset, args.root))
+    if args.dataset == "demo":
+        splits = make_splits_from_lengths(panel.n_days, DEMO_SPLIT_LENGTHS)
+        periods = [
+            ("research", splits.research),
+            ("validation", splits.validation),
+            ("holdout", splits.holdout),
+        ]
+    else:
+        # Anything but the bundled demo is protected by the protocol (PLAN.md
+        # section 8.3): validation and holdout numbers come from the final
+        # benchmark run only. The panel is cut at the end of research, so the
+        # later rows are not even in memory here.
+        if manifest.dataset_id == "control":
+            lengths = load_control(args.control_config).lengths
+            splits = make_splits_from_lengths(panel.n_days, lengths)
+        else:
+            splits = make_splits(panel.dates, load_universe(args.universe_config).split_config)
+        panel = truncate(panel, splits.research.end)
+        periods = [("research", splits.research)]
+
+    try:
+        costs = CostModel(commission_bps=args.commission_bps, slippage_bps=args.slippage_bps)
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    results = [
+        ("buy and hold", run_backtest(panel, buy_and_hold(panel), costs)),
+        ("momentum 12-1, top 3", run_backtest(panel, xs_momentum(panel), costs)),
+    ]
+    print(f"dataset  {manifest.dataset_version}")
+    print(f"costs    {costs.commission_bps + costs.slippage_bps:g} bp per unit traded")
+    for name, rows in periods:
+        _print_scores(name, rows, [(label, score(result, rows)) for label, result in results])
+    if len(periods) == 1:
+        print()
+        print("validation and holdout are not shown: on this dataset they may only be")
+        print("evaluated by the final benchmark run (PLAN.md section 8.3).")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser. Kept separate from main() so tests can inspect it."""
     parser = argparse.ArgumentParser(
@@ -281,6 +342,18 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("second")
     diff.add_argument("--tolerance", type=float, default=1e-6)
     diff.set_defaults(handler=_data_diff)
+
+    baseline = commands.add_parser(
+        "baseline",
+        help="backtest the two baselines (buy and hold, momentum) and print their metrics",
+    )
+    baseline.add_argument("--dataset", required=True, help="a dataset version, or 'demo'")
+    baseline.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
+    baseline.add_argument("--commission-bps", type=float, default=0.0)
+    baseline.add_argument("--slippage-bps", type=float, default=5.0)
+    baseline.add_argument("--universe-config", type=Path, default=Path("configs/universe.toml"))
+    baseline.add_argument("--control-config", type=Path, default=Path("configs/control.toml"))
+    baseline.set_defaults(handler=_baseline)
 
     return parser
 

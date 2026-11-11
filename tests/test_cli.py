@@ -96,3 +96,66 @@ def test_demo_dataset_compared_with_itself_shows_no_difference(
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 2 + 8  # two header lines, one line per asset, no mismatch lines
     assert all(line.split()[-1] == "0" for line in lines[2:])
+
+
+# --- baseline command ----------------------------------------------------------------
+
+
+def test_baseline_on_the_demo_dataset_prints_both_baselines_for_all_three_periods(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["baseline", "--dataset", "demo"]) == 0
+    output = capsys.readouterr().out
+    for expected in ("research: 627 days", "validation: 300 days", "holdout: 300 days"):
+        assert expected in output
+    assert output.count("buy and hold") == 3
+    assert output.count("momentum 12-1, top 3") == 3
+
+
+def test_baseline_output_is_the_same_on_every_run(capsys: pytest.CaptureFixture[str]) -> None:
+    main(["baseline", "--dataset", "demo"])
+    first = capsys.readouterr().out
+    main(["baseline", "--dataset", "demo"])
+    assert capsys.readouterr().out == first
+
+
+def test_baseline_on_any_other_dataset_shows_the_research_period_only(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A stand-in for a real dataset: a synthetic market stored under tmp_path,
+    # with a universe config that splits it by dates.
+    from phantom_alpha.data.snapshot import SnapshotMeta, panel_to_table, write_snapshot
+    from phantom_alpha.data.synthetic import generate_panel, no_alpha_params
+
+    panel = generate_panel(no_alpha_params(4, 700), seed=11)
+    meta = SnapshotMeta(
+        dataset_id="standin",
+        label="t1",
+        kind="synthetic",
+        source="test",
+        assets=panel.assets,
+        parameters={},
+        created_utc="2026-01-01T00:00:00+00:00",
+        library_versions={},
+    )
+    manifest = write_snapshot(panel_to_table(panel), meta, tmp_path)
+    config = tmp_path / "universe.toml"
+    assets = "".join(f'[[assets]]\nticker = "{name}"\nasset_class = "x"\n' for name in panel.assets)
+    config.write_text(
+        'dataset_id = "standin"\nsource = "test"\n'
+        f"start = {panel.dates[0]}\nend = {panel.dates[-1]}\n"
+        f"[splits]\nresearch_end = {panel.dates[499]}\nvalidation_end = {panel.dates[599]}\n"
+        f"holdout_end = {panel.dates[699]}\nwarmup_days = 273\n" + assets
+    )
+
+    arguments = ["baseline", "--dataset", manifest.dataset_version, "--root", str(tmp_path)]
+    assert main([*arguments, "--universe-config", str(config)]) == 0
+    output = capsys.readouterr().out
+    assert "research: 227 days, rows 273..499" in output
+    assert "validation:" not in output and "holdout:" not in output
+    assert "validation and holdout are not shown" in output
+
+
+def test_baseline_rejects_negative_costs(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["baseline", "--dataset", "demo", "--slippage-bps", "-1"]) == 1
+    assert "costs must not be negative" in capsys.readouterr().err
