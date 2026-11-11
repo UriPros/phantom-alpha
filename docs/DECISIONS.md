@@ -235,6 +235,10 @@ cross-check is a command that compares returns against CSV files a person
 downloads in a browser, and it is reported as *not done* until someone does.
 The automated checks are internal consistency only (docs/DATA.md, sections 5
 and 6).
+*2026-11-11, later: Oriol decided the MVP goes ahead without the independent
+cross-check. It stays documented as a limitation in docs/DATA.md and in the
+README: the benchmark compares systems on identical data, so a data error
+affects all of them alike.*
 
 **D-30 — The adjusted close is derived here from raw closes and dividends, not
 taken from the vendor.**

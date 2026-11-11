@@ -98,9 +98,8 @@ has been computed or seen by anyone.
 
 ## Open questions for Oriol
 
-- **Independent cross-check of the prices** (D-29): will you download the ten
-  CSV files from Stooq in your browser so the comparison can be run, or is the
-  internal check against Yahoo's own adjusted close enough for the MVP?
+None at the moment.
+
 ## Known issues and things to remember
 
 - **CI is green** (read with `gh run list` on 2026-11-11, after Oriol logged
@@ -118,11 +117,10 @@ has been computed or seen by anyone.
   `ollama serve`. The latency numbers were taken with
   `OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1`. Not needed before M6.
 - **Thinking mode must stay off** (`think: false`); see D-5.
-- **The independent cross-check of the real data is not done** (D-29,
-  docs/DATA.md section 6). It needs ten CSV files downloaded by hand from
-  Stooq (or any other vendor) in a browser, then
-  `uv run phantom-alpha data crosscheck etf10-20261111-a0f9ff85 --csv-dir <folder>`.
-  The command is tested on hand-made files only.
+- **No independent cross-check of the real data, by decision** (Oriol,
+  2026-11-11; D-29). It is a documented limitation (docs/DATA.md section 6,
+  README). The `data crosscheck` command exists for whoever wants to run it
+  from hand-downloaded CSV files; it is tested on hand-made files only.
 - **The generator's hashes hold on two platforms.** The demo and control hashes
   were computed on this Mac (arm64) and are regenerated and checked by the
   tests in CI on Linux x86-64, where they pass. This is what D-31 was for.

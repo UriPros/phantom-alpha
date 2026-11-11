@@ -14,6 +14,12 @@ built to test whether the AI wins, not to make it win.
 results, the limitations, the architecture diagram and the related work when
 the benchmark has been run (milestone M9).
 
+Known limitation, stated early: the price data comes from one free source
+(Yahoo Finance) and has not been checked against an independent one. The
+benchmark compares systems with each other on identical data, so this affects
+all of them alike; it limits what can be said about absolute performance.
+See [docs/DATA.md](docs/DATA.md).
+
 - [PLAN.md](PLAN.md): design, protocol and milestones
 - [PROGRESS.md](PROGRESS.md): what is implemented, tested and verified today
 - [docs/DECISIONS.md](docs/DECISIONS.md): why each non-obvious choice was made

@@ -122,7 +122,7 @@ The two gaps are real market closures (the day of mourning for President Ford
 on 2007-01-02, and Hurricane Sandy on 2012-10-29 and 30). The nine large moves
 are in the two best-known crises of the period and were left as they are.
 
-## 6. Independent cross-check: not done
+## 6. Independent cross-check: not done, and not planned for the MVP
 
 The plan called for a second source, Stooq, to compare returns against. **This
 has not been done, and the reason is not technical.** On 2026-11-11 Stooq
@@ -147,7 +147,13 @@ What exists instead:
   and lists every day that differs by more than the tolerance. It is tested on
   hand-made files; it has not been run on real vendor files.
 
-Until that is done, the statement "the prices are correct" rests on Yahoo alone.
+**Decision (Oriol, 2026-11-11): the MVP goes ahead without it**, and this
+section stays as a stated limitation. The reason it is acceptable: the
+benchmark compares systems with each other on identical data. A wrong price
+would move every system's numbers, the baselines' included, and would distort
+a difference between systems only if it happened to favour one kind of
+strategy. It does limit what can be claimed about absolute performance:
+"the prices are correct" rests on Yahoo alone.
 
 ## 7. Known limitations
 
