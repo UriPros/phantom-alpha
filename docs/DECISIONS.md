@@ -224,3 +224,51 @@ old rule is its useful half: the contract and the hand-computed tests existed
 and were committed before any body, and no test was changed to make a body
 pass (one test was added, for a negative total growth in `cagr`). The README
 will state plainly that the code was written with an AI assistant.
+
+**D-29 — No automated second data source; the cross-check takes files downloaded
+by hand (2026-11-11).**
+The plan's secondary source, Stooq, now answers scripts with a
+browser-verification page, and Nasdaq's quote endpoint refuses them. Getting
+past a bot check is not something this project does, and every other source
+found needs an account or a key, which rule 1 excludes. So the independent
+cross-check is a command that compares returns against CSV files a person
+downloads in a browser, and it is reported as *not done* until someone does.
+The automated checks are internal consistency only (docs/DATA.md, sections 5
+and 6).
+
+**D-30 — The adjusted close is derived here from raw closes and dividends, not
+taken from the vendor.**
+Measured: three downloads within a quarter of an hour gave three different vendor
+adjusted-close columns (three cells in four differing by about 1e-6) while raw
+prices and dividends were identical. A dataset whose hash changes on every
+download cannot be verified by anyone else. Deriving the column with the
+standard back-adjustment, in double precision and a fixed order, makes the
+content hash a function of raw prices and dividends only; five downloads then
+gave one hash. The vendor's column is compared with ours at download time
+(largest daily-return difference 2.1e-6) and is not stored, since storing it
+would bring the noise back into the hash.
+
+**D-31 — The synthetic generator uses only uniform random numbers and exact
+arithmetic (+, −, ×, ÷, square root); normal shocks are sums of twelve uniforms.**
+The control datasets are regenerated from seeds and checked against committed
+hashes, on the laptop and on the Linux CI machine. `exp`, `log` and numpy's
+normal sampler may differ in the last bit between processors and system
+libraries, and one bit changes a hash. The operations kept are the ones IEEE 754
+requires to be correctly rounded everywhere. The cost is thinner tails than a
+true normal (bounded at 6 standard deviations), which is irrelevant for a
+dataset whose only job is to be unpredictable. Not chosen: committing eight
+3 MB files, or accepting hashes that hold on one machine only.
+
+**D-32 — The manifest and quality report of the real dataset are committed
+(`docs/datasets/`); the prices are not.**
+They contain hashes, counts and a handful of dates, not market data. Committing
+them makes the dataset's identity public (anyone can compare a download against
+the content hash) and lets a test check that the control datasets have the
+real dataset's shape without the real data being present in CI.
+
+**D-33 — Splits are defined by end dates only, and each starts where the
+previous one ends.**
+Giving both a start and an end for every split would allow a gap or an overlap
+by typo. With three end dates the splits are contiguous and ordered by
+construction; the start dates in PLAN.md (2017-01-03, 2021-01-04) come out as
+the first trading days after each end, which a test checks.

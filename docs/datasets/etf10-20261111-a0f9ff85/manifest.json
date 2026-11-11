@@ -1,0 +1,64 @@
+{
+  "assets": [
+    "SPY",
+    "QQQ",
+    "IWM",
+    "EFA",
+    "EEM",
+    "TLT",
+    "IEF",
+    "LQD",
+    "GLD",
+    "VNQ"
+  ],
+  "columns": [
+    "date",
+    "asset",
+    "open",
+    "close",
+    "adj_close",
+    "high",
+    "low",
+    "volume",
+    "dividend",
+    "split"
+  ],
+  "content_sha256": "a0f9ff85c754700c42c0450a82380a2bae67ffdbbbe70d8a34316224999c830d",
+  "created_utc": "2026-11-11T17:57:33+00:00",
+  "dataset_id": "etf10",
+  "dataset_version": "etf10-20261111-a0f9ff85",
+  "file_sha256": "d2d0a41050742fecf17f49d497bb7147035412fa14c6378c4c747c529345be7d",
+  "first_date": "2005-01-03",
+  "kind": "market",
+  "label": "20261111",
+  "last_date": "2025-12-31",
+  "library_versions": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.1",
+    "pyarrow": "26.0.1",
+    "yfinance": "1.8.0"
+  },
+  "n_dates": 5283,
+  "n_rows": 52830,
+  "parameters": {
+    "actions": true,
+    "adj_close": "derived from close and dividend, phantom_alpha.data.adjust",
+    "auto_adjust": false,
+    "end": "2025-12-31",
+    "start": "2005-01-03",
+    "tickers": [
+      "SPY",
+      "QQQ",
+      "IWM",
+      "EFA",
+      "EEM",
+      "TLT",
+      "IEF",
+      "LQD",
+      "GLD",
+      "VNQ"
+    ]
+  },
+  "schema_version": 1,
+  "source": "Yahoo Finance daily bars via yfinance; adj_close derived (D-30)"
+}

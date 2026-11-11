@@ -1,0 +1,188 @@
+{
+  "dataset_version": "etf10-20261111-a0f9ff85",
+  "content_sha256": "a0f9ff85c754700c42c0450a82380a2bae67ffdbbbe70d8a34316224999c830d",
+  "n_assets": 10,
+  "n_dates": 5283,
+  "splits": {
+    "warmup_days": 273,
+    "research_days": 3021,
+    "validation_days": 1007,
+    "holdout_days": 1255,
+    "research_scored": [
+      "2006-02-02",
+      "2016-12-30"
+    ],
+    "validation": [
+      "2017-01-03",
+      "2020-12-31"
+    ],
+    "holdout": [
+      "2021-01-04",
+      "2025-12-31"
+    ]
+  },
+  "quality": {
+    "n_dates": 5283,
+    "assets": [
+      {
+        "asset": "SPY",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 9.982101936145682e-07,
+        "zero_volume_days": 0,
+        "repeated_closes": 16
+      },
+      {
+        "asset": "QQQ",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 1.349580548870577e-06,
+        "zero_volume_days": 0,
+        "repeated_closes": 26
+      },
+      {
+        "asset": "IWM",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 1.0971230858247694e-06,
+        "zero_volume_days": 0,
+        "repeated_closes": 13
+      },
+      {
+        "asset": "EFA",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 7.316623613640161e-07,
+        "zero_volume_days": 0,
+        "repeated_closes": 43
+      },
+      {
+        "asset": "EEM",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 7.855628186836938e-07,
+        "zero_volume_days": 0,
+        "repeated_closes": 36
+      },
+      {
+        "asset": "TLT",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 2.2307521663211816e-06,
+        "zero_volume_days": 0,
+        "repeated_closes": 25
+      },
+      {
+        "asset": "IEF",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 2.36783980245292e-06,
+        "zero_volume_days": 0,
+        "repeated_closes": 45
+      },
+      {
+        "asset": "LQD",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 1.8266009269574113e-06,
+        "zero_volume_days": 0,
+        "repeated_closes": 56
+      },
+      {
+        "asset": "GLD",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 0.0,
+        "zero_volume_days": 0,
+        "repeated_closes": 20
+      },
+      {
+        "asset": "VNQ",
+        "n_days": 5283,
+        "ohlc_violations": 0,
+        "factor_decreases": 0,
+        "vendor_return_mismatches": 0,
+        "max_vendor_return_difference": 9.73259384418057e-07,
+        "zero_volume_days": 0,
+        "repeated_closes": 28
+      }
+    ],
+    "large_moves": [
+      [
+        "2008-10-13",
+        "EEM",
+        0.2276985876296589
+      ],
+      [
+        "2008-10-13",
+        "EFA",
+        0.1588762852990071
+      ],
+      [
+        "2008-10-15",
+        "EEM",
+        -0.16166198531554643
+      ],
+      [
+        "2008-10-28",
+        "EEM",
+        0.2093264805819055
+      ],
+      [
+        "2008-10-28",
+        "VNQ",
+        0.156372481354359
+      ],
+      [
+        "2008-11-24",
+        "VNQ",
+        0.17006541420618815
+      ],
+      [
+        "2008-12-01",
+        "VNQ",
+        -0.19513721255996141
+      ],
+      [
+        "2009-03-23",
+        "VNQ",
+        0.16173910058063012
+      ],
+      [
+        "2020-03-16",
+        "VNQ",
+        -0.17727734489402214
+      ]
+    ],
+    "calendar_gaps": [
+      [
+        "2006-12-29",
+        "2007-01-03",
+        5
+      ],
+      [
+        "2012-10-26",
+        "2012-10-31",
+        5
+      ]
+    ]
+  }
+}

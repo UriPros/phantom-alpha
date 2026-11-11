@@ -103,7 +103,17 @@ uv run ruff check .          # lint
 uv run ruff format --check . # formatting (`uv run ruff format .` to apply)
 uv run mypy                  # static types
 uv run phantom-alpha --version
+uv run phantom-alpha data fetch                 # download the universe into data/snapshots/
+uv run phantom-alpha data verify <version|demo> # re-check a snapshot's hashes
+uv run phantom-alpha data list
+uv run phantom-alpha data make-control          # regenerate the no-alpha control datasets
+uv run phantom-alpha data crosscheck <version> --csv-dir <dir>   # against hand-downloaded CSVs
+uv run phantom-alpha data diff <version> <version>
+uv run python scripts/make_demo_data.py         # how the bundled demo file was made
 ```
+
+The real dataset in use is `etf10-20261111-a0f9ff85` (docs/DATA.md). `data/` is
+git-ignored; `data fetch` and `data make-control` rebuild it and check hashes.
 
 `uv` writes to its cache in the home directory, so from Claude Code every `uv`
 command has to run outside the shell sandbox.
@@ -139,5 +149,10 @@ python3 scripts/measure_llm_latency.py --models qwen3.5:9b-q4_K_M --calls 5
   library; a test enforces this.
 - All randomness comes from an explicit seed passed in as a parameter. No
   global random state, no wall-clock time inside anything that must be
-  deterministic.
+  deterministic. Only `cli.py` reads the clock.
+- Anything whose output is hashed and must reproduce on another machine uses
+  only +, −, ×, ÷ and square root on floats (D-31): no `exp`, `log` or library
+  samplers of non-uniform distributions.
+- Test directories are packages (`__init__.py`); shared test helpers are
+  imported as `tests.<dir>.helpers`.
 - Docstrings say what a function assumes about time (what it may look at).

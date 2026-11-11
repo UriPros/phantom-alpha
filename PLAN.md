@@ -182,9 +182,14 @@ on every trading day and no late-inception handling is needed.
 ### 5.2 Source
 
 - **Primary:** Yahoo Finance daily bars through the free `yfinance` library:
-  open, high, low, close (raw), adjusted close, volume, dividends, splits.
+  open, high, low, close (raw), volume, dividends, splits. The adjusted close
+  is derived by the project from close and dividends; Yahoo's own is used only
+  as a check (D-30, added in M2).
 - **Secondary, cross-check only:** Stooq daily CSV. Used to compare daily
   close-to-close returns; mismatches are reported, never auto-corrected.
+  *M2 finding:* Stooq and the alternatives tried cannot be downloaded by a
+  script any more, so this cross-check works from files downloaded by hand and
+  is still to be done (D-29, docs/DATA.md section 6).
 - Both are free and need no key. Both are unofficial as an API and can break.
   The first acceptance criterion of milestone M2 is that the download works
   today; if the primary is unusable the roles swap and the swap is recorded in
@@ -225,8 +230,11 @@ behind them.
 - `load_snapshot` recomputes both hashes and refuses to load on mismatch.
 - Every experiment records `dataset_version` and both hashes in its metadata, so
   it can be re-run on exactly its data as long as the snapshot file exists
-  locally. Someone cloning the repo re-downloads, gets a new version with a
-  different hash, and can compare but not bit-reproduce. That limit is documented.
+  locally. *M2 finding:* because the adjusted close is derived here (D-30),
+  the content hash depends only on raw prices and dividends, and repeated
+  downloads give the same hash. Someone cloning the repo can therefore
+  download the data and check it against the committed hash
+  (`docs/datasets/`), for as long as the vendor does not revise history.
 
 ### 5.5 Known limitations (written up in docs/DATA.md in M2)
 
@@ -252,12 +260,13 @@ behind them.
 
 ### 5.6 Synthetic demo data
 
-A small dataset (8 assets, about 1,500 days) generated once by a seeded script
+A small dataset (8 assets, 1,500 days) generated once by a seeded script
 and **committed as a file**, with its hash checked by a test. The file, not the
 generator, is the source of truth, because random-number streams can change
 between library versions. It contains correlated random-walk returns with
 volatility regimes and one weak planted momentum effect, documented in the
-generator, so the demo has something to find.
+generator, so the demo has something to find. The generator uses only
+operations that give the same bits on every machine (D-31).
 
 ### 5.7 Synthetic no-alpha control (D-18)
 
@@ -813,6 +822,9 @@ against the secondary source, `docs/DATA.md`.
 - **Demo:** `uv run phantom-alpha data fetch` then
   `uv run phantom-alpha data verify <dataset_version>`, and
   `uv run phantom-alpha data make-control`
+- **Outcome (2026-11-11):** done except the independent cross-check, which
+  needs files downloaded by hand (D-29). Dataset in use:
+  `etf10-20261111-a0f9ff85`.
 
 ### M3 — Engine
 Return decomposition, features, backtester, cost model, baselines, the five
