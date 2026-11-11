@@ -9,7 +9,7 @@ from phantom_alpha.data.demo import DEMO_SPLIT_LENGTHS, load_demo
 from phantom_alpha.data.panel import PricePanel
 from phantom_alpha.data.splits import IndexRange, make_splits_from_lengths
 from phantom_alpha.engine.backtest import run_backtest
-from phantom_alpha.engine.baselines import buy_and_hold, top_k_equal_weights, xs_momentum
+from phantom_alpha.engine.baselines import buy_and_hold, xs_momentum
 from phantom_alpha.engine.costs import DEFAULT_COSTS
 from phantom_alpha.engine.features import (
     feature_drawdown,
@@ -17,6 +17,7 @@ from phantom_alpha.engine.features import (
     feature_sma_ratio,
     feature_vol,
 )
+from phantom_alpha.engine.portfolio import rebalance_targets, slot_shares, top_k_weights
 from phantom_alpha.engine.returns import compute_returns
 from phantom_alpha.engine.scoring import score
 from phantom_alpha.metrics import exposure, max_drawdown, sharpe, turnover
@@ -162,19 +163,115 @@ def test_buy_and_hold_decides_once() -> None:
     assert bool(np.isnan(target[1:]).all())
 
 
-def test_top_k_picks_the_highest_scores_and_breaks_ties_by_position() -> None:
+def test_top_k_gives_each_of_the_best_assets_one_slot() -> None:
+    weights = top_k_weights(np.array([0.1, 0.5, 0.3, 0.4]), 2)
+    np.testing.assert_array_equal(weights, [0.0, 0.5, 0.0, 0.5])  # two slots of 1/2
+
+
+def test_fewer_eligible_assets_than_slots_leaves_the_rest_in_cash() -> None:
+    # One asset has a score, two slots: half the portfolio is invested.
     np.testing.assert_array_equal(
-        top_k_equal_weights(np.array([0.1, 0.5, 0.3, 0.4]), 2), [0.0, 0.5, 0.0, 0.5]
+        top_k_weights(np.array([NAN, 0.2, NAN, NAN]), 2), [0.0, 0.5, 0.0, 0.0]
     )
-    # Three equal best scores, two places: the first two assets win.
+    # No asset has a score: everything in cash.
+    np.testing.assert_array_equal(top_k_weights(np.array([NAN, NAN]), 1), [0.0, 0.0])
+
+
+def test_tied_assets_share_the_slots_instead_of_being_ranked_by_position() -> None:
+    # Three assets tie for two slots: each gets 2/3 of a slot, that is 1/3 of the portfolio.
+    np.testing.assert_allclose(
+        top_k_weights(np.array([0.7, 0.7, 0.7, 0.1]), 2), [1 / 3, 1 / 3, 1 / 3, 0.0], rtol=1e-15
+    )
+    # One clear winner takes a slot; the two tied for second share the other.
     np.testing.assert_array_equal(
-        top_k_equal_weights(np.array([0.7, 0.7, 0.7, 0.1]), 2), [0.5, 0.5, 0.0, 0.0]
+        top_k_weights(np.array([0.9, 0.5, 0.5, 0.1]), 2), [0.5, 0.25, 0.25, 0.0]
     )
-    # An asset without a score cannot be chosen; the unused place stays in cash.
+    # A constant score cannot pick anything: it ends up holding every asset equally.
+    np.testing.assert_array_equal(top_k_weights(np.full(4, 1.0), 3), [0.25, 0.25, 0.25, 0.25])
+    # slot_shares shows the slots themselves: one full, two halves.
     np.testing.assert_array_equal(
-        top_k_equal_weights(np.array([NAN, 0.2, NAN, NAN]), 2), [0.0, 0.5, 0.0, 0.0]
+        slot_shares(np.array([0.9, 0.5, 0.5, 0.1]), 2), [1.0, 0.5, 0.5, 0.0]
     )
-    np.testing.assert_array_equal(top_k_equal_weights(np.array([NAN, NAN]), 1), [0.0, 0.0])
+
+
+def test_min_score_keeps_only_scores_strictly_above_it() -> None:
+    scores = np.array([0.3, -0.1, 0.2])
+    np.testing.assert_array_equal(top_k_weights(scores, 2, min_score=0.25), [0.5, 0.0, 0.0])
+    # A score equal to the threshold is not above it.
+    np.testing.assert_array_equal(top_k_weights(scores, 2, min_score=0.2), [0.5, 0.0, 0.0])
+    np.testing.assert_array_equal(top_k_weights(scores, 2, min_score=0.0), [0.5, 0.0, 0.5])
+    np.testing.assert_array_equal(top_k_weights(scores, 2, min_score=1.0), [0.0, 0.0, 0.0])
+
+
+def test_inverse_volatility_weighting_gives_calmer_assets_more() -> None:
+    scores = np.array([0.3, 0.1, 0.2])
+    volatility = np.array([0.01, 0.02, 0.04])
+    # Chosen: assets 0 and 2. 1/vol = 100 and 25, total 125: weights 0.8 and 0.2.
+    np.testing.assert_allclose(top_k_weights(scores, 2, volatility), [0.8, 0.0, 0.2], rtol=1e-15)
+    # One eligible asset for two slots: half invested, whatever its volatility.
+    np.testing.assert_allclose(
+        top_k_weights(np.array([0.3, NAN, NAN]), 2, volatility), [0.5, 0.0, 0.0], rtol=1e-15
+    )
+
+
+def test_an_asset_without_a_usable_volatility_is_not_eligible() -> None:
+    scores = np.array([0.3, 0.2, 0.1])
+    # Asset 0 has no volatility yet and asset 1 has none at all: only asset 2 remains.
+    weights = top_k_weights(scores, 2, np.array([NAN, 0.0, 0.02]))
+    np.testing.assert_allclose(weights, [0.0, 0.0, 0.5], rtol=1e-15)
+
+
+def test_top_k_does_not_modify_its_inputs() -> None:
+    scores = np.array([0.3, -0.1, 0.2])
+    volatility = np.array([0.01, 0.02, 0.04])
+    top_k_weights(scores, 2, volatility, min_score=0.0)
+    np.testing.assert_array_equal(scores, [0.3, -0.1, 0.2])
+    np.testing.assert_array_equal(volatility, [0.01, 0.02, 0.04])
+
+
+def test_reordering_the_assets_only_reorders_the_weights() -> None:
+    # The property that makes the rule blind to which asset is which. Scores are
+    # rounded to one decimal so that ties are frequent; the weights must match
+    # to the last bit, with both weightings and with a threshold.
+    rng = np.random.default_rng(7)
+    for _ in range(500):
+        n_assets = int(rng.integers(2, 11))
+        scores = np.round(rng.normal(size=n_assets), 1)
+        scores[rng.random(n_assets) < 0.15] = NAN
+        volatility = rng.uniform(0.005, 0.03, size=n_assets)
+        k = int(rng.integers(1, 6))
+        min_score = None if rng.random() < 0.5 else float(np.round(rng.normal(), 1))
+        order = rng.permutation(n_assets)
+        for vol in (None, volatility):
+            weights = top_k_weights(scores, k, vol, min_score)
+            shuffled_vol = None if vol is None else vol[order]
+            shuffled = top_k_weights(scores[order], k, shuffled_vol, min_score)
+            np.testing.assert_array_equal(shuffled, weights[order])
+            assert weights.sum() <= 1.0 + 1e-12
+            assert bool((weights >= 0.0).all())
+
+
+def test_rebalance_targets_decides_only_on_every_nth_day() -> None:
+    scores = np.array([[NAN, NAN], [0.1, 0.2], [0.3, 0.1], [0.2, 0.2], [0.5, 0.1]])
+    target = rebalance_targets(scores, k=1, every=2)
+    # Day 0: a decision day, but no asset has a score: all cash.
+    np.testing.assert_array_equal(target[0], [0.0, 0.0])
+    # Days 1 and 3 are not decision days.
+    assert bool(np.isnan(target[[1, 3]]).all())
+    np.testing.assert_array_equal(target[2], [1.0, 0.0])
+    np.testing.assert_array_equal(target[4], [1.0, 0.0])
+
+
+def test_rebalance_targets_rejects_invalid_arguments() -> None:
+    scores = np.zeros((4, 2))
+    with pytest.raises(ValueError):
+        rebalance_targets(scores, k=0, every=1)
+    with pytest.raises(ValueError):
+        rebalance_targets(scores, k=1, every=0)
+    with pytest.raises(ValueError):
+        rebalance_targets(scores[:, 0], k=1, every=1)
+    with pytest.raises(ValueError):
+        rebalance_targets(scores, k=1, every=1, volatility=np.zeros((4, 3)))
 
 
 def test_momentum_holds_the_assets_with_the_best_past_return() -> None:
@@ -184,8 +281,10 @@ def test_momentum_holds_the_assets_with_the_best_past_return() -> None:
     target = xs_momentum(panel_from_adjusted(adj), lookback=3, skip=1, top_k=2, every=4)
 
     # The score needs lookback + skip = 4 earlier days: rows 0..3 have none.
-    # Rebalancing days are 0, 4 and 8; day 0 has no score yet.
-    assert bool(np.isnan(target[[0, 1, 2, 3, 5, 6, 7, 9, 10, 11]]).all())
+    # Decision days are 0, 4 and 8. On day 0 there is no score yet, so the
+    # decision is "all cash"; the other days are not decision days.
+    np.testing.assert_array_equal(target[0], [0.0, 0.0, 0.0, 0.0])
+    assert bool(np.isnan(target[[1, 2, 3, 5, 6, 7, 9, 10, 11]]).all())
     # On days 4 and 8 the two fastest growers are assets 1 and 2.
     np.testing.assert_array_equal(target[4], [0.0, 0.5, 0.5, 0.0])
     np.testing.assert_array_equal(target[8], [0.0, 0.5, 0.5, 0.0])
@@ -215,10 +314,12 @@ def test_default_momentum_on_the_demo_data_trades_about_once_a_month() -> None:
     panel, _ = load_demo()
     target = xs_momentum(panel)
     decision_days = np.flatnonzero(~np.isnan(target[:, 0]))
-    assert decision_days[0] == 273  # 252 + 21 days of history, and 273 = 13 * 21
-    assert bool((np.diff(decision_days) == 21).all())
-    np.testing.assert_allclose(target[decision_days].sum(axis=1), 1.0)
-    assert bool(((target[decision_days] > 0).sum(axis=1) == 3).all())
+    assert bool((decision_days == np.arange(0, panel.n_days, 21)).all())
+    invested = decision_days[target[decision_days].sum(axis=1) > 0.0]
+    # The first 13 decisions (days 0..252) are "all cash": no score exists yet.
+    assert invested[0] == 273  # 252 + 21 days of history, and 273 = 13 * 21
+    np.testing.assert_allclose(target[invested].sum(axis=1), 1.0)
+    assert bool(((target[invested] > 0).sum(axis=1) == 3).all())
 
 
 # --- scoring -------------------------------------------------------------------------------

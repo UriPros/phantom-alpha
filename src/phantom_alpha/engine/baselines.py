@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 
 from phantom_alpha.data.panel import PricePanel
 from phantom_alpha.engine.features import feature_ret
+from phantom_alpha.engine.portfolio import rebalance_targets
 
 
 def buy_and_hold(panel: PricePanel) -> NDArray[np.float64]:
@@ -27,23 +28,6 @@ def buy_and_hold(panel: PricePanel) -> NDArray[np.float64]:
     return target
 
 
-def top_k_equal_weights(scores: NDArray[np.float64], top_k: int) -> NDArray[np.float64]:
-    """Weights 1/top_k on the `top_k` highest scores of ONE day, 0 elsewhere.
-
-    An asset with a NaN score cannot be chosen. If fewer than top_k assets
-    have a score, the rest stays in cash. Equal scores are broken by position:
-    the asset that comes first in the panel wins, so the result never depends
-    on how a sorting routine happens to order ties.
-    """
-    weights = np.zeros(scores.shape[0])
-    valid = np.flatnonzero(~np.isnan(scores))  # positions of the assets that have a score
-    # A stable sort keeps equal elements in their original order. Sorting the
-    # negated scores ascending puts the highest score first.
-    order = valid[np.argsort(-scores[valid], kind="stable")]
-    weights[order[:top_k]] = 1.0 / top_k
-    return weights
-
-
 def xs_momentum(
     panel: PricePanel, lookback: int = 252, skip: int = 21, top_k: int = 3, every: int = 21
 ) -> NDArray[np.float64]:
@@ -54,7 +38,7 @@ def xs_momentum(
     On every `every`-th day (day index divisible by `every`) the portfolio is
     rebuilt with equal weights in the top_k assets by score; on other days
     there is no trade. Until the score exists (the first lookback + skip days)
-    nothing is bought.
+    the decision is "all cash". The rule itself is engine.portfolio's.
     Looks at: adjusted closes up to day t for the decision in row t.
     """
     if top_k < 1 or top_k > panel.n_assets:
@@ -62,8 +46,4 @@ def xs_momentum(
     if every < 1:
         raise ValueError(f"every must be at least 1, got {every}")
     scores = feature_ret(panel.adj_close, lookback, skip)
-    target = np.full((panel.n_days, panel.n_assets), np.nan)
-    for t in range(0, panel.n_days, every):  # 0, every, 2 * every, ...
-        if not bool(np.isnan(scores[t]).all()):
-            target[t] = top_k_equal_weights(scores[t], top_k)
-    return target
+    return rebalance_targets(scores, top_k, every)

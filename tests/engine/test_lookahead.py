@@ -22,7 +22,7 @@ import pytest
 
 from phantom_alpha.data.panel import PricePanel, truncate
 from phantom_alpha.engine.backtest import run_backtest
-from phantom_alpha.engine.baselines import buy_and_hold, top_k_equal_weights, xs_momentum
+from phantom_alpha.engine.baselines import buy_and_hold, xs_momentum
 from phantom_alpha.engine.costs import DEFAULT_COSTS
 from phantom_alpha.engine.features import (
     feature_drawdown,
@@ -30,6 +30,7 @@ from phantom_alpha.engine.features import (
     feature_sma_ratio,
     feature_vol,
 )
+from phantom_alpha.engine.portfolio import top_k_weights
 from phantom_alpha.engine.returns import compute_returns
 from tests.engine.helpers import (
     FloatArray,
@@ -88,7 +89,7 @@ def leaky_strategy(panel: PricePanel) -> FloatArray:
     tomorrow = leaky_next_day_return(panel)
     target = np.full(tomorrow.shape, np.nan)
     for t in range(panel.n_days - 1):
-        target[t] = top_k_equal_weights(tomorrow[t], 1)
+        target[t] = top_k_weights(tomorrow[t], 1)
     return target
 
 
