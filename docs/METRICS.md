@@ -45,8 +45,9 @@ unit of the worst loss suffered. It complements Sharpe, which treats all
 volatility alike, by asking about the one episode that makes people abandon a
 strategy.
 
-**Turnover.** The fraction of the portfolio traded per year (the average daily
-traded fraction times 252). It matters because every trade pays costs, and
+**Turnover.** How much is traded per year, purchases plus sales, as a multiple
+of the portfolio's value (the average daily traded fraction times 252);
+replacing the whole portfolio once is 2. It matters because every trade pays costs, and
 because a backtest that needs very high turnover is the most common way a
 strategy looks good on paper and fails in practice; the benchmark caps it.
 

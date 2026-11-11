@@ -331,6 +331,9 @@ intraday return     r_id[t] = C[t] / O[t] - 1         (open t   → close t)
 4. Cost = `(commission_bps + slippage_bps) / 10,000 × Σ|traded notional|`,
    deducted at the open of `t+1`. Default 5 bps one-way (D-9); the report also
    shows 0 and 10 bps for the already-selected strategies, without re-selecting.
+   "Traded notional" is purchases plus sales of assets, as a fraction of the
+   portfolio value at that open: 1 for investing all the cash, 2 for replacing
+   the whole portfolio. Moving to or from cash is free (D-34, fixed in M3).
 5. New holdings earn `r_id[t+1]` to the close. Portfolio return for day `t+1` is
    `V_close[t+1] / V_close[t] - 1`.
 
@@ -371,7 +374,7 @@ class CostModel:
 class BacktestResult:
     returns: np.ndarray          # (T,)   daily portfolio return
     held_weights: np.ndarray     # (T, N) weights at each close
-    traded: np.ndarray           # (T,)   one-way traded fraction of portfolio value
+    traded: np.ndarray           # (T,)   notional bought plus sold, per unit of portfolio value
     costs: np.ndarray            # (T,)   cost as a fraction of portfolio value
 
 def run_backtest(panel: PricePanel, target_weights: np.ndarray, costs: CostModel) -> BacktestResult:
@@ -416,7 +419,7 @@ def sharpe(returns: np.ndarray, risk_free_per_period: float = 0.0, periods_per_y
 def sortino(returns: np.ndarray, target_per_period: float = 0.0, periods_per_year: int = 252) -> float: ...
 def max_drawdown(returns: np.ndarray) -> float: ...        # positive fraction, 0.25 means -25%
 def calmar(returns: np.ndarray, periods_per_year: int = 252) -> float: ...
-def turnover(traded: np.ndarray, periods_per_year: int = 252) -> float: ...   # annualised one-way
+def turnover(traded: np.ndarray, periods_per_year: int = 252) -> float: ...   # traded notional per year
 def exposure(held_weights: np.ndarray) -> float: ...       # mean gross exposure
 ```
 
@@ -561,8 +564,11 @@ through that guard.
 
 ### 8.2 Selection rule v1 (provisional thresholds; frozen in M7)
 
-- **Eligible** on a period: max drawdown ≤ 30%, annual one-way turnover ≤ 12,
-  mean exposure ≥ 20%, all metrics finite.
+- **Eligible** on a period: max drawdown ≤ 30%, annual turnover ≤ 24, mean
+  exposure ≥ 20%, all metrics finite. Turnover is in the engine's unit (D-34):
+  purchases plus sales per year, as a multiple of the portfolio value. 24 is
+  replacing the whole portfolio once a month, which is what the earlier
+  wording "one-way turnover ≤ 12" meant.
 - **Shortlist** per run: the 5 distinct eligible candidates with the highest
   research Sharpe.
 - **Selection** per run: among the shortlist, the candidate with the highest
@@ -734,7 +740,11 @@ Not measured yet, so stated as expectations rather than facts:
 - Random search, backtests, the time-matched random baseline, the bootstrap and
   the report involve no model calls. A backtest is array arithmetic over about
   5,300 days × 10 assets, so the whole non-LLM part is expected to take minutes.
-  Measured in M3, M5 and M8.
+  *Measured in M3 on this machine:* one backtest of the real panel (5,283 days
+  × 10 assets) takes 29 ms, the four slowest features together 15 ms, loading
+  and verifying the snapshot 0.2 s. A thousand strategy evaluations are
+  therefore well under a minute. The bootstrap and the report are measured in
+  M8.
 - Exploratory work (prompt development on research data only) is capped at
   about the cost of one more final run. A pilot of 2 seeds × 20 attempts for
   both variants is about 22 minutes at the measured speed.
@@ -834,6 +844,8 @@ look-ahead tests of section 6.3.
   matches to 1e-12; two runs of the same backtest are bit-identical.
 - **Demo:** `uv run phantom-alpha baseline --dataset demo` (prints the metrics
   of both baselines)
+- **Outcome (2026-11-11):** done. 121 engine tests; ten bugs planted in the
+  engine one at a time were each caught by them (D-36).
 - **Stop point:** wait for Oriol's OK.
 
 ### M4 — DSL

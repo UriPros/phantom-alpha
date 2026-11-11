@@ -272,3 +272,51 @@ Giving both a start and an end for every split would allow a gap or an overlap
 by typo. With three end dates the splits are contiguous and ordered by
 construction; the start dates in PLAN.md (2017-01-03, 2021-01-04) come out as
 the first trading days after each end, which a test checks.
+
+**D-34 — `traded[t]` is purchases plus sales of assets as a fraction of the
+portfolio value at the open; the cost is the rate times that; cash moves are
+free.**
+One number serves both the cost and the turnover metric: investing all the cash
+trades 1, replacing the whole portfolio trades 2. The plan said "one-way" in
+two places with two meanings (cost per side, and half the gross turnover);
+keeping a single unit removes the ambiguity. The selection threshold in PLAN 8.2
+is restated in this unit (24 instead of 12) with the same meaning. Stated
+approximation: the amount traded is measured before the cost is deducted, an
+error of the order of the cost rate times the cost itself.
+
+**D-35 — Rolling windows are accumulated with an explicit loop over the window
+offsets, not with a library's rolling or cumulative-sum helper.**
+The look-ahead tests demand that a feature's value on day t is identical to the
+last bit whether or not later days exist. Floating-point sums depend on the
+order of addition, and a library is free to choose the order from the length of
+the array; a cumulative-sum trick makes day t depend on rounding accumulated
+over all of history. Adding the same W numbers in the same order for every day
+makes the property hold by construction. The cost is W array additions per
+feature, 15 ms for the four longest windows on the real panel.
+
+**D-36 — The engine's tests are themselves tested by planting bugs.**
+Passing tests only show that the tests agree with the code. Ten wrong versions
+of the engine were tried one at a time (trading on the same day's decision,
+swapping overnight and intraday returns, not charging the cost, ignoring the
+dividend overnight, ignoring the momentum skip, dividing the volatility by n,
+and so on); every one made at least one test fail. Three permanent tests keep
+the same idea alive: a leaky feature, a leaky normalisation and a leaky
+strategy must be caught by the same detector that passes the real code, and a
+backtester that executes on the same day must be caught by the perturbation
+check.
+
+**D-37 — Day 0 is all cash; the first decision is executed on day 1; a strategy
+rebalances on day indices divisible by its period.**
+A decision needs a close to be made after, so nothing can be held on the first
+day of a panel. Rebalancing on fixed day indices (0, 21, 42, ...) instead of
+calendar month ends keeps the engine free of any calendar knowledge, which the
+anonymized agents must not have either, and makes the hand-coded momentum
+baseline and the future DSL version of it the same rule.
+
+**D-38 — The `baseline` command shows validation and holdout only for the
+bundled demo dataset.**
+On the real dataset and on the control datasets it cuts the panel at the end of
+research before computing anything and prints the research period only. Seeing
+the baselines' holdout numbers early would be the developer leak that D-15
+exists to prevent, even though no search is involved.
+

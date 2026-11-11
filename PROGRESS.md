@@ -7,15 +7,16 @@ result inspected.
 
 ## Current state (2026-11-11)
 
-**M0, M1 and M2 are done. M3 (engine) is next; after M3 work stops for Oriol's OK.**
+**M0, M1, M2 and M3 are done. Work is stopped at the M3 stop point, waiting for
+Oriol's OK to start M4 (DSL).**
 
 - `PLAN.md` was approved by Oriol on 2026-11-11 with all section 13 defaults.
 - Later the same day Oriol lifted the rule that reserved the metric bodies for
   him (D-28): the project is AI-assisted, he owns the design decisions.
 - Target set by Oriol: **M0 to M4 done and solid by 2026-11-16.** M5 onward may
   be continued by another model from this file.
-- Stop points: after **M3** and after **M4**. Other milestones run on into the
-  next.
+- Stop points: after **M3** (now) and after **M4**. Other milestones run on
+  into the next.
 
 ## Milestones
 
@@ -23,11 +24,23 @@ result inspected.
 |---|---|---|---|
 | Setup: tools, models, latency measurement | yes | no automated test (one-off script) | yes: versions printed, raw latency output committed |
 | M0 scaffold and tooling | yes | yes | locally yes. **CI result not seen** (see known issues) |
-| M1 metrics | yes: contract, 127 tests, eight bodies, `docs/METRICS.md` | yes: 127 pass | the tests were checked against 22 deliberately wrong variants, each caught (D-26) |
-| M2 data | yes: panel, snapshots, splits, Yahoo source, derived adjusted close, quality checks, cross-check, synthetic generator, demo dataset, control datasets, `data` commands, `docs/DATA.md` | yes: 155 data tests pass (326 in total) | `data fetch`, `data verify`, `data list`, `data make-control`, `data diff` run on the real machine and their output inspected. **Not done: the independent cross-check** (D-29) |
-| M3 engine | no | | |
+| M1 metrics | yes: contract, 127 tests, eight bodies, `docs/METRICS.md` | yes | tests checked against 22 deliberately wrong variants, each caught (D-26) |
+| M2 data | yes | yes: 155 tests | `data fetch / verify / list / make-control / diff` run and inspected. **Not done: the independent cross-check** (D-29) |
+| M3 engine | yes: returns, four features, backtester, costs, two baselines, scoring, `baseline` command | yes: 121 engine tests (451 in total), including the five look-ahead tests of PLAN 6.3 and the hand-computed example to 1e-12 | `baseline` run on the demo and on the real data's research period; ten bugs planted in the engine one at a time, all caught (D-36); timings measured (PLAN 9.2) |
 | M4 DSL | no | | |
 | M5 to M10 | no | | |
+
+Numbers produced so far (5 bp costs), for orientation only:
+
+| Dataset, period | Baseline | Sharpe | CAGR | Max drawdown |
+|---|---|---|---|---|
+| Real, research 2006-02-02 to 2016-12-30 | buy and hold | 0.52 | 6.1% | 37.1% |
+| Real, research | momentum 12-1, top 3 | 0.55 | 7.6% | 22.7% |
+| Demo, research | buy and hold | 0.29 | 2.9% | 18.2% |
+| Demo, research | momentum 12-1, top 3 | 0.74 | 10.9% | 22.3% |
+
+No validation or holdout number of the real dataset or of the control datasets
+has been computed or seen by anyone.
 
 ## What exists
 
@@ -36,53 +49,59 @@ result inspected.
   Runtime dependencies: numpy, pandas, pyarrow, yfinance. Dev: pytest, ruff,
   mypy, pandas-stubs.
 - `src/phantom_alpha/metrics/`: eight metrics and their contract.
-- `src/phantom_alpha/data/`:
-  - `panel.py`: `PricePanel` (read-only `(T, N)` arrays), `truncate`.
-  - `splits.py`: `Splits`, `make_splits` (by end dates), `make_splits_from_lengths`.
-  - `snapshot.py`: `write_snapshot` (never overwrites), `load_snapshot`
-    (re-checks file hash, content hash and version name), canonical table.
-  - `sources.py`: Yahoo download, reshaped to one row per (date, asset).
-  - `adjust.py`: adjusted close derived from close and dividends (D-30).
-  - `quality.py`, `crosscheck.py`: internal checks; return comparison against
-    CSV files or another snapshot.
-  - `synthetic.py`: one generator, exact arithmetic only (D-31);
-    `no_alpha_params` for the control.
-  - `demo.py`, `control.py`, `config.py`: the bundled demo dataset, the control
-    builder, the TOML loaders.
+- `src/phantom_alpha/data/`: `panel.py` (`PricePanel`, `truncate`),
+  `splits.py`, `snapshot.py`, `sources.py`, `adjust.py`, `quality.py`,
+  `crosscheck.py`, `synthetic.py`, `demo.py`, `control.py`, `config.py`.
+- `src/phantom_alpha/engine/`:
+  - `returns.py`: overnight, intraday, close-to-close returns.
+  - `features.py`: `feature_ret`, `feature_vol`, `feature_sma_ratio`,
+    `feature_drawdown`; ratios of prices only; NaN during warm-up.
+  - `backtest.py`: `run_backtest(panel, target_weights, costs)`; the only place
+    where "decided after close t" becomes "traded at open t+1".
+  - `costs.py`: `CostModel`, `DEFAULT_COSTS` (5 bp), `NO_COSTS`.
+  - `baselines.py`: `buy_and_hold`, `xs_momentum`, `top_k_equal_weights`.
+  - `scoring.py`: `score(result, rows)` gives the eight metrics of a period.
 - `src/phantom_alpha/demo_data/`: the committed demo snapshot
   `demo-g1s20261111-8d3a40ef` (8 assets, 1,500 days).
 - `configs/universe.toml`, `configs/control.toml` (8 seeds with their hashes).
-- `docs/datasets/etf10-20261111-a0f9ff85/`: manifest and quality report of the
-  real dataset in use (prices are not in git).
-- `src/phantom_alpha/cli.py`: `--version` and the `data` commands.
+- `docs/`: `DECISIONS.md` (D-1 to D-38), `DATA.md`, `METRICS.md`,
+  `datasets/etf10-20261111-a0f9ff85/` (manifest and report of the real dataset).
+- `src/phantom_alpha/cli.py`: `--version`, the `data` commands, `baseline`.
 - Tests: `tests/test_cli.py`, `tests/test_architecture.py`, `tests/metrics/`,
-  `tests/data/`.
+  `tests/data/`, `tests/engine/` (`helpers.py` holds the look-ahead detector
+  `rows_that_change`, to be reused on DSL strategies in M4).
 - Local only (git-ignored `data/`): the real snapshot and the eight control
   snapshots. Rebuild with `data fetch` and `data make-control`.
 
 ## Next
 
-**M3 (engine), PLAN sections 6.1 to 6.3 and milestone M3:**
-1. `engine/returns.py`: overnight, intraday and close-to-close returns from a
-   `PricePanel` (formulas in PLAN 6.1).
-2. `engine/features.py`: `ret`, `vol`, `sma_ratio`, `drawdown`; every feature a
-   ratio of prices; NaN during warm-up.
-3. `engine/backtest.py` and `engine/costs.py`: `run_backtest(panel,
-   target_weights, costs)`; decision after close t, trade at open t+1, costs on
-   traded notional; define `traded[t]` precisely there (the turnover metric's
-   unit depends on it).
-4. `engine/baselines.py`: buy and hold, 12-1 cross-sectional momentum.
-5. The five look-ahead tests of PLAN 6.3, including the deliberately leaky
-   feature that must be caught, and the hand-computed 2-asset, 4-day example.
-6. CLI: `baseline --dataset demo`.
-
-Then **stop for Oriol's OK**.
+1. **Oriol:** give the OK for M4, or ask for changes to the engine. Things worth
+   looking at before saying yes: the engine's rules at the top of
+   `src/phantom_alpha/engine/backtest.py`, the hand-computed example in
+   `tests/engine/test_backtest.py`, and decisions D-29 to D-38.
+2. **M4 (DSL), PLAN section 7 and milestone M4**, after the OK:
+   1. `dsl/spec.py`: the operator tables, parameter sets and limits of PLAN 7.1,
+      as data that both the validator and `spec_text()` read.
+   2. `dsl/validate.py`: `validate(obj) -> list[str]`, never raising on bad input.
+   3. `dsl/canonical.py`: `canonicalize`, `canonical_hash`.
+   4. `dsl/interpret.py`: `to_target_weights(strategy, panel)`, built on the
+      engine's features and on `top_k_equal_weights`; safe math; rebalancing on
+      day indices divisible by `every` (D-37); `behaviour_hash`.
+   5. `dsl/sample.py`: `sample_strategy(rng)`, always valid.
+   6. Tests: 10,000 sampled strategies validate and evaluate; malformed inputs;
+      commutative reorderings share a hash; the DSL momentum strategy reproduces
+      `xs_momentum` exactly; the look-ahead detector passes on a few hundred
+      sampled strategies; the forbidden-import scan (already in
+      `tests/test_architecture.py`) covers the new package.
+   7. `docs/DSL.md` generated from the spec; CLI `dsl check <file>`.
+   Then **stop for Oriol's OK** (DSL limits frozen; planned hand-over point).
 
 ## Open questions for Oriol
 
-- **Turnover's unit** is fixed by the backtester in M3: `traded[t]` will be
-  defined there (PLAN says one-way fraction of portfolio value). The metric
-  itself is only `mean(traded) * periods_per_year`.
+- **Independent cross-check of the prices** (D-29): will you download the ten
+  CSV files from Stooq in your browser so the comparison can be run, or is the
+  internal check against Yahoo's own adjusted close enough for the MVP?
+- **`gh` login:** see known issues.
 
 ## Known issues and things to remember
 

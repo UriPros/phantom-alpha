@@ -110,6 +110,8 @@ uv run phantom-alpha data make-control          # regenerate the no-alpha contro
 uv run phantom-alpha data crosscheck <version> --csv-dir <dir>   # against hand-downloaded CSVs
 uv run phantom-alpha data diff <version> <version>
 uv run python scripts/make_demo_data.py         # how the bundled demo file was made
+uv run phantom-alpha baseline --dataset demo    # both baselines, all three periods
+uv run phantom-alpha baseline --dataset <version>   # research period only (D-38)
 ```
 
 The real dataset in use is `etf10-20261111-a0f9ff85` (docs/DATA.md). `data/` is
