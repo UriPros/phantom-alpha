@@ -32,6 +32,10 @@ result inspected.
 
 ## Known issues and things to remember
 
+- **GitHub access:** `git push` over HTTPS works through credentials already in
+  the macOS keychain (only outside Claude Code's sandbox). `gh` is installed but
+  **not logged in**; `gh auth login` is needed before CI results can be read from
+  the terminal in M0. Oriol runs it, since it is a login.
 - **The Ollama server is not a background service.** Start it when needed:
   `ollama serve` (leave it running in a terminal tab). The latency numbers were
   taken with `OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1`.
