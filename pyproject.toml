@@ -16,7 +16,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 # Runtime dependencies are added in the milestone that first uses them (D-21),
 # always from the list approved in PLAN.md section 11.
-dependencies = []
+dependencies = [
+    "numpy>=2.4.6",
+]
 
 [project.scripts]
 # Installs a `phantom-alpha` command that calls main() in src/phantom_alpha/cli.py.
@@ -62,6 +64,11 @@ testpaths = ["tests"]
 # The two --strict flags turn typos in markers or in this config into errors.
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 xfail_strict = true
+# Any warning raised during a test is a failure. numpy warns instead of failing
+# on things like "standard deviation of one number"; a warning nobody reads is a
+# bug nobody finds. A third-party warning we cannot fix gets its own, specific
+# "ignore" line here, never a blanket one.
+filterwarnings = ["error"]
 
 [dependency-groups]
 dev = [
