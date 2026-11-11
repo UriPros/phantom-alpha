@@ -1,0 +1,395 @@
+{
+  "measured_at_utc": "2026-11-11T09:10:25+00:00",
+  "machine": "arm64",
+  "macos": "27.0.1",
+  "ollama_version": "0.40.16",
+  "settings": {
+    "num_ctx": 8192,
+    "temperature": 0.7,
+    "history_attempts": 10
+  },
+  "models": {
+    "qwen3.5:9b-q4_K_M": {
+      "cold_load_s": 5.928,
+      "scenarios": {
+        "propose": {
+          "summary": {
+            "n": 5,
+            "wall_s_median": 12.65,
+            "wall_s_min": 12.332,
+            "wall_s_max": 13.378,
+            "prompt_tokens_median": 1749,
+            "output_tokens_median": 162,
+            "output_tokens_per_s": 24.9,
+            "json_parse_rate": 1.0
+          },
+          "calls": [
+            {
+              "wall_s": 12.653,
+              "load_s": 0.003,
+              "prompt_tokens": 1747,
+              "prompt_eval_s": 5.989,
+              "output_tokens": 173,
+              "output_eval_s": 6.654,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\n\"rationale\": \"Previous strategies failed the <25% drawdown constraint (Rounds 7-10). We need a shorter lookback (5 days) and higher K to reduce exposure conce"
+            },
+            {
+              "wall_s": 13.378,
+              "load_s": 0.002,
+              "prompt_tokens": 1749,
+              "prompt_eval_s": 5.685,
+              "output_tokens": 201,
+              "output_eval_s": 7.67,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\n\"rationale\": \"Previous long-only momentum strategies suffered from increasing max_drawdown and turning negative Sharpe/low CAGR when lookback windows were too"
+            },
+            {
+              "wall_s": 12.982,
+              "load_s": 0.001,
+              "prompt_tokens": 1749,
+              "prompt_eval_s": 6.246,
+              "output_tokens": 162,
+              "output_eval_s": 6.71,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\n\"rationale\": \"Previous best was Round 7 (Sharpe 0.76) with short-window momentum (5d). Recent attempts with long windows underperformed. Try a medium window ("
+            },
+            {
+              "wall_s": 12.431,
+              "load_s": 0.001,
+              "prompt_tokens": 1749,
+              "prompt_eval_s": 6.256,
+              "output_tokens": 149,
+              "output_eval_s": 6.137,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\n\"rationale\": \"Previous high Sharpe (Round 3) hit the 25% drawdown limit. Reduce lookback to 21 days and position size to 2 to balance signal robustness with r"
+            },
+            {
+              "wall_s": 12.332,
+              "load_s": 0.001,
+              "prompt_tokens": 1750,
+              "prompt_eval_s": 6.208,
+              "output_tokens": 143,
+              "output_eval_s": 6.089,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\n\"rationale\": \"Previous best Sharpe (0.76) failed the drawdown constraint (0.31). We need higher frequency rebalancing to reduce turnover impact and a more rob"
+            }
+          ]
+        },
+        "reflect": {
+          "summary": {
+            "n": 5,
+            "wall_s_median": 7.3,
+            "wall_s_min": 6.683,
+            "wall_s_max": 8.241,
+            "prompt_tokens_median": 1764,
+            "output_tokens_median": 120,
+            "output_tokens_per_s": 23.8,
+            "json_parse_rate": null
+          },
+          "calls": [
+            {
+              "wall_s": 7.967,
+              "load_s": 0.001,
+              "prompt_tokens": 1762,
+              "prompt_eval_s": 2.517,
+              "output_tokens": 127,
+              "output_eval_s": 5.395,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "Results show a strong regime where long lookback windows (\u2265126 days) with 21-day skips yield superior Sharpe (~0.76 in Round 6). Shorter horizons or daily rebal"
+            },
+            {
+              "wall_s": 8.241,
+              "load_s": 0.001,
+              "prompt_tokens": 1764,
+              "prompt_eval_s": 2.375,
+              "output_tokens": 137,
+              "output_eval_s": 5.816,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "Results show a strong positive relationship between longer lookback windows (higher Sharpe up to 252 days) and higher turnover/rebalancing frequency. However, m"
+            },
+            {
+              "wall_s": 6.683,
+              "load_s": 0.001,
+              "prompt_tokens": 1764,
+              "prompt_eval_s": 2.315,
+              "output_tokens": 102,
+              "output_eval_s": 4.312,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "Results show a sharp peak in Sharpe (0.76) with short lookbacks (Window=5), while longer windows consistently underperform. Max drawdowns creep higher as rebala"
+            },
+            {
+              "wall_s": 6.858,
+              "load_s": 0.001,
+              "prompt_tokens": 1764,
+              "prompt_eval_s": 2.288,
+              "output_tokens": 110,
+              "output_eval_s": 4.511,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "Results show a \"sweet spot\" for lookback windows of ~126 days (Round 3), balancing signal stability with turnover constraints. Longer windows (>189) or very sho"
+            },
+            {
+              "wall_s": 7.299,
+              "load_s": 0.001,
+              "prompt_tokens": 1765,
+              "prompt_eval_s": 2.291,
+              "output_tokens": 120,
+              "output_eval_s": 4.957,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "Results show a positive correlation between longer lookback windows (63-252 days) and higher Sharpe ratios (0.48\u20130.76), while short windows yield poor performan"
+            }
+          ]
+        },
+        "propose_thinking": {
+          "summary": {
+            "n": 2,
+            "wall_s_median": 125.19,
+            "wall_s_min": 122.488,
+            "wall_s_max": 127.895,
+            "prompt_tokens_median": 1746.0,
+            "output_tokens_median": 3000.0,
+            "output_tokens_per_s": 24.4,
+            "json_parse_rate": 0.0
+          },
+          "calls": [
+            {
+              "wall_s": 127.895,
+              "load_s": 0.001,
+              "prompt_tokens": 1745,
+              "prompt_eval_s": 2.18,
+              "output_tokens": 3000,
+              "output_eval_s": 125.671,
+              "thinking_chars": 9016,
+              "done_reason": "length",
+              "json_parsed": false,
+              "content_preview": ""
+            },
+            {
+              "wall_s": 122.488,
+              "load_s": 0.001,
+              "prompt_tokens": 1747,
+              "prompt_eval_s": 2.188,
+              "output_tokens": 3000,
+              "output_eval_s": 120.223,
+              "thinking_chars": 10140,
+              "done_reason": "length",
+              "json_parsed": false,
+              "content_preview": ""
+            }
+          ]
+        }
+      }
+    },
+    "qwen3.5:4b-q4_K_M": {
+      "cold_load_s": 2.684,
+      "scenarios": {
+        "propose": {
+          "summary": {
+            "n": 5,
+            "wall_s_median": 5.84,
+            "wall_s_min": 4.937,
+            "wall_s_max": 6.413,
+            "prompt_tokens_median": 1749,
+            "output_tokens_median": 114,
+            "output_tokens_per_s": 41.4,
+            "json_parse_rate": 1.0
+          },
+          "calls": [
+            {
+              "wall_s": 6.413,
+              "load_s": 0.001,
+              "prompt_tokens": 1747,
+              "prompt_eval_s": 3.675,
+              "output_tokens": 114,
+              "output_eval_s": 2.729,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\"rationale\":\"Round 6 achieved highest Sharpe (0.76) with low turnover and near-acceptable drawdown. Revert to its parameters: 126-day lookback, 21-day skip, to"
+            },
+            {
+              "wall_s": 4.937,
+              "load_s": 0.002,
+              "prompt_tokens": 1749,
+              "prompt_eval_s": 2.221,
+              "output_tokens": 113,
+              "output_eval_s": 2.697,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\"rationale\":\"Round 2 achieved the highest Sharpe (0.76) with minimal drawdown (0.22). Revert to its winning configuration: 21-day forward return, equal weighti"
+            },
+            {
+              "wall_s": 4.951,
+              "load_s": 0.001,
+              "prompt_tokens": 1749,
+              "prompt_eval_s": 2.199,
+              "output_tokens": 114,
+              "output_eval_s": 2.731,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\"rationale\": \"Short-term momentum (R=5, K=4) performed best in Round 7. Avoid long windows and high turnover. Keep signal simple to control drawdown.\", \"strate"
+            },
+            {
+              "wall_s": 5.839,
+              "load_s": 0.001,
+              "prompt_tokens": 1749,
+              "prompt_eval_s": 2.193,
+              "output_tokens": 151,
+              "output_eval_s": 3.625,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\"rationale\": \"Round 3 (126d, k=1) had the best Sharpe (0.76) but hit max_drawdown limit exactly. Round 4 was close (0.62) but breached it. I will revert to a s"
+            },
+            {
+              "wall_s": 6.163,
+              "load_s": 0.001,
+              "prompt_tokens": 1750,
+              "prompt_eval_s": 2.211,
+              "output_tokens": 159,
+              "output_eval_s": 3.932,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": true,
+              "content_preview": "{\"rationale\": \"Round 4 (252d return, k=3) and Round 8 (42d lookback, k=2) performed best with Sharpe >0.6 and MDD <0.32. I will reuse the highly effective 252-d"
+            }
+          ]
+        },
+        "reflect": {
+          "summary": {
+            "n": 5,
+            "wall_s_median": 6.67,
+            "wall_s_min": 5.106,
+            "wall_s_max": 7.283,
+            "prompt_tokens_median": 1764,
+            "output_tokens_median": 162,
+            "output_tokens_per_s": 39.0,
+            "json_parse_rate": null
+          },
+          "calls": [
+            {
+              "wall_s": 5.891,
+              "load_s": 0.001,
+              "prompt_tokens": 1762,
+              "prompt_eval_s": 2.425,
+              "output_tokens": 133,
+              "output_eval_s": 3.433,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "{\"rationale\":\"Max drawdown breached the 25% limit starting Round 7. Longer horizons (126-252d) worked best previously but caused constraint violations later. Ne"
+            },
+            {
+              "wall_s": 5.106,
+              "load_s": 0.001,
+              "prompt_tokens": 1764,
+              "prompt_eval_s": 2.41,
+              "output_tokens": 103,
+              "output_eval_s": 2.663,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "{\"rationale\":\"Long-term returns (252d+) outperformed shorter horizons. High turnover hurt Sharpe; rebalancing weekly or monthly is better. Try longer lookbacks "
+            },
+            {
+              "wall_s": 7.283,
+              "load_s": 0.001,
+              "prompt_tokens": 1764,
+              "prompt_eval_s": 2.439,
+              "output_tokens": 184,
+              "output_eval_s": 4.814,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "{\"rationale\": \"Top-down momentum wins with longer horizons (63-252d) and low K. Overfitting is evident; MD consistently exceeds target. Next: introduce volatili"
+            },
+            {
+              "wall_s": 6.669,
+              "load_s": 0.001,
+              "prompt_tokens": 1764,
+              "prompt_eval_s": 2.522,
+              "output_tokens": 162,
+              "output_eval_s": 4.112,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "{\"rationale\": \"Round 3 wins with sharpe 0.76 using a long horizon (126d), infrequent rebalancing (21d), and single-stock exposure. Shorter horizons or frequent "
+            },
+            {
+              "wall_s": 6.703,
+              "load_s": 0.001,
+              "prompt_tokens": 1765,
+              "prompt_eval_s": 2.414,
+              "output_tokens": 169,
+              "output_eval_s": 4.256,
+              "thinking_chars": 0,
+              "done_reason": "stop",
+              "json_parsed": null,
+              "content_preview": "{\"rationale\": \"Round 4 (252d return) peaked Sharpe at 0.69 but breached max_drawdown=27%. Longer horizons increase drawdown risk. Shorter horizons (5-10d) under"
+            }
+          ]
+        },
+        "propose_thinking": {
+          "summary": {
+            "n": 2,
+            "wall_s_median": 77.8,
+            "wall_s_min": 77.677,
+            "wall_s_max": 77.922,
+            "prompt_tokens_median": 1746.0,
+            "output_tokens_median": 3000.0,
+            "output_tokens_per_s": 39.7,
+            "json_parse_rate": 0.0
+          },
+          "calls": [
+            {
+              "wall_s": 77.922,
+              "load_s": 0.001,
+              "prompt_tokens": 1745,
+              "prompt_eval_s": 2.269,
+              "output_tokens": 3000,
+              "output_eval_s": 75.618,
+              "thinking_chars": 9188,
+              "done_reason": "length",
+              "json_parsed": false,
+              "content_preview": ""
+            },
+            {
+              "wall_s": 77.677,
+              "load_s": 0.001,
+              "prompt_tokens": 1747,
+              "prompt_eval_s": 2.314,
+              "output_tokens": 3000,
+              "output_eval_s": 75.326,
+              "thinking_chars": 9040,
+              "done_reason": "length",
+              "json_parsed": false,
+              "content_preview": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}
