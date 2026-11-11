@@ -1,0 +1,60 @@
+# The no-alpha control datasets (PLAN.md sections 5.7 and 8.6, decision D-18).
+#
+# Synthetic markets in which nothing can be found: identical assets and
+# independent days (phantom_alpha.data.synthetic.no_alpha_params). They have the
+# same shape as the real dataset, so the benchmark protocol runs on them
+# unchanged, and each benchmark seed gets its own market: seed number i of
+# every system runs on realisation number i below.
+#
+# These realisations are for the FINAL control run only and are protected like
+# real data: nothing may be tuned on them. Tests and development use other
+# seeds.
+#
+#   uv run phantom-alpha data make-control
+#
+# regenerates them into data/snapshots/ and refuses if a generated table does
+# not have the hash recorded here.
+
+dataset_id = "control"
+generator_version = 1
+n_assets = 10
+
+# Trading-day counts of the real dataset's splits (2005-01-03 .. 2025-12-31,
+# read off the snapshot downloaded on 2026-11-11): 5,283 days in total.
+[splits]
+research_days = 3021     # includes the 273 warm-up days
+validation_days = 1007
+holdout_days = 1255
+warmup_days = 273
+
+[[realisations]]
+seed = 9101
+content_sha256 = "a25a7f4dcbc888d065701f6da80bfc226c04d569aec433f64fe065a01ace6d99"
+
+[[realisations]]
+seed = 9102
+content_sha256 = "c14f742fb6a22ec03cfd355c60789be7bdf5606471d39e7013927012bbe416e0"
+
+[[realisations]]
+seed = 9103
+content_sha256 = "9f4f638887cc57d294fb92aaf46b38d0594ad977e883fa6243284a349d1c21a8"
+
+[[realisations]]
+seed = 9104
+content_sha256 = "4ceee8e7379db8c55afa6d7bf80fbdc3871e2f79454d555c3ed484abe36d03ae"
+
+[[realisations]]
+seed = 9105
+content_sha256 = "5f51175b941ae4109245c112e4d33d42a46b2a0087a6cf9b7bc627d69bd4c332"
+
+[[realisations]]
+seed = 9106
+content_sha256 = "db709a45c546f4c509185278855a95260e7f606e843a897aad6814a2f7ed6a6a"
+
+[[realisations]]
+seed = 9107
+content_sha256 = "569731589f66b536a0da76cf93453236bda42c93d2ae2e3c44fc507ad1c4be95"
+
+[[realisations]]
+seed = 9108
+content_sha256 = "d6389aa1351e2982f4316f4fa43ab42225234f4151e2b9cc9386cf1855dcd5eb"

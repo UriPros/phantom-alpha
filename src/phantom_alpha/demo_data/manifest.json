@@ -1,0 +1,76 @@
+{
+  "assets": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08"
+  ],
+  "columns": [
+    "date",
+    "asset",
+    "open",
+    "close",
+    "adj_close"
+  ],
+  "content_sha256": "8d3a40efab9c00b0e6e51885202401f5ceb2f785e9b1b7eebe3531555573e098",
+  "created_utc": "2026-11-11T00:00:00+00:00",
+  "dataset_id": "demo",
+  "dataset_version": "demo-g1s20261111-8d3a40ef",
+  "file_sha256": "534db6834a1d177d002e15d6a56b0a21c4be8306d3b0e5ab7415d969bc1c2c20",
+  "first_date": "2000-01-03",
+  "kind": "synthetic",
+  "label": "g1s20261111",
+  "last_date": "2005-09-30",
+  "library_versions": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.1",
+    "pyarrow": "26.0.1",
+    "yfinance": "1.8.0"
+  },
+  "n_dates": 1500,
+  "n_rows": 12000,
+  "parameters": {
+    "annual_drift": [
+      0.02,
+      0.03,
+      0.04,
+      0.05,
+      0.06,
+      0.07,
+      0.08,
+      0.09
+    ],
+    "annual_vol": [
+      0.06,
+      0.08,
+      0.1,
+      0.12,
+      0.15,
+      0.18,
+      0.21,
+      0.24
+    ],
+    "correlation": 0.3,
+    "dividend_every": 63,
+    "dividend_yield": 0.004,
+    "generator_version": 1,
+    "momentum_lookback": 126,
+    "momentum_strength": 0.0003,
+    "n_assets": 8,
+    "n_days": 1500,
+    "overnight_share": 0.3,
+    "regime_persistence": 0.98,
+    "regime_vol_multipliers": [
+      0.8,
+      1.8
+    ],
+    "seed": 20261111,
+    "start_price": 100.0
+  },
+  "schema_version": 1,
+  "source": "phantom_alpha.data.synthetic.generate_panel"
+}

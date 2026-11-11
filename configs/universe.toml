@@ -1,0 +1,61 @@
+# The universe, the date range and the split boundaries of the real dataset.
+# Fixed before any experiment (PLAN.md sections 5.1 and 5.3, decisions D-6, D-7).
+# Changing anything here means a new dataset and a new experiment.
+
+dataset_id = "etf10"
+source = "yahoo"
+
+# First and last day to download, both inclusive. All ten funds exist from the
+# first trading day of 2005. The end is the last complete calendar year.
+start = 2005-01-03
+end = 2025-12-31
+
+[splits]
+research_end = 2016-12-30    # research:   2005-01-03 .. 2016-12-30
+validation_end = 2020-12-31  # validation: 2017-01-03 .. 2020-12-31
+holdout_end = 2025-12-31     # holdout:    2021-01-04 .. 2025-12-31
+# Longest feature window (252) + longest skip (21). These first rows are
+# feature warm-up and are never scored, for any strategy.
+warmup_days = 273
+
+# The order below is the column order of the price panel. It matters: ties
+# between assets are broken by position.
+[[assets]]
+ticker = "SPY"
+asset_class = "US large-cap equity"
+
+[[assets]]
+ticker = "QQQ"
+asset_class = "US growth / technology equity"
+
+[[assets]]
+ticker = "IWM"
+asset_class = "US small-cap equity"
+
+[[assets]]
+ticker = "EFA"
+asset_class = "Developed markets ex-US equity"
+
+[[assets]]
+ticker = "EEM"
+asset_class = "Emerging markets equity"
+
+[[assets]]
+ticker = "TLT"
+asset_class = "Long-term US Treasuries"
+
+[[assets]]
+ticker = "IEF"
+asset_class = "Intermediate US Treasuries"
+
+[[assets]]
+ticker = "LQD"
+asset_class = "Investment-grade corporate bonds"
+
+[[assets]]
+ticker = "GLD"
+asset_class = "Gold"
+
+[[assets]]
+ticker = "VNQ"
+asset_class = "US real estate (REITs)"
