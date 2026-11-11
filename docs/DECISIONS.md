@@ -166,3 +166,44 @@ upward import, a relative import, `eval`/`exec`/`pickle`/dynamic imports, or a
 filesystem/process/network import inside the DSL package. It exists from M0 so
 that no later milestone, by any author, can break the layering unnoticed. Each
 rule is also run against a planted violation, to prove the checker can fail.
+
+**D-23 — The metrics contract: three rules, in a fixed order, and a zero
+tolerance of 1e-12.**
+Invalid arguments raise `ValueError` (a caller's bug should be loud); a NaN in
+the input gives NaN (skipping it would hide a missing return); an undefined
+metric gives NaN, never infinity or an exception (the benchmark treats NaN as
+"ineligible", and one bad strategy must not stop a run). A computed standard
+deviation, downside deviation or drawdown at or below 1e-12 counts as zero,
+because three returns of exactly 0.1 have a computed standard deviation of
+1.7e-17 and would otherwise report a Sharpe ratio near 1e16.
+
+**D-24 — Definitions chosen where textbooks differ.**
+Sortino: downside deviation measured from the target and divided by the number
+of all periods (Sortino and Price's definition), not by the number of losing
+periods and not by n − 1; dividing by the losers makes a strategy with one bad
+day look riskier than one with many. Maximum drawdown: a positive fraction,
+with the starting wealth counted as the first peak, so a loss on day one is a
+drawdown. Volatility and Sharpe: sample standard deviation (n − 1). Turnover:
+mean traded fraction times periods per year. Exposure: gross (absolute values).
+
+**D-25 — pytest turns every warning into a failure.**
+numpy reports "standard deviation of one value" or a division by zero as a
+warning and carries on with NaN or infinity. In a project whose results are
+numbers, a warning nobody reads is a wrong number nobody finds. A third-party
+warning that cannot be fixed gets a specific ignore line in `pyproject.toml`.
+
+**D-26 — The metrics tests were validated against a throwaway reference that is
+not in the repository.**
+Tests for unimplemented functions cannot be run, so a wrong expected value
+would only surface while Oriol is learning from it. A private reference
+implementation was loaded in memory to confirm that all 126 tests can pass,
+and 22 deliberately wrong variants (population standard deviation, arithmetic
+instead of compound growth, missing first-day drawdown, and so on) to confirm
+that each is caught. The reference was deleted and never written into the
+project: rule 6 of CLAUDE.md stands, the bodies are Oriol's.
+
+**D-27 — During the metrics hand-off CI has two jobs, and one is red on purpose.**
+The main job runs everything except `tests/metrics`; a second job runs only
+those. One combined job would be red for days and hide any real failure behind
+the expected one. Skipping or marking the metrics tests as expected failures
+would show green for work that is not done.

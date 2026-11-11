@@ -101,6 +101,15 @@ uv run phantom-alpha --version
 `uv` writes to its cache in the home directory, so from Claude Code every `uv`
 command has to run outside the shell sandbox.
 
+While the metrics are unimplemented, `uv run pytest -q` fails in `tests/metrics`
+by design. Everything else: `uv run pytest -q --ignore=tests/metrics`.
+
+pytest treats every warning as an error (D-25). Silence a third-party warning
+with a specific `filterwarnings` line in `pyproject.toml`, never a blanket one.
+
+ruff is configured not to format Markdown (it would reflow the hand-aligned
+code sketches in `PLAN.md`).
+
 Planned, not existing yet (M9):
 
 ```bash
