@@ -1,0 +1,6 @@
+{
+  "dsl_version": "1",
+  "signal": {"op": "ret", "window": 252, "skip": 21},
+  "portfolio": {"type": "top_k", "k": 3, "weighting": "equal", "min_score": null},
+  "rebalance": {"every": 21}
+}

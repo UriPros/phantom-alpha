@@ -1,0 +1,5 @@
+{
+  "signal": {"op": "ret", "window": 200, "asset": "SPY"},
+  "portfolio": {"k": 12},
+  "rebalance": {"every": 30}
+}

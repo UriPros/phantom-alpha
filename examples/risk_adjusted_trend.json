@@ -1,0 +1,9 @@
+{
+  "signal": {
+    "op": "div",
+    "a": {"op": "ret", "window": 126, "skip": 5},
+    "b": {"op": "vol", "window": 63}
+  },
+  "portfolio": {"k": 4, "weighting": "inverse_vol", "min_score": 0},
+  "rebalance": {"every": 21}
+}

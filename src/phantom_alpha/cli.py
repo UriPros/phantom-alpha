@@ -22,7 +22,7 @@ from phantom_alpha.data.config import ConfigError, load_control, load_universe
 from phantom_alpha.data.control import ControlMismatchError, build_control
 from phantom_alpha.data.crosscheck import ReturnComparison, compare_tables, compare_with_csv_dir
 from phantom_alpha.data.demo import DEMO_SPLIT_LENGTHS, demo_dir
-from phantom_alpha.data.panel import truncate
+from phantom_alpha.data.panel import PricePanel, truncate
 from phantom_alpha.data.quality import QualityReport, quality_report
 from phantom_alpha.data.snapshot import (
     DatasetManifest,
@@ -47,7 +47,12 @@ from phantom_alpha.data.sources import (
     split_vendor_column,
 )
 from phantom_alpha.data.splits import IndexRange, Splits, make_splits, make_splits_from_lengths
-from phantom_alpha.engine.backtest import run_backtest
+from phantom_alpha.dsl.canonical import canonical_hash, canonicalize, expression_size
+from phantom_alpha.dsl.interpret import behaviour_hash, to_target_weights
+from phantom_alpha.dsl.reference import reference_markdown
+from phantom_alpha.dsl.spec import spec_text
+from phantom_alpha.dsl.validate import validate
+from phantom_alpha.engine.backtest import BacktestResult, run_backtest
 from phantom_alpha.engine.baselines import buy_and_hold, xs_momentum
 from phantom_alpha.engine.costs import CostModel
 from phantom_alpha.engine.scoring import Score, score
@@ -254,7 +259,10 @@ def _data_diff(args: argparse.Namespace) -> int:
     return 0
 
 
-def _baseline(args: argparse.Namespace) -> int:
+def _panel_and_periods(
+    args: argparse.Namespace,
+) -> tuple[PricePanel, DatasetManifest, list[tuple[str, IndexRange]]]:
+    """Load a dataset for backtesting, together with the periods that may be shown."""
     panel, manifest = load_snapshot_dir(_dataset_dir(args.dataset, args.root))
     if args.dataset == "demo":
         splits = make_splits_from_lengths(panel.n_days, DEMO_SPLIT_LENGTHS)
@@ -263,28 +271,33 @@ def _baseline(args: argparse.Namespace) -> int:
             ("validation", splits.validation),
             ("holdout", splits.holdout),
         ]
+        return panel, manifest, periods
+    # Anything but the bundled demo is protected by the protocol (PLAN.md
+    # section 8.3): validation and holdout numbers come from the final
+    # benchmark run only. The panel is cut at the end of research, so the
+    # later rows are not even in memory here.
+    if manifest.dataset_id == "control":
+        lengths = load_control(args.control_config).lengths
+        splits = make_splits_from_lengths(panel.n_days, lengths)
     else:
-        # Anything but the bundled demo is protected by the protocol (PLAN.md
-        # section 8.3): validation and holdout numbers come from the final
-        # benchmark run only. The panel is cut at the end of research, so the
-        # later rows are not even in memory here.
-        if manifest.dataset_id == "control":
-            lengths = load_control(args.control_config).lengths
-            splits = make_splits_from_lengths(panel.n_days, lengths)
-        else:
-            splits = make_splits(panel.dates, load_universe(args.universe_config).split_config)
-        panel = truncate(panel, splits.research.end)
-        periods = [("research", splits.research)]
+        splits = make_splits(panel.dates, load_universe(args.universe_config).split_config)
+    return truncate(panel, splits.research.end), manifest, [("research", splits.research)]
 
+
+def _costs(args: argparse.Namespace) -> CostModel | None:
     try:
-        costs = CostModel(commission_bps=args.commission_bps, slippage_bps=args.slippage_bps)
+        return CostModel(commission_bps=args.commission_bps, slippage_bps=args.slippage_bps)
     except ValueError as error:
         print(f"error: {error}", file=sys.stderr)
-        return 1
-    results = [
-        ("buy and hold", run_backtest(panel, buy_and_hold(panel), costs)),
-        ("momentum 12-1, top 3", run_backtest(panel, xs_momentum(panel), costs)),
-    ]
+        return None
+
+
+def _print_backtests(
+    manifest: DatasetManifest,
+    costs: CostModel,
+    periods: list[tuple[str, IndexRange]],
+    results: list[tuple[str, BacktestResult]],
+) -> None:
     print(f"dataset  {manifest.dataset_version}")
     print(f"costs    {costs.commission_bps + costs.slippage_bps:g} bp per unit traded")
     for name, rows in periods:
@@ -293,6 +306,70 @@ def _baseline(args: argparse.Namespace) -> int:
         print()
         print("validation and holdout are not shown: on this dataset they may only be")
         print("evaluated by the final benchmark run (PLAN.md section 8.3).")
+
+
+def _baseline(args: argparse.Namespace) -> int:
+    costs = _costs(args)
+    if costs is None:
+        return 1
+    panel, manifest, periods = _panel_and_periods(args)
+    results = [
+        ("buy and hold", run_backtest(panel, buy_and_hold(panel), costs)),
+        ("momentum 12-1, top 3", run_backtest(panel, xs_momentum(panel), costs)),
+    ]
+    _print_backtests(manifest, costs, periods, results)
+    return 0
+
+
+def _dsl_check(args: argparse.Namespace) -> int:
+    try:
+        # The file is read as data and parsed as JSON; nothing in it is executed.
+        candidate = json.loads(args.file.read_text(encoding="utf-8"))
+    except OSError as error:
+        print(f"error: cannot read {args.file}: {error}", file=sys.stderr)
+        return 1
+    except json.JSONDecodeError as error:
+        print(f"error: {args.file} is not valid JSON: {error}", file=sys.stderr)
+        return 1
+
+    errors = validate(candidate)
+    if errors:
+        print(f"INVALID: {len(errors)} problem(s)")
+        for message in errors:
+            print(f"  {message}")
+        return 1
+
+    canonical = canonicalize(candidate)
+    depth, nodes = expression_size(canonical["signal"])
+    print(f"VALID strategy, language version {canonical['dsl_version']}")
+    print(f"expression      {nodes} node(s), {depth} level(s) deep")
+    print(f"canonical hash  {canonical_hash(candidate)}")
+    print("canonical form:")
+    print(json.dumps(canonical, indent=2))
+    if args.dataset is None:
+        return 0
+
+    costs = _costs(args)
+    if costs is None:
+        return 1
+    panel, manifest, periods = _panel_and_periods(args)
+    weights = to_target_weights(candidate, panel)
+    research_end = periods[0][1].end
+    print()
+    print(f"behaviour hash  {behaviour_hash(weights, 0, research_end)}  (research decisions)")
+    _print_backtests(
+        manifest, costs, periods, [("this strategy", run_backtest(panel, weights, costs))]
+    )
+    return 0
+
+
+def _dsl_reference(_args: argparse.Namespace) -> int:
+    print(reference_markdown(), end="")
+    return 0
+
+
+def _dsl_spec(_args: argparse.Namespace) -> int:
+    print(spec_text(), end="")
     return 0
 
 
@@ -343,17 +420,39 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("--tolerance", type=float, default=1e-6)
     diff.set_defaults(handler=_data_diff)
 
+    def add_backtest_options(sub: argparse.ArgumentParser, dataset_required: bool) -> None:
+        sub.add_argument(
+            "--dataset", required=dataset_required, help="a dataset version, or 'demo'"
+        )
+        sub.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
+        sub.add_argument("--commission-bps", type=float, default=0.0)
+        sub.add_argument("--slippage-bps", type=float, default=5.0)
+        sub.add_argument("--universe-config", type=Path, default=Path("configs/universe.toml"))
+        sub.add_argument("--control-config", type=Path, default=Path("configs/control.toml"))
+
     baseline = commands.add_parser(
         "baseline",
         help="backtest the two baselines (buy and hold, momentum) and print their metrics",
     )
-    baseline.add_argument("--dataset", required=True, help="a dataset version, or 'demo'")
-    baseline.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
-    baseline.add_argument("--commission-bps", type=float, default=0.0)
-    baseline.add_argument("--slippage-bps", type=float, default=5.0)
-    baseline.add_argument("--universe-config", type=Path, default=Path("configs/universe.toml"))
-    baseline.add_argument("--control-config", type=Path, default=Path("configs/control.toml"))
+    add_backtest_options(baseline, dataset_required=True)
     baseline.set_defaults(handler=_baseline)
+
+    dsl = commands.add_parser("dsl", help="check a strategy file; print the language reference")
+    dsl_actions = dsl.add_subparsers(metavar="<action>", required=True)
+    check = dsl_actions.add_parser(
+        "check",
+        help="validate a strategy file and show its canonical form and hashes",
+        description="Validate a strategy written as JSON. With --dataset, also backtest it.",
+    )
+    check.add_argument("file", type=Path, help="a JSON file holding one strategy")
+    add_backtest_options(check, dataset_required=False)
+    check.set_defaults(handler=_dsl_check)
+    dsl_actions.add_parser(
+        "reference", help="print the language reference (the content of docs/DSL.md)"
+    ).set_defaults(handler=_dsl_reference)
+    dsl_actions.add_parser(
+        "spec", help="print the description of the language that is shown to the agents"
+    ).set_defaults(handler=_dsl_spec)
 
     return parser
 

@@ -159,3 +159,79 @@ def test_baseline_on_any_other_dataset_shows_the_research_period_only(
 def test_baseline_rejects_negative_costs(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["baseline", "--dataset", "demo", "--slippage-bps", "-1"]) == 1
     assert "costs must not be negative" in capsys.readouterr().err
+
+
+# --- dsl commands ----------------------------------------------------------------------
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+def test_dsl_check_accepts_the_momentum_example(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["dsl", "check", str(EXAMPLES / "momentum.json")]) == 0
+    output = capsys.readouterr().out
+    assert "VALID strategy" in output
+    assert "1 node(s), 1 level(s) deep" in output
+    assert "6337ae17677f17261b956a0753d99a0564f87f5ed4fb7d0cf151eaa4ac9b64d7" in output
+
+
+def test_dsl_check_lists_every_problem_of_an_invalid_strategy(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["dsl", "check", str(EXAMPLES / "invalid.json")]) == 1
+    output = capsys.readouterr().out
+    assert "INVALID: 4 problem(s)" in output
+    assert "signal: unknown key 'asset'" in output
+    assert "portfolio.k: must be a whole number from 1 to 5" in output
+
+
+def test_every_other_example_file_is_a_valid_strategy(capsys: pytest.CaptureFixture[str]) -> None:
+    files = sorted(path for path in EXAMPLES.glob("*.json") if path.name != "invalid.json")
+    assert len(files) >= 2
+    for path in files:
+        assert main(["dsl", "check", str(path)]) == 0, path
+    capsys.readouterr()
+
+
+def test_dsl_check_with_a_dataset_backtests_the_strategy(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    file = str(EXAMPLES / "risk_adjusted_trend.json")
+    assert main(["dsl", "check", file, "--dataset", "demo"]) == 0
+    output = capsys.readouterr().out
+    assert "behaviour hash" in output
+    for period in ("research: 627 days", "validation: 300 days", "holdout: 300 days"):
+        assert period in output
+    assert output.count("this strategy") == 3
+
+
+def test_dsl_check_reports_unreadable_and_malformed_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["dsl", "check", str(tmp_path / "missing.json")]) == 1
+    assert "cannot read" in capsys.readouterr().err
+    broken = tmp_path / "broken.json"
+    broken.write_text('{"signal": ')
+    assert main(["dsl", "check", str(broken)]) == 1
+    assert "is not valid JSON" in capsys.readouterr().err
+
+
+def test_dsl_check_treats_a_file_that_is_not_a_strategy_as_invalid(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for text in ("[1, 2, 3]", '"import os"', "null", "{}"):
+        file = tmp_path / "other.json"
+        file.write_text(text)
+        assert main(["dsl", "check", str(file)]) == 1
+        assert "INVALID" in capsys.readouterr().out
+
+
+def test_dsl_reference_and_spec_print_the_generated_texts(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from phantom_alpha.dsl.reference import reference_markdown
+    from phantom_alpha.dsl.spec import spec_text
+
+    assert main(["dsl", "reference"]) == 0
+    assert capsys.readouterr().out == reference_markdown()
+    assert main(["dsl", "spec"]) == 0
+    assert capsys.readouterr().out == spec_text()
