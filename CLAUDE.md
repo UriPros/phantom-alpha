@@ -87,15 +87,23 @@ must be able to defend every design decision in an interview.
 
 ## Commands
 
-These are set up in milestone M0 and do not exist before it. Keep this list
-in step with what actually works.
+Keep this list in step with what actually works. Working since M0:
 
 ```bash
 uv sync                      # create .venv from uv.lock
 uv run pytest -q             # tests
 uv run ruff check .          # lint
-uv run ruff format --check . # formatting
+uv run ruff format --check . # formatting (`uv run ruff format .` to apply)
 uv run mypy                  # static types
+uv run phantom-alpha --version
+```
+
+`uv` writes to its cache in the home directory, so from Claude Code every `uv`
+command has to run outside the shell sandbox.
+
+Planned, not existing yet (M9):
+
+```bash
 uv run phantom-alpha demo    # offline demo: synthetic data + mock LLM
 uv run phantom-alpha benchmark --config configs/benchmark.toml   # full run
 ```

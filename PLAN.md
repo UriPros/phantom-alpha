@@ -908,7 +908,9 @@ are reported before anything is changed.
 | GitHub Actions | CI | the Free plan's included allowance (about 2,000 Linux minutes a month) covers a private repo; with no payment method, jobs stop rather than bill |
 
 Runtime dependencies, all free and open source: numpy, pandas, pyarrow,
-yfinance, httpx, jinja2, matplotlib. Exact versions are pinned in `uv.lock` in M0.
+yfinance, httpx, jinja2, matplotlib. Each is added, and its exact version pinned
+in `uv.lock`, in the milestone that first uses it (D-21). The command line uses
+the standard library's `argparse` (D-20).
 
 ## 12. Risks
 

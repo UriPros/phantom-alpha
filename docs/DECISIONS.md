@@ -142,3 +142,27 @@ Oriol asked for a stop after the metrics hand-off and for M0 to M4 to be solid
 by 2026-11-16. M2 to M4 do not call the metric bodies, so waiting for the
 implementation would spend the deadline on nothing. The first milestone that
 needs working metrics is M5.
+
+**D-20 — Command line with the standard library's `argparse`, not click or
+typer; package built with hatchling; one version number, in
+`src/phantom_alpha/__init__.py`.**
+The CLI is a thin dispatcher, so a third-party framework would add a dependency
+and decorator magic for no gain; argparse is explicit and already installed.
+hatchling is a small standard build backend that can read the version from the
+package, so the number is written once and cannot disagree with itself.
+
+**D-21 — Dependencies are added in the milestone that first uses them, not all
+in M0 (changes one sentence of PLAN.md section 11).**
+An unused dependency is code nobody is exercising: it slows every CI run and
+can break the install for reasons unrelated to the work in hand. Adding numpy
+with the metrics, pandas and pyarrow with the data layer, and so on, means every
+lockfile change arrives with the code that needs it. The list itself is still
+the one approved in the plan.
+
+**D-22 — The architecture rules are a test that parses the source, not a
+convention.**
+`tests/test_architecture.py` reads every file's syntax tree and fails on an
+upward import, a relative import, `eval`/`exec`/`pickle`/dynamic imports, or a
+filesystem/process/network import inside the DSL package. It exists from M0 so
+that no later milestone, by any author, can break the layering unnoticed. Each
+rule is also run against a planted violation, to prove the checker can fail.
