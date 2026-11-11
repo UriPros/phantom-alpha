@@ -1,0 +1,71 @@
+# Project definition. One file configures packaging, dependencies and every tool
+# (ruff, mypy, pytest), so there is a single place to look.
+
+[build-system]
+# The "build backend" turns src/ into an installable package. hatchling is a
+# small standard one; it is only used when `uv sync` installs this project into
+# the virtual environment.
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "phantom-alpha"
+dynamic = ["version"]   # read from src/phantom_alpha/__init__.py (see [tool.hatch.version])
+description = "Do local LLM agents find real alpha or phantom alpha? A leakage-free backtesting engine and a benchmark."
+readme = "README.md"
+requires-python = ">=3.11"
+# Runtime dependencies are added in the milestone that first uses them (D-21),
+# always from the list approved in PLAN.md section 11.
+dependencies = []
+
+[project.scripts]
+# Installs a `phantom-alpha` command that calls main() in src/phantom_alpha/cli.py.
+phantom-alpha = "phantom_alpha.cli:main"
+
+[tool.hatch.version]
+path = "src/phantom_alpha/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/phantom_alpha"]
+
+# --- ruff: linter and formatter ---------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+# This ruff version also reformats Python code blocks inside Markdown. The
+# interface sketches in PLAN.md are aligned by hand for reading, so Markdown is
+# left alone.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+# E/W: style errors, F: real bugs (unused names, undefined names), I: import
+# order, B: common bug patterns, UP: outdated syntax.
+# S102/S301/S307 forbid exec, pickle and eval (CLAUDE.md, code conventions).
+select = ["E", "F", "W", "I", "B", "UP", "S102", "S301", "S307"]
+
+[tool.ruff.lint.per-file-ignores]
+# The latency script must also run on the system Python 3.9, so it keeps older
+# syntax, and its prompt-building lines are long on purpose.
+"scripts/*" = ["E501", "UP"]
+
+# --- mypy: static type checker ----------------------------------------------
+[tool.mypy]
+python_version = "3.11"   # the oldest version the project supports
+strict = true             # every function fully typed, no implicit Any
+files = ["src"]
+
+# --- pytest -----------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# -ra: list the reason for every test that did not pass.
+# The two --strict flags turn typos in markers or in this config into errors.
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.4",
+]

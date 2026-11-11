@@ -79,8 +79,16 @@ def history_block(n_attempts: int, salt: int) -> str:
     for i in range(n_attempts):
         w = windows[(i + salt) % len(windows)]
         strategy = {
-            "signal": {"op": "cs_rank", "x": {"op": "ret", "window": w, "skip": 21 if i % 2 else 0}},
-            "portfolio": {"type": "top_k", "k": 1 + (i + salt) % 5, "weighting": "equal", "min_score": None},
+            "signal": {
+                "op": "cs_rank",
+                "x": {"op": "ret", "window": w, "skip": 21 if i % 2 else 0},
+            },
+            "portfolio": {
+                "type": "top_k",
+                "k": 1 + (i + salt) % 5,
+                "weighting": "equal",
+                "min_score": None,
+            },
             "rebalance": {"every": [1, 5, 21][(i + salt) % 3]},
         }
         sharpe = round(0.2 + 0.07 * ((i * 7 + salt) % 9), 2)
@@ -100,7 +108,10 @@ def chat(model: str, user: str, *, as_json: bool, seed: int, think: bool, num_pr
     """
     body = {
         "model": model,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}],
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user},
+        ],
         "stream": False,
         "think": think,
         "keep_alive": "10m",
@@ -109,7 +120,9 @@ def chat(model: str, user: str, *, as_json: bool, seed: int, think: bool, num_pr
     if as_json:
         body["format"] = "json"  # constrains the output to syntactically valid JSON
     request = urllib.request.Request(
-        f"{HOST}/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
+        f"{HOST}/api/chat",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
     )
     started = time.perf_counter()  # monotonic clock: the right tool for measuring durations
     with urllib.request.urlopen(request, timeout=600) as response:
@@ -151,7 +164,9 @@ def summarise(calls: list[dict]) -> dict:
         "output_tokens_median": statistics.median(c["output_tokens"] for c in calls),
         "output_tokens_per_s": round(out_tok / out_s, 1) if out_s else None,
         "json_parse_rate": (
-            sum(1 for c in calls if c["json_parsed"]) / len(calls) if calls[0]["json_parsed"] is not None else None
+            sum(1 for c in calls if c["json_parsed"]) / len(calls)
+            if calls[0]["json_parsed"] is not None
+            else None
         ),
     }
 
@@ -160,7 +175,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--models", nargs="+", required=True)
     parser.add_argument("--calls", type=int, default=5, help="timed calls per scenario")
-    parser.add_argument("--history", type=int, default=10, help="earlier attempts shown in the prompt")
+    parser.add_argument(
+        "--history", type=int, default=10, help="earlier attempts shown in the prompt"
+    )
     parser.add_argument("--out", default=None, help="write the raw results to this JSON file")
     args = parser.parse_args()
 
@@ -179,21 +196,56 @@ def main() -> None:
     for model in args.models:
         print(f"\n=== {model} ===", flush=True)
         # Cold call: includes loading the weights into memory. Reported separately.
-        cold = chat(model, "Reply with the JSON object {\"ok\": true}.", as_json=True, seed=0, think=False, num_predict=16)
+        cold = chat(
+            model,
+            'Reply with the JSON object {"ok": true}.',
+            as_json=True,
+            seed=0,
+            think=False,
+            num_predict=16,
+        )
         print(f"cold load: {cold['load_s']}s (wall {cold['wall_s']}s)", flush=True)
 
         scenarios = {
             # name: (user message builder, as_json, think, num_predict)
-            "propose": (lambda i: f"History so far:\n{history_block(args.history, i)}\n\nPropose round {args.history + 1}.", True, False, 400),
-            "reflect": (lambda i: f"History so far:\n{history_block(args.history, i)}\n\nIn at most 100 words: what do these results suggest, and what should be tried next?", False, False, 300),
-            "propose_thinking": (lambda i: f"History so far:\n{history_block(args.history, i)}\n\nPropose round {args.history + 1}.", True, True, 3000),
+            "propose": (
+                lambda i: (
+                    f"History so far:\n{history_block(args.history, i)}\n\nPropose round {args.history + 1}."
+                ),
+                True,
+                False,
+                400,
+            ),
+            "reflect": (
+                lambda i: (
+                    f"History so far:\n{history_block(args.history, i)}\n\nIn at most 100 words: what do these results suggest, and what should be tried next?"
+                ),
+                False,
+                False,
+                300,
+            ),
+            "propose_thinking": (
+                lambda i: (
+                    f"History so far:\n{history_block(args.history, i)}\n\nPropose round {args.history + 1}."
+                ),
+                True,
+                True,
+                3000,
+            ),
         }
         per_model: dict = {"cold_load_s": cold["load_s"], "scenarios": {}}
         for name, (build, as_json, think, num_predict) in scenarios.items():
             n = args.calls if name != "propose_thinking" else min(2, args.calls)
             calls = []
             for i in range(n):
-                call = chat(model, build(i), as_json=as_json, seed=1000 + i, think=think, num_predict=num_predict)
+                call = chat(
+                    model,
+                    build(i),
+                    as_json=as_json,
+                    seed=1000 + i,
+                    think=think,
+                    num_predict=num_predict,
+                )
                 calls.append(call)
                 print(
                     f"{name:17s} #{i}: wall={call['wall_s']:6.2f}s prompt_tok={call['prompt_tokens']:5d} "
