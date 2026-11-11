@@ -55,6 +55,13 @@ def test_losing_everything_is_minus_one() -> None:
     assert cagr(returns, periods_per_year=1) == pytest.approx(-1.0)
 
 
+def test_negative_growth_is_nan() -> None:
+    returns = np.array([-1.50, 0.10])  # a return below -1 breaks the input assumption
+    # growth = -0.5 * 1.10 = -0.55. A negative number has no real square root,
+    # so the result is NaN rather than a complex number or an exception.
+    assert math.isnan(cagr(returns, periods_per_year=1))
+
+
 def test_default_is_252_periods_per_year() -> None:
     returns = np.full(504, 0.001)  # 504 days = 2 years of +0.1% per day
     # growth = 1.001 ** 504;  years = 504 / 252 = 2

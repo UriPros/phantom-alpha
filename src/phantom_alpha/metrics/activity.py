@@ -1,11 +1,18 @@
 """Metrics that describe how a strategy trades and how invested it is.
 
-The bodies are Oriol's to write (CLAUDE.md, rule 6). The shared conventions are
-in conventions.py. The tests are in tests/metrics/.
+The shared conventions are in conventions.py. The tests are in tests/metrics/.
 """
+
+import math
 
 import numpy as np
 from numpy.typing import NDArray
+
+from phantom_alpha.metrics._checks import (
+    contains_nan,
+    require_dimensions,
+    require_positive_periods,
+)
 
 
 def turnover(traded: NDArray[np.float64], periods_per_year: int = 252) -> float:
@@ -29,7 +36,14 @@ def turnover(traded: NDArray[np.float64], periods_per_year: int = 252) -> float:
     Undefined (returns NaN)
         n == 0.
     """
-    raise NotImplementedError("turnover: to be implemented by Oriol")
+    require_dimensions(traded, 1, "traded")
+    require_positive_periods(periods_per_year)
+    if contains_nan(traded):
+        return math.nan
+    if traded.size == 0:
+        return math.nan
+
+    return float(np.mean(traded)) * periods_per_year
 
 
 def exposure(held_weights: NDArray[np.float64]) -> float:
@@ -63,4 +77,13 @@ def exposure(held_weights: NDArray[np.float64]) -> float:
     Undefined (returns NaN)
         T == 0 (no periods).
     """
-    raise NotImplementedError("exposure: to be implemented by Oriol")
+    require_dimensions(held_weights, 2, "held_weights")
+    if contains_nan(held_weights):
+        return math.nan
+    n_periods = held_weights.shape[0]  # shape is (T, N); element 0 is T
+    if n_periods == 0:
+        return math.nan
+
+    # axis=1 sums along each row (across the assets), giving one number per period.
+    gross_per_period = np.sum(np.abs(held_weights), axis=1)
+    return float(np.mean(gross_per_period))

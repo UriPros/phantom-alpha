@@ -17,6 +17,10 @@ Oriol is a 3rd-year AI & Data Science student, strong in C and Java, who reads
 Python but has not written it from scratch. This is a portfolio project and he
 must be able to defend every design decision in an interview.
 
+The project is AI-assisted and says so. Oriol owns the design decisions, not
+every line: Claude may write any code in the repository, and every decision
+goes through him or is recorded in `docs/DECISIONS.md` for him to overrule.
+
 - Explain each non-obvious design choice and each Python idiom the first time it
   appears (in a short code comment or in the milestone summary). Relate idioms
   to C/Java where that helps (`Protocol` is a structural interface, a
@@ -38,9 +42,11 @@ must be able to defend every design decision in an interview.
    the test in its own commit.
 5. **No mock implementations of critical functionality.** A mock LLM for tests
    and for the offline demo is fine.
-6. **`src/phantom_alpha/metrics/` belongs to Oriol.** Write only signatures,
-   docstrings and tests there. Never fill in the bodies, even to unblock other
-   work. When he has implemented them, review the code like a senior engineer.
+6. **Tests and contract before bodies, for anything that produces a reported
+   number.** (This rule used to reserve the bodies in `metrics/` for Oriol; he
+   lifted that on 2026-11-11, D-28.) What remains of it: the definition and the
+   hand-computed tests are written and committed first, the body afterwards,
+   and the tests are not edited to fit the body.
 7. **The protocol order is fixed:** research, freeze, validation, holdout. No
    validation or holdout number may ever reach an agent prompt. Nothing changes
    after holdout results are seen. Every holdout evaluation is appended to the
@@ -57,8 +63,9 @@ must be able to defend every design decision in an interview.
 - One milestone at a time, in the order given in `PLAN.md`: implement, run the
   tests, show the output, commit, push, update `PROGRESS.md` (done / next /
   known issues) so a later session with another model can continue.
-- **Stop and wait for Oriol's OK after M1, after M3 and after M4.** Every other
-  milestone continues into the next one without asking.
+- **Stop and wait for Oriol's OK after M3 and after M4.** Every other milestone
+  continues into the next one without asking. (The stop after M1 was passed on
+  2026-11-11.)
 - **PROGRESS.md must be good enough to start from cold.** M5 onward may be done
   by another model in a later session. After every milestone it states: what is
   implemented / tested / verified, the exact next step, open questions for
@@ -100,9 +107,6 @@ uv run phantom-alpha --version
 
 `uv` writes to its cache in the home directory, so from Claude Code every `uv`
 command has to run outside the shell sandbox.
-
-While the metrics are unimplemented, `uv run pytest -q` fails in `tests/metrics`
-by design. Everything else: `uv run pytest -q --ignore=tests/metrics`.
 
 pytest treats every warning as an error (D-25). Silence a third-party warning
 with a specific `filterwarnings` line in `pyproject.toml`, never a blanket one.

@@ -3,8 +3,10 @@
 Status: **approved by Oriol on 2026-11-11**, with the section 13 defaults
 accepted as written and four additions: a session priority and stop points
 (section 10), the no-alpha control moved into the MVP (sections 5.7 and 8.6),
-and beginner-friendly metrics material (M1). What is implemented so far is
-tracked in [PROGRESS.md](PROGRESS.md), not here.
+and beginner-friendly metrics material (M1). Later the same day Oriol lifted
+the rule that reserved the metric bodies for him (D-28); section 6.4 and M1
+below are updated to match. What is implemented so far is tracked in
+[PROGRESS.md](PROGRESS.md), not here.
 Written 2026-11-11. Design decisions referenced as (D-n) are recorded in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
@@ -141,7 +143,7 @@ phantom-alpha/
 ├── src/phantom_alpha/
 │   ├── data/                 # sources, snapshot, splits, synthetic, anonymize
 │   ├── engine/               # features, backtest, costs, baselines
-│   ├── metrics/              # signatures + docstrings by Claude, bodies by Oriol
+│   ├── metrics/              # eight pure functions; contract in conventions.py
 │   ├── dsl/                  # spec, validate, canonical, interpret, sample
 │   ├── agents/               # llm client, mock, prompts, proposers, loop
 │   ├── bench/                # protocol, freeze, selection, ledger, stats, report
@@ -390,10 +392,13 @@ matrices, and again in M4 on a few hundred randomly sampled DSL strategies:
   feature that peeks one day ahead and asserts that the perturbation test
   *fails* on it. A leak detector that has never detected a leak proves nothing.
 
-### 6.4 Metrics (Oriol implements)
+### 6.4 Metrics
 
-Claude writes the signatures, docstrings and tests with small hand-computed
-examples. Oriol writes the bodies. Claude then reviews.
+The contract came first: signatures, docstrings and tests with small
+hand-computed examples, written before any body existed. The original plan
+reserved the bodies for Oriol; he lifted that on 2026-11-11 (D-28) and Claude
+implemented them against the unchanged tests. What each metric measures and why
+it is defined as it is: [docs/METRICS.md](docs/METRICS.md).
 
 ```python
 def cagr(returns: np.ndarray, periods_per_year: int = 252) -> float: ...
@@ -750,11 +755,10 @@ later sessions by another model working from PROGRESS.md, which therefore has to
 be complete enough to start from cold: state, exact next step, open questions,
 known issues.
 
-**Stop points.** Work stops and waits for Oriol's OK after **M1** (metrics
-hand-off), after **M3** (engine) and after **M4** (DSL limits frozen). All other
-milestones continue into the next one automatically. The OK after M1 means "the
-hand-off is received and understood", not "the metrics are implemented": M2 to
-M4 do not depend on the metric bodies (D-19).
+**Stop points.** Work stops and waits for Oriol's OK after **M3** (engine) and
+after **M4** (DSL limits frozen). All other milestones continue into the next
+one automatically. (There was a third stop after M1, the metrics hand-off; it
+was passed on 2026-11-11.)
 
 ### M0 — Scaffold and tooling
 `pyproject.toml` (uv, Python 3.12 pinned, `requires-python >= 3.11`), `src/`
@@ -763,32 +767,31 @@ layout, ruff, mypy strict, pytest, CLI stub, GitHub Actions workflow.
   and tests pass locally and in CI on a clean checkout.
 - **Demo:** `uv run phantom-alpha --version`
 
-### M1 — Metrics contract (hand-off to Oriol)
+### M1 — Metrics
 Signatures, docstrings and tests with hand-computed examples for the eight
-metrics. Bodies raise `NotImplementedError`.
+metrics, written first with every body raising `NotImplementedError`; then the
+bodies (D-28).
 
-These are Oriol's first Python written from scratch, so the material is written
-for a reader who knows C and Java and has only read Python:
+The material is written for a reader who knows C and Java and has only read
+Python:
 - each docstring gives the definition in words, the formula, the conventions
   (what is annualised, which standard deviation) and one worked example with
   small numbers; it says what the function may assume about its input;
 - each test checks one idea, has a name that says which, and shows the
-  arithmetic behind its expected value in a comment, so a failing test tells
-  him what is wrong and not only that something is;
+  arithmetic behind its expected value in a comment, so a failing test says
+  what is wrong and not only that something is;
 - tests go from the simplest case to the edge cases (empty input, a single
   observation, zero variance, no drawdown);
-- `docs/METRICS_GUIDE.md`: the handful of Python and numpy constructs the eight
-  functions need, each next to its C or Java equivalent; a suggested order from
-  easiest to hardest; how to run one test at a time and read a failure;
-- the tests and the guide do not contain the implementations.
+- `docs/METRICS.md`: what each metric measures and why it is computed that
+  way, and the Python and numpy constructs the code uses, each next to its C or
+  Java equivalent.
 
-- **Accept:** every test fails only for the reason "not implemented"; each
-  expected value in the tests is derived by hand in a comment.
+- **Accept, contract:** before any body exists, every test fails only for the
+  reason "not implemented"; each expected value in the tests is derived by hand
+  in a comment.
+- **Accept, bodies:** all metrics tests pass without any test having been
+  changed to make them pass; mypy and ruff are clean.
 - **Demo:** `uv run pytest tests/metrics -q`
-- **Stop point:** wait for Oriol's OK.
-- **Then:** Oriol implements at his pace while M2 to M4 proceed. Claude reviews
-  the code when it is ready. CI shows the metrics tests as a separate job that
-  stays red until they pass. M5 cannot be verified before that.
 
 ### M2 — Data
 Universe config, downloader, snapshot store, splits, the synthetic generator
@@ -817,8 +820,8 @@ look-ahead tests of section 6.3.
 - **Accept:** all look-ahead tests pass over ≥ 200 random weight matrices and
   both baselines; the leaky test strategy is caught; the hand-computed example
   matches to 1e-12; two runs of the same backtest are bit-identical.
-- **Demo:** `uv run phantom-alpha baseline --dataset demo` (prints daily-return
-  summary; metric columns appear once M1 is implemented)
+- **Demo:** `uv run phantom-alpha baseline --dataset demo` (prints the metrics
+  of both baselines)
 - **Stop point:** wait for Oriol's OK.
 
 ### M4 — DSL
@@ -835,7 +838,7 @@ Spec tables, validator, canonicalizer, hashes, interpreter, sampler,
 
 ### M5 — Search harness and random search
 `Proposer` interface, research loop, research evaluator on truncated data,
-attempt log, duplicate detection, random search. Needs the metrics from M1.
+attempt log, duplicate detection, random search.
 - **Accept:** same seed gives a byte-identical attempt log; duplicates are
   flagged by both hashes (test with a planted pair); the evaluator's panel ends
   at the research boundary (test); an interrupted run resumes without repeating
@@ -922,7 +925,6 @@ the standard library's `argparse` (D-20).
 | Small model produces mostly invalid JSON | wasted budget | invalid rate is a reported result; JSON mode; error feedback |
 | 9B model too slow or memory-tight on 16 GB | benchmark too long | measured now; 4B model is the fallback, decided before the final run |
 | LLM runs not exactly repeatable across Ollama versions | weaker reproducibility | log version and digest; treat seeds as samples, not as replays |
-| Metrics not implemented in time | M5 onward blocked | M1 is handed over first; everything up to M4 is independent of it |
 | The control generator hides structure nobody intended | the "nothing to find" claim is false | generator tests in M2 check means, volatilities, autocorrelation and the absence of the planted effect |
 | Work is handed to another model after M4 | drift from the plan, repeated mistakes | PROGRESS.md kept complete at every milestone; CLAUDE.md rules; stop points before the hand-over |
 

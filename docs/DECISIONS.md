@@ -142,6 +142,8 @@ Oriol asked for a stop after the metrics hand-off and for M0 to M4 to be solid
 by 2026-11-16. M2 to M4 do not call the metric bodies, so waiting for the
 implementation would spend the deadline on nothing. The first milestone that
 needs working metrics is M5.
+*2026-11-11, later: Oriol confirmed the reading. The stop after M1 has been
+passed; see D-28 for what changed about the metrics.*
 
 **D-20 — Command line with the standard library's `argparse`, not click or
 typer; package built with hatchling; one version number, in
@@ -201,9 +203,24 @@ and 22 deliberately wrong variants (population standard deviation, arithmetic
 instead of compound growth, missing first-day drawdown, and so on) to confirm
 that each is caught. The reference was deleted and never written into the
 project: rule 6 of CLAUDE.md stands, the bodies are Oriol's.
+*2026-11-11, later: rule 6 was lifted (D-28). The bodies now in the repository
+were written afterwards, against the same tests.*
 
 **D-27 — During the metrics hand-off CI has two jobs, and one is red on purpose.**
 The main job runs everything except `tests/metrics`; a second job runs only
 those. One combined job would be red for days and hide any real failure behind
 the expected one. Skipping or marking the metrics tests as expected failures
 would show green for work that is not done.
+*2026-11-11, later: superseded by D-28. The metrics pass, so CI is one job again.*
+
+**D-28 — Oriol lifted the rule that reserved the metric bodies for him
+(2026-11-11). Claude implemented them. The project is AI-assisted; Oriol owns
+the design decisions, not every line.**
+The original rule made the metrics a hand-written exercise. Oriol decided that
+his contribution, and what he has to defend, is the design: what is measured,
+how, under which protocol, and why. Writing eight short functions by hand does
+not add to that, and it sat on the critical path of M5. What was kept from the
+old rule is its useful half: the contract and the hand-computed tests existed
+and were committed before any body, and no test was changed to make a body
+pass (one test was added, for a negative total growth in `cagr`). The README
+will state plainly that the code was written with an AI assistant.

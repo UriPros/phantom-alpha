@@ -18,7 +18,7 @@ ANNUALISATION
     `periods_per_year` says how many periods make one year. The default, 252,
     is the usual number of trading days in a year.
 
-THREE RULES EVERY FUNCTION FOLLOWS (tested in tests/metrics/test_contract.py)
+THREE RULES EVERY FUNCTION FOLLOWS (tested in tests/metrics/test_9_contract.py)
     1. Invalid arguments raise ValueError:
          - an array with the wrong number of dimensions;
          - periods_per_year <= 0.

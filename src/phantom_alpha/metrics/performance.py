@@ -1,8 +1,9 @@
 """Metrics computed from a series of portfolio returns.
 
-The bodies are Oriol's to write (CLAUDE.md, rule 6). The shared conventions are
-in conventions.py; each docstring below adds only what is specific to its
-function. The tests are in tests/metrics/, one file per function.
+The shared conventions are in conventions.py; each docstring below adds only
+what is specific to its function. The tests are in tests/metrics/, one file per
+function. Every body has the same shape: check the arguments (rule 1), check
+for NaN (rule 2), handle the undefined cases (rule 3), then compute.
 
 About the type hint `NDArray[np.float64]`: it reads "a numpy array whose
 elements are 64-bit floats", the same `double` as in C and Java. Type hints are
@@ -10,8 +11,17 @@ not enforced when the program runs; `uv run mypy` checks them, like a compiler
 would.
 """
 
+import math
+
 import numpy as np
 from numpy.typing import NDArray
+
+from phantom_alpha.metrics._checks import (
+    contains_nan,
+    require_dimensions,
+    require_positive_periods,
+)
+from phantom_alpha.metrics.conventions import ZERO_TOLERANCE
 
 
 def cagr(returns: NDArray[np.float64], periods_per_year: int = 252) -> float:
@@ -35,10 +45,28 @@ def cagr(returns: NDArray[np.float64], periods_per_year: int = 252) -> float:
     Undefined (returns NaN)
         n == 0: there is no period to measure.
 
+    Undefined as well
+        growth < 0, which needs a return below -1 and so breaks the assumption
+        in conventions.py. A negative number has no real fractional power.
+
     Special case that is defined
         A return of exactly -1 makes growth 0, so cagr is -1.0 (everything lost).
     """
-    raise NotImplementedError("cagr: to be implemented by Oriol")
+    require_dimensions(returns, 1, "returns")
+    require_positive_periods(periods_per_year)
+    if contains_nan(returns):
+        return math.nan
+    n = returns.size
+    if n == 0:
+        return math.nan
+
+    # `1.0 + returns` adds 1 to every element and gives a new array; np.prod
+    # multiplies all its elements together.
+    growth = float(np.prod(1.0 + returns))
+    if growth < 0.0:
+        return math.nan
+    # 1 / years = periods_per_year / n. `**` is the power operator.
+    return float(growth ** (periods_per_year / n) - 1.0)
 
 
 def volatility(returns: NDArray[np.float64], periods_per_year: int = 252) -> float:
@@ -67,7 +95,15 @@ def volatility(returns: NDArray[np.float64], periods_per_year: int = 252) -> flo
         Constant returns have volatility 0.0 (possibly a tiny number such as
         1e-17 because of floating point; that is acceptable here).
     """
-    raise NotImplementedError("volatility: to be implemented by Oriol")
+    require_dimensions(returns, 1, "returns")
+    require_positive_periods(periods_per_year)
+    if contains_nan(returns):
+        return math.nan
+    if returns.size < 2:
+        return math.nan
+
+    # ddof=1 ("delta degrees of freedom") makes numpy divide by n - 1.
+    return float(np.std(returns, ddof=1)) * math.sqrt(periods_per_year)
 
 
 def sharpe(
@@ -97,7 +133,18 @@ def sharpe(
         vary have no risk to divide by. This includes a portfolio that sits in
         cash and returns exactly 0 every day.
     """
-    raise NotImplementedError("sharpe: to be implemented by Oriol")
+    require_dimensions(returns, 1, "returns")
+    require_positive_periods(periods_per_year)
+    if contains_nan(returns):
+        return math.nan
+    if returns.size < 2:
+        return math.nan
+
+    excess = returns - risk_free_per_period
+    std = float(np.std(excess, ddof=1))
+    if std <= ZERO_TOLERANCE:
+        return math.nan
+    return float(np.mean(excess)) / std * math.sqrt(periods_per_year)
 
 
 def sortino(
@@ -132,7 +179,21 @@ def sortino(
         downside <= ZERO_TOLERANCE: no period fell below the target, so there
         is no downside risk to divide by.
     """
-    raise NotImplementedError("sortino: to be implemented by Oriol")
+    require_dimensions(returns, 1, "returns")
+    require_positive_periods(periods_per_year)
+    if contains_nan(returns):
+        return math.nan
+    if returns.size < 2:
+        return math.nan
+
+    excess = returns - target_per_period
+    # np.minimum(excess, 0.0) keeps each negative element and replaces the
+    # others by 0. np.mean then divides by n, the number of ALL periods.
+    shortfall = np.minimum(excess, 0.0)
+    downside = math.sqrt(float(np.mean(shortfall**2)))
+    if downside <= ZERO_TOLERANCE:
+        return math.nan
+    return float(np.mean(excess)) / downside * math.sqrt(periods_per_year)
 
 
 def max_drawdown(returns: NDArray[np.float64]) -> float:
@@ -163,7 +224,20 @@ def max_drawdown(returns: NDArray[np.float64]) -> float:
         Wealth that never falls below an earlier level: 0.0.
         A return of exactly -1 (everything lost): 1.0.
     """
-    raise NotImplementedError("max_drawdown: to be implemented by Oriol")
+    require_dimensions(returns, 1, "returns")
+    if contains_nan(returns):
+        return math.nan
+    if returns.size == 0:
+        return math.nan
+
+    # np.cumprod is the running product: wealth[t] = (1 + r_1) * ... * (1 + r_t).
+    wealth = np.cumprod(1.0 + returns)
+    # np.maximum.accumulate is the running maximum. Taking the maximum with 1.0
+    # afterwards brings in the starting wealth, which is not in the array.
+    # The peak is therefore never below 1, so the division below is safe.
+    peak = np.maximum(np.maximum.accumulate(wealth), 1.0)
+    drawdown = 1.0 - wealth / peak
+    return float(np.max(drawdown))
 
 
 def calmar(returns: NDArray[np.float64], periods_per_year: int = 252) -> float:
@@ -183,4 +257,14 @@ def calmar(returns: NDArray[np.float64], periods_per_year: int = 252) -> float:
         max_drawdown <= ZERO_TOLERANCE: with no drawdown there is nothing to
         divide by.
     """
-    raise NotImplementedError("calmar: to be implemented by Oriol")
+    require_dimensions(returns, 1, "returns")
+    require_positive_periods(periods_per_year)
+    if contains_nan(returns):
+        return math.nan
+    if returns.size == 0:
+        return math.nan
+
+    worst_loss = max_drawdown(returns)
+    if worst_loss <= ZERO_TOLERANCE:
+        return math.nan
+    return cagr(returns, periods_per_year) / worst_loss

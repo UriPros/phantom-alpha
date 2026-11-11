@@ -1,10 +1,9 @@
 """Performance metrics.
 
-This package belongs to Oriol: the function bodies are his to write. The
-signatures, docstrings and tests define the contract.
-
-It imports nothing from the rest of the project (PLAN.md section 3), so it can
-be read, tested and reviewed on its own.
+Eight small pure functions: numbers in, one number out. The package imports
+nothing from the rest of the project (PLAN.md section 3), so it can be read,
+tested and reviewed on its own. conventions.py states the rules they all follow;
+docs/METRICS.md explains what each one measures and why it is defined that way.
 
 The lines below re-export the functions so that other code can write
 `from phantom_alpha.metrics import sharpe` without knowing which file each
