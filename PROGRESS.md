@@ -5,34 +5,34 @@ Words used precisely: **implemented** = the code exists; **tested** = automated
 tests pass and their output was shown; **verified** = run end to end and the
 result inspected.
 
-## Current state (2026-11-11)
+## Current state (2026-11-12)
 
-**M0, M1, M2 and M3 are done. Work is stopped at the M3 stop point, waiting for
-Oriol's OK to start M4 (DSL).**
+**M0 to M4 are done. Work is stopped at the M4 stop point, waiting for Oriol's
+OK. The strategy language and the sampler are frozen at version 1. This is the
+planned hand-over point: M5 onward can be continued from this file.**
 
 - `PLAN.md` was approved by Oriol on 2026-11-11 with all section 13 defaults.
-- Later the same day Oriol lifted the rule that reserved the metric bodies for
-  him (D-28): the project is AI-assisted, he owns the design decisions.
-- Target set by Oriol: **M0 to M4 done and solid by 2026-11-16.** M5 onward may
-  be continued by another model from this file.
-- Stop points: after **M3** (now) and after **M4**. Other milestones run on
-  into the next.
+- The project is AI-assisted and says so; Oriol owns the design decisions (D-28).
+- Oriol's target, M0 to M4 done and solid by 2026-11-16, is met.
+- Remaining stop points: none planned after M4. Milestones M5 to M10 run on
+  into the next unless Oriol says otherwise. M10 (the independent review)
+  reports problems before changing anything.
 
 ## Milestones
 
 | Milestone | Implemented | Tested | Verified |
 |---|---|---|---|
-| Setup: tools, models, latency measurement | yes | no automated test (one-off script) | yes: versions printed, raw latency output committed |
-| M0 scaffold and tooling | yes | yes | locally, and in CI: green on Linux x86-64 at commit `ed7a38c` (451 tests) |
-| M1 metrics | yes: contract, 127 tests, eight bodies, `docs/METRICS.md` | yes | tests checked against 22 deliberately wrong variants, each caught (D-26) |
-| M2 data | yes | yes: 155 tests | `data fetch / verify / list / make-control / diff` run and inspected. **Not done: the independent cross-check** (D-29) |
-| M3 engine | yes: returns, four features, backtester, costs, two baselines, scoring, `baseline` command | yes: 121 engine tests (451 in total), including the five look-ahead tests of PLAN 6.3 and the hand-computed example to 1e-12 | `baseline` run on the demo and on the real data's research period; ten bugs planted in the engine one at a time, all caught (D-36); timings measured (PLAN 9.2) |
-| M4 DSL | no | | |
+| Setup: tools, models, latency measurement | yes | no automated test (one-off script) | versions printed, raw latency output committed |
+| M0 scaffold and tooling | yes | yes | locally and in CI (Linux x86-64) |
+| M1 metrics | yes: eight metrics, `docs/METRICS.md` | 127 tests | tests checked against 22 wrong variants (D-26) |
+| M2 data | yes | 149 tests | `data` commands run on the real machine and inspected. No independent cross-check, by decision (D-29) |
+| M3 engine | yes | 130 tests, incl. the five look-ahead tests and the hand-computed example to 1e-12 | `baseline` run on demo and on real research data; ten planted bugs all caught (D-36) |
+| M4 DSL | yes: spec tables, validator, canonical form and hash, interpreter, behaviour hash, sampler, generated reference, `dsl` commands | 143 DSL tests (610 in total: 127 metrics, 149 data, 130 engine, 143 DSL, 40 architecture, 21 command line), incl. 10,000 sampled strategies, look-ahead, asset reordering | `dsl check` run on the three example files; twenty planted bugs all caught after one test was added (D-44) |
 | M5 to M10 | no | | |
 
 Numbers produced so far (5 bp costs), for orientation only:
 
-| Dataset, period | Baseline | Sharpe | CAGR | Max drawdown |
+| Dataset, period | Strategy | Sharpe | CAGR | Max drawdown |
 |---|---|---|---|---|
 | Real, research 2006-02-02 to 2016-12-30 | buy and hold | 0.52 | 6.1% | 37.1% |
 | Real, research | momentum 12-1, top 3 | 0.55 | 7.6% | 22.7% |
@@ -40,61 +40,86 @@ Numbers produced so far (5 bp costs), for orientation only:
 | Demo, research | momentum 12-1, top 3 | 0.74 | 10.9% | 22.3% |
 
 No validation or holdout number of the real dataset or of the control datasets
-has been computed or seen by anyone.
+has been computed or seen by anyone. No search of any kind has been run on the
+real dataset: the sampler was shaped on the synthetic demo data only (D-41).
 
 ## What exists
 
 - Tooling: `pyproject.toml`, `uv.lock`, `.python-version` (3.12); ruff, mypy
   strict on `src/`, pytest with warnings as errors; one CI job.
   Runtime dependencies: numpy, pandas, pyarrow, yfinance. Dev: pytest, ruff,
-  mypy, pandas-stubs.
+  mypy, pandas-stubs. Still to add when first used (approved list): httpx (M6),
+  jinja2 and matplotlib (M8).
 - `src/phantom_alpha/metrics/`: eight metrics and their contract.
-- `src/phantom_alpha/data/`: `panel.py` (`PricePanel`, `truncate`),
-  `splits.py`, `snapshot.py`, `sources.py`, `adjust.py`, `quality.py`,
-  `crosscheck.py`, `synthetic.py`, `demo.py`, `control.py`, `config.py`.
-- `src/phantom_alpha/engine/`:
-  - `returns.py`: overnight, intraday, close-to-close returns.
-  - `features.py`: `feature_ret`, `feature_vol`, `feature_sma_ratio`,
-    `feature_drawdown`; ratios of prices only; NaN during warm-up.
-  - `backtest.py`: `run_backtest(panel, target_weights, costs)`; the only place
-    where "decided after close t" becomes "traded at open t+1".
-  - `costs.py`: `CostModel`, `DEFAULT_COSTS` (5 bp), `NO_COSTS`.
-  - `baselines.py`: `buy_and_hold`, `xs_momentum`, `top_k_equal_weights`.
-  - `scoring.py`: `score(result, rows)` gives the eight metrics of a period.
+- `src/phantom_alpha/data/`: `panel.py` (`PricePanel`, `truncate`), `splits.py`,
+  `snapshot.py`, `sources.py`, `adjust.py`, `quality.py`, `crosscheck.py`,
+  `synthetic.py`, `demo.py`, `control.py`, `config.py`.
+- `src/phantom_alpha/engine/`: `returns.py`, `features.py`, `backtest.py`
+  (`run_backtest`), `costs.py` (`DEFAULT_COSTS` = 5 bp), `portfolio.py` (the
+  one top-k rule, D-39), `baselines.py`, `scoring.py` (`score(result, rows)`).
+- `src/phantom_alpha/dsl/`:
+  - `spec.py`: the language as tables; `spec_text()` is what agents will be shown.
+  - `validate.py`: `validate(obj) -> list[str]`, never raises.
+  - `canonical.py`: `canonicalize`, `canonical_hash`, `InvalidStrategyError`.
+  - `interpret.py`: `Interpreter(panel)` with `.scores()` and
+    `.target_weights()` (keeps a feature cache: create one per panel),
+    `to_target_weights`, `behaviour_hash(target_weights, start, end)`.
+  - `sample.py`: `sample_strategy(rng: random.Random)`, `SAMPLER_VERSION = 1`.
+  - `reference.py`: generates `docs/DSL.md`.
 - `src/phantom_alpha/demo_data/`: the committed demo snapshot
   `demo-g1s20261111-8d3a40ef` (8 assets, 1,500 days).
 - `configs/universe.toml`, `configs/control.toml` (8 seeds with their hashes).
-- `docs/`: `DECISIONS.md` (D-1 to D-38), `DATA.md`, `METRICS.md`,
-  `datasets/etf10-20261111-a0f9ff85/` (manifest and report of the real dataset).
-- `src/phantom_alpha/cli.py`: `--version`, the `data` commands, `baseline`.
+- `examples/`: `momentum.json`, `risk_adjusted_trend.json`, `invalid.json`.
+- `docs/`: `DECISIONS.md` (D-1 to D-44), `DATA.md`, `METRICS.md`, `DSL.md`
+  (generated), `datasets/etf10-20261111-a0f9ff85/` (manifest and report).
+- `src/phantom_alpha/cli.py`: `--version`, `data ...`, `baseline`, `dsl ...`.
 - Tests: `tests/test_cli.py`, `tests/test_architecture.py`, `tests/metrics/`,
-  `tests/data/`, `tests/engine/` (`helpers.py` holds the look-ahead detector
-  `rows_that_change`, to be reused on DSL strategies in M4).
+  `tests/data/`, `tests/engine/`, `tests/dsl/`. Reusable test tools:
+  `tests/engine/helpers.py` (`rows_that_change`, the look-ahead detector;
+  `garbage_after`; `random_targets`) and `tests/dsl/helpers.py`
+  (`sampled_strategies`, `dsl_panel`, `reordered`).
 - Local only (git-ignored `data/`): the real snapshot and the eight control
   snapshots. Rebuild with `data fetch` and `data make-control`.
 
 ## Next
 
-1. **Oriol:** give the OK for M4, or ask for changes to the engine. Things worth
-   looking at before saying yes: the engine's rules at the top of
-   `src/phantom_alpha/engine/backtest.py`, the hand-computed example in
-   `tests/engine/test_backtest.py`, and decisions D-29 to D-38.
-2. **M4 (DSL), PLAN section 7 and milestone M4**, after the OK:
-   1. `dsl/spec.py`: the operator tables, parameter sets and limits of PLAN 7.1,
-      as data that both the validator and `spec_text()` read.
-   2. `dsl/validate.py`: `validate(obj) -> list[str]`, never raising on bad input.
-   3. `dsl/canonical.py`: `canonicalize`, `canonical_hash`.
-   4. `dsl/interpret.py`: `to_target_weights(strategy, panel)`, built on the
-      engine's features and on `top_k_equal_weights`; safe math; rebalancing on
-      day indices divisible by `every` (D-37); `behaviour_hash`.
-   5. `dsl/sample.py`: `sample_strategy(rng)`, always valid.
-   6. Tests: 10,000 sampled strategies validate and evaluate; malformed inputs;
-      commutative reorderings share a hash; the DSL momentum strategy reproduces
-      `xs_momentum` exactly; the look-ahead detector passes on a few hundred
-      sampled strategies; the forbidden-import scan (already in
-      `tests/test_architecture.py`) covers the new package.
-   7. `docs/DSL.md` generated from the spec; CLI `dsl check <file>`.
-   Then **stop for Oriol's OK** (DSL limits frozen; planned hand-over point).
+1. **Oriol:** review the frozen language (docs/DSL.md, D-39 to D-44) and give the
+   OK, or ask for changes now: after M5 starts producing results, a change to
+   the language or the sampler means a new version and re-running everything.
+2. **M5, search harness and random search** (PLAN sections 7.3, 7.4, 8.4 and
+   milestone M5). Suggested order:
+   1. `agents/types.py`: `Proposal` (strategy or raw text, model-call
+      accounting), `Feedback` (what a proposer sees of an earlier attempt:
+      strategy, status, error messages, research metrics), and the
+      `Proposer` Protocol with `propose(history) -> Proposal`.
+   2. `agents/evaluator.py`: `ResearchEvaluator`, built from a panel ALREADY
+      truncated at `splits.research.end` (use `data.panel.truncate`). It
+      validates, computes `canonical_hash`, evaluates with one shared
+      `Interpreter`, computes `behaviour_hash(weights, 0, research.end)`,
+      backtests with `DEFAULT_COSTS` and scores `splits.research`. A test must
+      check that its panel ends at the research boundary.
+   3. `agents/log.py`: `AttemptLog`, an append-only JSONL file, flushed after
+      every line; fields in PLAN 8.4; statuses `ok`, `invalid_json`,
+      `invalid_strategy`, `duplicate_canonical`, `duplicate_behaviour`,
+      `eval_error`, `llm_error`. Must be able to resume a run from the file.
+   4. `agents/loop.py`: `run_research(proposer, evaluator, n_attempts, log)`:
+      the one loop every system goes through. Duplicates are detected by both
+      hashes within a run, consume an attempt and are logged with the attempt
+      they duplicate.
+   5. `agents/random_search.py`: `RandomProposer`, which ignores history and
+      calls `sample_strategy(random.Random(seed))`.
+   6. CLI: `search random --attempts 50 --seed 0 --dataset demo`.
+   7. Tests (PLAN M5 acceptance): same seed gives a byte-identical log;
+      duplicates flagged by both hashes with a planted pair; evaluator's panel
+      ends at the research boundary; an interrupted run resumes without
+      repeating or skipping an attempt.
+   Things to respect: wall-clock time goes into the log but must not affect
+   anything else (pass a clock in, so tests can fix it); the log of a run on a
+   non-demo dataset may contain research metrics only; `agents` may import
+   `dsl`, `engine`, `data`, `metrics` and nothing above
+   (`tests/test_architecture.py` enforces it).
+3. Then M6 (LLM agent, needs `ollama serve`), M7 (protocol), M8 (statistics and
+   report), M9 (commands, README, final runs), M10 (review): PLAN section 10.
 
 ## Open questions for Oriol
 

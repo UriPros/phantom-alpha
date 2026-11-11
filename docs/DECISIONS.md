@@ -324,3 +324,59 @@ research before computing anything and prints the research period only. Seeing
 the baselines' holdout numbers early would be the developer leak that D-15
 exists to prevent, even though no search is involved.
 
+**D-39 — Tied scores share portfolio slots; they are not ranked by position.
+One portfolio rule, in the engine, for the baseline and the DSL (M4).**
+The plan broke ties by asset index so that results would not depend on a sort.
+But then a strategy with a constant score holds the first k assets of the
+dataset: the language could name assets after all, and D-10 would be hollow.
+With shared ties the weights are a function of the scores alone. The property
+is tested directly: reorder the assets, and scores and weights must come out
+reordered and otherwise bit-identical. The baseline's numbers did not change
+(real prices do not tie).
+
+**D-40 — Details of the language fixed at the M4 freeze.**
+`min_score` is null or a grid constant, and only scores strictly above it
+qualify. `inverse_vol` uses a 63-day volatility, a fixed choice so the grammar
+does not grow a parameter. Five keys may be omitted (`dsl_version`, `type`,
+`weighting`, `min_score`, `skip`) and 21.0 is accepted for 21: a model that
+writes a correct strategy slightly differently should not lose an attempt to
+spelling, and the canonical form removes the difference anyway. Booleans are
+never numbers. On a decision day with no eligible asset the decision is "all
+cash", so a position is never kept without a score behind it.
+
+**D-41 — Sampler version 1: uniform wherever nothing argues otherwise; the score
+threshold is the exception.**
+Shape: two operands 35%, one operand 35%, leaf 30%; constants only as a second
+operand (25%), so a signal always contains a feature. `min_score`: none 80%,
+zero 15%, any grid value 5%. A uniform threshold is nearly always outside the
+range of the scores; on the synthetic demo data the first version (uniform on
+30% of strategies) produced 11% of strategies that never invest, this one 5%.
+A wasteful sampler is not neutral: it handicaps the baseline the agents are
+compared with. Everything was decided on the structure of the language and on
+synthetic data, never on real returns, and is frozen before any search runs.
+
+**D-42 — Cross-sectional operators are exactly symmetric in the assets.**
+`cs_rank` counts (average rank for ties, 0.5 for a single value) and `cs_zscore`
+uses the population standard deviation, giving NaN with fewer than two values
+or no spread. Their sums run over the values sorted by size, so the same
+numbers are added in the same order wherever each asset sits in the panel.
+Without the sort a z-score would depend on asset order in its last bit, which
+decisions almost never show but which breaks the exact guarantee of D-39.
+
+**D-43 — The behaviour hash covers the decisions of rows 0 to the end of
+research, rounded to nine decimals.**
+Decisions, not returns: two strategies that hold the same positions are the
+same strategy whatever the prices do next. From row 0, not from the first
+scored day, because a position held on the first scored day was decided
+earlier. "No decision" (NaN) and "all cash" (zeros) are different decisions.
+
+**D-44 — docs/DSL.md and the text shown to agents are generated from the same
+tables the validator reads; the DSL's tests were tested by planting bugs.**
+A test fails if docs/DSL.md differs from the generator's output, so the
+reference cannot go stale. Twenty wrong versions of the validator, canonical
+form, interpreter, sampler and portfolio rule were tried: 18 were caught at
+once; one was harmless (it changed how much work the validator does before
+refusing, not what it accepts); one was a real gap (an order-dependent sum
+across assets), closed by a test that compares scores, not only weights, after
+reordering the assets.
+

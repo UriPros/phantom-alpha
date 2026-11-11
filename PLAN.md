@@ -430,7 +430,7 @@ benchmark treats a strategy with a `nan` metric as ineligible.
 
 ## 7. Layer 2 — strategy space and agents
 
-### 7.1 Strategy DSL v1 (provisional limits; frozen in M4)
+### 7.1 Strategy DSL v1 (frozen in M4 on 2026-11-12; full reference in docs/DSL.md)
 
 A strategy is one JSON object:
 
@@ -459,8 +459,17 @@ A strategy is one JSON object:
   against memorised market history (D-10).
 - **Safe math.** A divisor with magnitude below 1e-12 gives NaN. Infinities
   become NaN. An asset with a NaN score is not eligible that day; if no asset is
-  eligible the portfolio holds cash. Ties are broken by asset index, so the
-  result never depends on sort internals.
+  eligible the portfolio holds cash.
+- **Ties share slots (changed in M4, D-39).** The provisional plan broke ties
+  by asset index. That would let a constant score hold "the first k assets",
+  which is naming assets through the back door. Assets with exactly equal
+  scores now share the remaining slots equally, so the weights depend on the
+  scores only; a test reorders the assets and requires the weights to be
+  reordered and otherwise identical to the last bit.
+- **Fixed in M4, unspecified before:** `min_score` is null or a value of the
+  constant grid; `inverse_vol` uses the volatility of the last 63 days;
+  `dsl_version`, `type`, `weighting`, `min_score` and `skip` may be omitted;
+  whole numbers written as floats (21.0) are accepted (D-40).
 - **Interpreter.** A recursive function over the validated tree with a fixed
   dictionary from operator name to numpy function. No `eval`, no `exec`, no
   imports of `os`, `subprocess`, `socket` or network code in the package (a test
@@ -857,6 +866,10 @@ Spec tables, validator, canonicalizer, hashes, interpreter, sampler,
   reproduces the hand-coded baseline's weights exactly; the look-ahead tests of
   M3 pass on DSL strategies; the forbidden-import scan passes.
 - **Demo:** `uv run phantom-alpha dsl check examples/momentum.json`
+- **Outcome (2026-11-12):** done. 142 DSL tests; twenty bugs planted in the DSL
+  and the portfolio rule one at a time, all caught after one test was added
+  (D-44). The limits of section 7.1 are frozen as planned, with the changes
+  listed there. Sampler version 1 is described in docs/DSL.md (D-41).
 - **Stop point:** the DSL limits are frozen here; wait for Oriol's OK. This is
   also the planned hand-over point to later sessions.
 

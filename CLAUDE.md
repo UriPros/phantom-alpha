@@ -112,7 +112,16 @@ uv run phantom-alpha data diff <version> <version>
 uv run python scripts/make_demo_data.py         # how the bundled demo file was made
 uv run phantom-alpha baseline --dataset demo    # both baselines, all three periods
 uv run phantom-alpha baseline --dataset <version>   # research period only (D-38)
+uv run phantom-alpha dsl check examples/momentum.json            # validate, canonical form, hash
+uv run phantom-alpha dsl check <file> --dataset demo             # also backtest it
+uv run phantom-alpha dsl spec                   # the language as the agents will see it
+uv run phantom-alpha dsl reference > docs/DSL.md                 # regenerate the reference
 ```
+
+`docs/DSL.md` is generated; a test fails if it is edited by hand. The language
+(`src/phantom_alpha/dsl/spec.py`) and the sampler (`sample.py`) are frozen at
+version 1: changing a table or a probability needs a new version number and
+Oriol's decision.
 
 The real dataset in use is `etf10-20261111-a0f9ff85` (docs/DATA.md). `data/` is
 git-ignored; `data fetch` and `data make-control` rebuild it and check hashes.

@@ -23,6 +23,8 @@ See [docs/DATA.md](docs/DATA.md).
 - [PLAN.md](PLAN.md): design, protocol and milestones
 - [PROGRESS.md](PROGRESS.md): what is implemented, tested and verified today
 - [docs/DECISIONS.md](docs/DECISIONS.md): why each non-obvious choice was made
+- [docs/DSL.md](docs/DSL.md): the strategy language every system must use
+- [docs/DATA.md](docs/DATA.md), [docs/METRICS.md](docs/METRICS.md): the data and the metrics
 
 ## Setup
 
