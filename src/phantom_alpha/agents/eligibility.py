@@ -1,0 +1,67 @@
+"""The eligibility limits: which strategies count as acceptable at all.
+
+A strategy is eligible on a period if, over that period (PLAN.md section 8.2):
+
+    its maximum drawdown is at most `max_drawdown`,
+    its turnover is at most `max_turnover` per year,
+    its mean exposure is at least `min_exposure`,
+    and all eight metrics are defined (none is NaN).
+
+Turnover is in the engine's unit (D-34): purchases plus sales per year as a
+multiple of the portfolio value, so 24 is replacing the whole portfolio once a
+month.
+
+Why this lives in the agents layer and not with the rest of the selection rule
+(decision D-45): the limits are part of the task. Every searching system is
+told them, the research loop reports for every attempt whether it meets them,
+and the log records it. The benchmark layer later applies the very same rule
+object to the validation period.
+
+The numbers below are PROVISIONAL. They are fixed, together with the rest of
+the selection rule, in milestone M7, and may be tuned before that on
+research-period data only. After the freeze a change means a new version.
+
+Time: a pure function of metrics that were already computed.
+"""
+
+from dataclasses import dataclass
+
+from phantom_alpha.engine.scoring import Score
+
+
+@dataclass(frozen=True)
+class EligibilityRule:
+    version: str
+    max_drawdown: float  # a fraction: 0.30 is a fall of 30% from a peak
+    max_turnover: float  # per year, in multiples of the portfolio value
+    min_exposure: float  # a fraction: 0.20 is 20% invested on average
+
+    def __post_init__(self) -> None:
+        if not 0.0 < self.max_drawdown <= 1.0:
+            raise ValueError("max_drawdown must be in (0, 1]")
+        if not self.max_turnover > 0.0:
+            raise ValueError("max_turnover must be positive")
+        if not 0.0 <= self.min_exposure <= 1.0:
+            raise ValueError("min_exposure must be in [0, 1]")
+
+
+PROVISIONAL_RULE = EligibilityRule(
+    version="1-provisional", max_drawdown=0.30, max_turnover=24.0, min_exposure=0.20
+)
+
+
+def ineligible_reasons(score: Score, rule: EligibilityRule) -> tuple[str, ...]:
+    """Why `score` breaks `rule`, one message per reason; () means eligible.
+
+    Order: first every undefined metric, in the order of the Score fields,
+    then drawdown, turnover, exposure. A limit is only checked on a metric
+    that is defined. A value exactly on a limit is allowed.
+
+    The messages are shown to the agents, so they state the value and the
+    limit:
+        "sharpe is undefined"
+        "max drawdown 37.10% is above the limit of 30%"
+        "turnover 31.20 per year is above the limit of 24"
+        "exposure 12.00% is below the minimum of 20%"
+    """
+    raise NotImplementedError
