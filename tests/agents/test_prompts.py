@@ -103,9 +103,10 @@ INVALID_CONSTANT = feedback(
     canonical=None,
 )
 # Filled in once the text of version 2 existed (see the test that uses them).
-PINNED_SYSTEM_PROMPT = "to be filled in with the body"
-PINNED_PROPOSE = "to be filled in with the body"
-PINNED_REFLECT = "to be filled in with the body"
+PINNED_SYSTEM_PROMPT = "854d8340649fca03b99c989ae86f1841d4b121146530a14075c53bdb8ec33730"
+PINNED_PROPOSE = "aa86a07c269ce7a831d375df50eb4e674cfdd6f398a5949873ba8a591a04e47a"
+PINNED_REFLECT = "27d703ece0aceace1f5b6ccdbbc6175b13a1564ee386bfdfa09bf8bd6b44f836"
+PINNED_SYSTEM_PROMPT_V1 = "d06428c59d4070a8f74f5b54827d796c037136823764bb0d397f68830b363534"
 
 
 # --- the system prompt -------------------------------------------------------------------
@@ -124,14 +125,23 @@ def test_the_text_of_prompt_version_2_is_pinned() -> None:
     # for the task of these tests. If one changes because the text was changed
     # on purpose, that is a new PROMPT_VERSION and a new experiment: version 2
     # is frozen with the benchmark (milestone M7). The values were filled in
-    # after the text existed; version 1 had
-    # d06428c59d4070a8f74f5b54827d796c037136823764bb0d397f68830b363534.
+    # after the text existed.
     assert PROMPT_VERSION == 2
     digest = hashlib.sha256(system_prompt(TASK).encode("utf-8")).hexdigest()
     assert digest == PINNED_SYSTEM_PROMPT
     history = [feedback(1), INVALID_CONSTANT]
     assert prompt_sha256(propose_messages(TASK, history, "n", TICKERS, BIG)) == PINNED_PROPOSE
     assert prompt_sha256(reflect_messages(TASK, history, "n", TICKERS, BIG)) == PINNED_REFLECT
+
+
+def test_the_system_prompt_of_version_2_is_version_1_plus_the_block_of_allowed_values() -> None:
+    # Taking the new block out gives back, to the byte, the text whose hash was
+    # pinned for version 1: nothing else in the system prompt was touched.
+    # Added with the body, once the text existed.
+    text = system_prompt(TASK)
+    without = text.replace(allowed_values_block() + "\n", "")
+    assert len(without) == len(text) - len(allowed_values_block()) - 1
+    assert hashlib.sha256(without.encode("utf-8")).hexdigest() == PINNED_SYSTEM_PROMPT_V1
 
 
 def test_the_system_prompt_states_the_task_from_the_runs_settings() -> None:

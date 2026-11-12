@@ -1,4 +1,4 @@
-"""The prompts of the LLM agents, version 1.
+"""The prompts of the LLM agents, version 2.
 
 Two messages per call:
 
@@ -22,6 +22,16 @@ keys) is shortened and passed through guard.redact before it is shown again.
 The prompt text is part of the experiment. Changing a sentence here changes
 what the agents are told, so it needs a new PROMPT_VERSION; the version and
 the hash of the system prompt are in every run header.
+
+Version 2 (decision D-59) is version 1 plus three things, and nothing else:
+  1. every allowed value set is written out on its own, directly after the
+     description of the language (allowed_values_block);
+  2. an attempt that was an invalid strategy is followed by the allowed values
+     of each field the validator objected to;
+  3. the reflection request says that the notes may refer only to attempts
+     that were evaluated.
+It is the one revision made before the benchmark is frozen (milestone M7).
+After the freeze a change of this text is a new experiment.
 """
 
 import json
@@ -41,11 +51,27 @@ from phantom_alpha.agents.types import (
     OK,
     Feedback,
 )
-from phantom_alpha.dsl.spec import spec_text
+from phantom_alpha.dsl.spec import (
+    CONST_MAX,
+    CONST_MIN,
+    DSL_VERSION,
+    K_MAX,
+    K_MIN,
+    MAX_DEPTH,
+    MAX_NODES,
+    OPS,
+    PORTFOLIO_TYPES,
+    REBALANCE_EVERY,
+    SKIPS,
+    WEIGHTINGS,
+    WINDOWS,
+    const_grid,
+    spec_text,
+)
 from phantom_alpha.dsl.validate import JsonObject
 from phantom_alpha.engine.scoring import Score
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 NOTES_LIMIT = 800  # characters of the agent's notes that are carried to the next round
 PROPOSED_LIMIT = 300  # characters of an invalid reply that are shown back
 ERRORS_SHOWN = 3  # validator messages shown for one invalid strategy
@@ -71,6 +97,65 @@ class TaskFacts:
     n_attempts: int
     cost_bps: float
     rule: EligibilityRule
+
+
+def _any_of(values: Sequence[object]) -> str:
+    """(5, 10, 21) -> "5, 10 or 21"; one value alone is written as it is."""
+    texts = [str(value) for value in values]
+    if len(texts) == 1:
+        return texts[0]
+    return ", ".join(texts[:-1]) + " or " + texts[-1]
+
+
+def _quoted(values: Sequence[str]) -> list[str]:
+    return [f'"{value}"' for value in values]
+
+
+def allowed_values() -> dict[str, str]:
+    """Every value set of the language as one line of text per field.
+
+    The key is the name of the field as the validator writes it at the end of
+    a message's path ("signal.a.window: ..." is about "window"). Built from
+    the same tables the validator reads (dsl/spec.py), so the values named
+    here are the values that are accepted; a test checks both directions.
+    A Python dict keeps the order in which its keys were added: here, the
+    order in which a strategy is written.
+    """
+    grid = const_grid()  # -2.0, -1.95, ..., 2.0
+    # ":g" writes a number without trailing zeros: -2.0 -> "-2", 1.95 -> "1.95".
+    low = ", ".join(f"{value:g}" for value in grid[:3])
+    high = ", ".join(f"{value:g}" for value in grid[-3:])
+    step = grid[1] - grid[0]
+    constant = (
+        f"a number from {CONST_MIN:g} to {CONST_MAX:g} in steps of {step:.2g} "
+        f"({low}, ..., {high}); nothing below {CONST_MIN:g} and nothing above {CONST_MAX:g}"
+    )
+    return {
+        "op": f'"op": {", ".join(OPS)}',
+        "window": f'"window": {_any_of(WINDOWS)}',
+        "skip": f'"skip": {_any_of(SKIPS)}',
+        "value": f'"value" of a const: {constant}',
+        "k": f'"k": {_any_of(range(K_MIN, K_MAX + 1))}',
+        "weighting": f'"weighting": {_any_of(_quoted(WEIGHTINGS))}',
+        "min_score": f'"min_score": null, or {constant}',
+        "every": f'"every": {_any_of(REBALANCE_EVERY)}',
+        "type": f'"type": {_any_of(_quoted(PORTFOLIO_TYPES))} (may be left out)',
+        "dsl_version": f'"dsl_version": "{DSL_VERSION}" (may be left out)',
+    }
+
+
+def allowed_values_block() -> str:
+    """The part of the system prompt that lists every allowed value (version 2)."""
+    lines = [
+        "EVERY ALLOWED VALUE",
+        "These are all the values the language has. A strategy that uses any other value "
+        "is invalid and uses up an attempt.",
+    ]
+    lines += [f"- {text}" for text in allowed_values().values()]
+    lines.append(
+        f"- an expression: at most {MAX_DEPTH} levels deep and at most {MAX_NODES} nodes in total"
+    )
+    return "\n".join(lines) + "\n"
 
 
 def system_prompt(task: TaskFacts) -> str:
@@ -108,6 +193,8 @@ def system_prompt(task: TaskFacts) -> str:
         "strategy that holds the same positions as one you already tried.\n"
         "\n"
         f"{spec_text()}"
+        "\n"
+        f"{allowed_values_block()}"
         "\n"
         "REPLY FORMAT\n"
         "Reply with one JSON object and nothing else:\n"
@@ -192,6 +279,28 @@ def _errors_text(errors: Sequence[str], names: Sequence[str]) -> str:
     return text
 
 
+def _allowed_lines(errors: Sequence[str]) -> str:
+    """One indented line per field the validator objected to: the values it can take.
+
+    A validator message is "<path>: <what is wrong>", and for a wrong value the
+    path ends in the name of the field ("signal.a.value", "portfolio.k"). The
+    path is written by the validator from the keys it knows; what the model
+    wrote is only ever quoted after the colon. So the field is read from the
+    path and from nothing else. A message about structure (a missing operand,
+    an unknown key, an expression that is too large) has no value set and adds
+    no line. Each field is restated once, in the order of the messages, also
+    for messages beyond the ERRORS_SHOWN that are printed.
+    """
+    table = allowed_values()
+    fields: list[str] = []
+    for error in errors:
+        path = error.split(": ", 1)[0]
+        field = path.rsplit(".", 1)[-1]  # the part after the last dot
+        if field in table and field not in fields:
+            fields.append(field)
+    return "".join(f"\n   allowed: {table[field]}" for field in fields)
+
+
 def _entry(item: Feedback, names: Sequence[str]) -> str:
     head = f"#{item.attempt} "
     strategy = "" if item.canonical is None else f"\n   {compact_strategy(item.canonical)}"
@@ -215,6 +324,7 @@ def _entry(item: Feedback, names: Sequence[str]) -> str:
             proposed = "(not shown)"
         return (
             f"{head}invalid strategy: {errors}"
+            f"{_allowed_lines(item.errors)}"
             f"\n   {clean_model_text(proposed, names, PROPOSED_LIMIT)}"
         )
     if item.status == INVALID_JSON:
@@ -235,6 +345,8 @@ turnover 3.10, exposure 100%
         #3 duplicate: the same strategy as #1
         #4 duplicate: holds the same positions as #1 on every day
         #5 invalid strategy: portfolio.k: must be a whole number from 1 to 5
+           allowed: "k": 1, 2, 3, 4 or 5
+           {"signal":{"op":"ret","window":21},"portfolio":{"k":12},"rebalance":{"every":5}}
         #6 invalid reply: the reply is not valid JSON: ...
         #7 no reply was received: ...
         #8 evaluation failed: ...
@@ -313,7 +425,11 @@ def reflect_messages(
     request = (
         f"Before attempt {len(history) + 1} of {task.n_attempts}: in at most 100 words of "
         "plain text, say what these results suggest and what you will try next. "
-        "Do not write a strategy yet."
+        "Do not write a strategy yet.\n"
+        'Refer only to attempts marked "ok": only those were evaluated and have results. '
+        "An attempt that was invalid, a duplicate or without a reply was not evaluated: it "
+        "shows nothing about how a strategy performs, so do not write that it improved or "
+        "worsened anything."
     )
     return _messages(task, history, names, max_chars, notes_block, request)
 

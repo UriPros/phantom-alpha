@@ -425,7 +425,7 @@ def test_search_llm_runs_offline_with_the_mock_model(
     header, attempts = lines[0], lines[1:]
     assert (header["system"], header["kind"], header["n_attempts"]) == ("llm", "exploratory", 20)
     assert header["proposer"]["client"]["model"] == "mock"
-    assert header["proposer"]["prompt_version"] == 1
+    assert header["proposer"]["prompt_version"] == 2
     assert header["proposer"]["reflect"] is False
     # The system prompt is in the header once, and states this run's task.
     assert "8 anonymous liquid assets" in header["proposer"]["system_prompt"]
