@@ -1,0 +1,241 @@
+{
+  "measured": "2026-11-12",
+  "machine": "Apple M2 Pro, 16 GB RAM, macOS 27, Ollama 0.40.16, OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1, other apps open",
+  "runs": [
+    {
+      "run_id": "llm-demo-s0-n5",
+      "system": "llm",
+      "seed": 0,
+      "attempts": 5,
+      "dataset_version": "demo-g1s20261111-8d3a40ef",
+      "git_commit": "78a5b39f3d42429e95a197ea47ff6d7e01cbe82d",
+      "model": "qwen3.5:9b-q4_K_M",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "ollama_version": "0.40.16",
+      "num_ctx": 8192,
+      "prompt_version": 1,
+      "temperature": 0.7,
+      "statuses": {
+        "ok": 4,
+        "duplicate_canonical": 1
+      },
+      "eligible": 3,
+      "elapsed_s": 44.173819,
+      "seconds_per_attempt": 8.83,
+      "retried_calls": 0,
+      "failed_calls": 0,
+      "propose": {
+        "calls": 5,
+        "wall_s": {
+          "median": 7.072,
+          "min": 6.568,
+          "max": 14.171
+        },
+        "wall_s_first_half_median": 10.621,
+        "wall_s_second_half_median": 7.052,
+        "prompt_tokens": {
+          "median": 1503.0,
+          "min": 1312.0,
+          "max": 1638.0
+        },
+        "output_tokens": {
+          "median": 108.0,
+          "min": 96.0,
+          "max": 169.0
+        },
+        "output_tokens_per_s": 24.2,
+        "ms_per_uncached_prompt_token": 4.78,
+        "share_of_prompt_tokens_cached": 0.503
+      }
+    },
+    {
+      "run_id": "llm_reflect-demo-s0-n5",
+      "system": "llm_reflect",
+      "seed": 0,
+      "attempts": 5,
+      "dataset_version": "demo-g1s20261111-8d3a40ef",
+      "git_commit": "78a5b39f3d42429e95a197ea47ff6d7e01cbe82d",
+      "model": "qwen3.5:9b-q4_K_M",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "ollama_version": "0.40.16",
+      "num_ctx": 8192,
+      "prompt_version": 1,
+      "temperature": 0.7,
+      "statuses": {
+        "ok": 3,
+        "duplicate_canonical": 1,
+        "invalid_strategy": 1
+      },
+      "eligible": 2,
+      "elapsed_s": 82.960565,
+      "seconds_per_attempt": 16.59,
+      "retried_calls": 0,
+      "failed_calls": 0,
+      "propose": {
+        "calls": 5,
+        "wall_s": {
+          "median": 7.978,
+          "min": 5.406,
+          "max": 15.523
+        },
+        "wall_s_first_half_median": 6.692,
+        "wall_s_second_half_median": 10.744,
+        "prompt_tokens": {
+          "median": 1659.0,
+          "min": 1312.0,
+          "max": 1870.0
+        },
+        "output_tokens": {
+          "median": 169.0,
+          "min": 81.0,
+          "max": 327.0
+        },
+        "output_tokens_per_s": 24.1,
+        "ms_per_uncached_prompt_token": 4.42,
+        "share_of_prompt_tokens_cached": 0.741
+      },
+      "reflect": {
+        "calls": 4,
+        "wall_s": {
+          "median": 9.475,
+          "min": 7.598,
+          "max": 10.407
+        },
+        "wall_s_first_half_median": 9.865,
+        "wall_s_second_half_median": 8.613,
+        "prompt_tokens": {
+          "median": 1718.0,
+          "min": 1435.0,
+          "max": 1856.0
+        },
+        "output_tokens": {
+          "median": 164.0,
+          "min": 126.0,
+          "max": 216.0
+        },
+        "output_tokens_per_s": 24.1,
+        "ms_per_uncached_prompt_token": 4.4,
+        "share_of_prompt_tokens_cached": 0.693
+      }
+    },
+    {
+      "run_id": "llm-demo-s1-n40",
+      "system": "llm",
+      "seed": 1,
+      "attempts": 40,
+      "dataset_version": "demo-g1s20261111-8d3a40ef",
+      "git_commit": "78a5b39f3d42429e95a197ea47ff6d7e01cbe82d",
+      "model": "qwen3.5:9b-q4_K_M",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "ollama_version": "0.40.16",
+      "num_ctx": 8192,
+      "prompt_version": 1,
+      "temperature": 0.7,
+      "statuses": {
+        "ok": 31,
+        "invalid_strategy": 2,
+        "duplicate_canonical": 5,
+        "duplicate_behaviour": 2
+      },
+      "eligible": 30,
+      "elapsed_s": 400.466469,
+      "seconds_per_attempt": 10.01,
+      "retried_calls": 0,
+      "failed_calls": 0,
+      "propose": {
+        "calls": 40,
+        "wall_s": {
+          "median": 9.371,
+          "min": 5.698,
+          "max": 16.669
+        },
+        "wall_s_first_half_median": 8.58,
+        "wall_s_second_half_median": 11.465,
+        "prompt_tokens": {
+          "median": 3296.0,
+          "min": 1314.0,
+          "max": 6104.0
+        },
+        "output_tokens": {
+          "median": 152.5,
+          "min": 72.0,
+          "max": 327.0
+        },
+        "output_tokens_per_s": 24.0,
+        "ms_per_uncached_prompt_token": 4.41,
+        "share_of_prompt_tokens_cached": 0.814
+      }
+    },
+    {
+      "run_id": "llm_reflect-demo-s1-n40",
+      "system": "llm_reflect",
+      "seed": 1,
+      "attempts": 40,
+      "dataset_version": "demo-g1s20261111-8d3a40ef",
+      "git_commit": "78a5b39f3d42429e95a197ea47ff6d7e01cbe82d-dirty",
+      "model": "qwen3.5:9b-q4_K_M",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "ollama_version": "0.40.16",
+      "num_ctx": 8192,
+      "prompt_version": 1,
+      "temperature": 0.7,
+      "statuses": {
+        "ok": 26,
+        "duplicate_canonical": 2,
+        "duplicate_behaviour": 2,
+        "invalid_strategy": 10
+      },
+      "eligible": 24,
+      "elapsed_s": 673.396451,
+      "seconds_per_attempt": 16.83,
+      "retried_calls": 0,
+      "failed_calls": 0,
+      "propose": {
+        "calls": 40,
+        "wall_s": {
+          "median": 8.068,
+          "min": 5.551,
+          "max": 13.697
+        },
+        "wall_s_first_half_median": 7.508,
+        "wall_s_second_half_median": 8.37,
+        "prompt_tokens": {
+          "median": 3598.0,
+          "min": 1314.0,
+          "max": 6017.0
+        },
+        "output_tokens": {
+          "median": 151.0,
+          "min": 94.0,
+          "max": 292.0
+        },
+        "output_tokens_per_s": 25.2,
+        "ms_per_uncached_prompt_token": 4.26,
+        "share_of_prompt_tokens_cached": 0.865
+      },
+      "reflect": {
+        "calls": 39,
+        "wall_s": {
+          "median": 8.168,
+          "min": 6.517,
+          "max": 15.186
+        },
+        "wall_s_first_half_median": 8.168,
+        "wall_s_second_half_median": 8.035,
+        "prompt_tokens": {
+          "median": 3657.0,
+          "min": 1429.0,
+          "max": 6069.0
+        },
+        "output_tokens": {
+          "median": 138.0,
+          "min": 99.0,
+          "max": 300.0
+        },
+        "output_tokens_per_s": 25.2,
+        "ms_per_uncached_prompt_token": 4.26,
+        "share_of_prompt_tokens_cached": 0.832
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 """The prompts: what the agents are told, checked against texts written by hand."""
 
 import dataclasses
+import hashlib
 import json
 import math
 import re
@@ -87,6 +88,18 @@ def entry(item: Feedback) -> str:
 
 def test_the_prompt_version() -> None:
     assert PROMPT_VERSION == 1
+
+
+def test_the_text_of_prompt_version_1_is_pinned() -> None:
+    # The wording of the prompt is part of the experiment: it is what the agents
+    # are told. This hash is of the system prompt for the task of these tests.
+    # If it changes because the text was changed on purpose, the right fix is a
+    # new PROMPT_VERSION together with a new value here, and never after the
+    # benchmark has been frozen (milestone M7). Added after the bodies, once
+    # the text existed.
+    assert PROMPT_VERSION == 1
+    digest = hashlib.sha256(system_prompt(TASK).encode("utf-8")).hexdigest()
+    assert digest == "d06428c59d4070a8f74f5b54827d796c037136823764bb0d397f68830b363534"
 
 
 def test_the_system_prompt_states_the_task_from_the_runs_settings() -> None:
@@ -328,6 +341,15 @@ def test_cutting_cannot_bring_back_what_was_removed() -> None:
     # into something else, nor expose half a name.
     text = clean_model_text("aaaa SPY bbbb QQQ cccc", TICKERS, 12)
     assert len(text) == 12 and "SPY" not in text and "QQQ" not in text
+
+
+def test_a_cut_cannot_leave_something_the_guard_objects_to() -> None:
+    # "20081" is no year. Cut after its fourth digit it would read "2008...".
+    # Added after the bodies: the case was found while writing them.
+    text = "x" * 43 + "20081 and more text that is cut away"
+    cleaned = clean_model_text(text, TICKERS, 50)
+    assert cleaned == "x" * 43 + "[rem..."
+    check_prompt(cleaned, TICKERS)
 
 
 # --- the two user messages ---------------------------------------------------------------
