@@ -16,7 +16,9 @@ from typing import Any
 
 from phantom_alpha.agents.eligibility import PROVISIONAL_RULE
 from phantom_alpha.agents.evaluator import ResearchEvaluator
+from phantom_alpha.agents.llm import LLMClient, LLMResponse, Message
 from phantom_alpha.agents.log import RunHeader
+from phantom_alpha.agents.prompts import TaskFacts
 from phantom_alpha.agents.types import OK, Feedback, Proposal, Proposer
 from phantom_alpha.data.demo import DEMO_SPLIT_LENGTHS, load_demo
 from phantom_alpha.data.panel import PricePanel, truncate
@@ -156,6 +158,100 @@ def dummy_feedback(attempt: int, status: str = OK) -> Feedback:
     )
 
 
+# The tickers of the real universe (configs/universe.toml): what the guard must keep out.
+TICKERS = ("SPY", "QQQ", "IWM", "EFA", "EEM", "TLT", "IEF", "LQD", "GLD", "VNQ")
+
+# The task as the prompts of the tests describe it: the bundled demo dataset.
+TASK = TaskFacts(
+    n_assets=8, scored_days=627, warmup_days=273, n_attempts=40, cost_bps=5.0, rule=PROVISIONAL_RULE
+)
+
+
+def reply_with(strategy: object, rationale: str = "because") -> str:
+    """A reply in the format the agents are asked for."""
+    return json.dumps({"rationale": rationale, "strategy": strategy})
+
+
+class ScriptedLLM:
+    """A model client that returns prepared replies in order and records every request.
+
+    A reply is a text, a complete LLMResponse, or an exception to raise.
+    """
+
+    def __init__(
+        self, replies: Sequence[str | LLMResponse | Exception], limit: int = 1_000_000
+    ) -> None:
+        self._replies = list(replies)
+        self._limit = limit
+        self.requests: list[dict[str, Any]] = []
+
+    def chat(
+        self,
+        messages: Sequence[Message],
+        *,
+        seed: int,
+        temperature: float,
+        json_mode: bool,
+        max_tokens: int,
+    ) -> LLMResponse:
+        self.requests.append(
+            {
+                "messages": list(messages),
+                "seed": seed,
+                "temperature": temperature,
+                "json_mode": json_mode,
+                "max_tokens": max_tokens,
+            }
+        )
+        reply = self._replies[len(self.requests) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        if isinstance(reply, LLMResponse):
+            return reply
+        return LLMResponse(
+            text=reply,
+            prompt_tokens=1000,
+            output_tokens=50,
+            done_reason="stop",
+            tries=1,
+            timing={"wall_s": 0.5},
+        )
+
+    def settings(self) -> dict[str, object]:
+        return {"model": "scripted"}
+
+    def prompt_limit(self, max_tokens: int) -> int:
+        return self._limit
+
+
+class RecordingLLM:
+    """Wraps a model client and keeps every prompt that was sent through it."""
+
+    def __init__(self, inner: LLMClient) -> None:
+        self._inner = inner
+        self.prompts: list[str] = []
+
+    def chat(
+        self,
+        messages: Sequence[Message],
+        *,
+        seed: int,
+        temperature: float,
+        json_mode: bool,
+        max_tokens: int,
+    ) -> LLMResponse:
+        self.prompts.append("\n".join(message.content for message in messages))
+        return self._inner.chat(
+            messages, seed=seed, temperature=temperature, json_mode=json_mode, max_tokens=max_tokens
+        )
+
+    def settings(self) -> dict[str, object]:
+        return self._inner.settings()
+
+    def prompt_limit(self, max_tokens: int) -> int:
+        return self._inner.prompt_limit(max_tokens)
+
+
 def log_lines(path: Path) -> list[dict[str, Any]]:
     """Every line of a log, parsed."""
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
@@ -172,14 +268,19 @@ __all__ = [
     "MOMENTUM_RESPELLED",
     "SHORT_TREND",
     "SMALL_RESEARCH",
+    "TASK",
+    "TICKERS",
     "FakeClock",
     "Interrupted",
     "InterruptingProposer",
+    "RecordingLLM",
+    "ScriptedLLM",
     "ScriptedProposer",
     "attempt_lines",
     "demo_research",
     "dummy_feedback",
     "log_lines",
     "make_header",
+    "reply_with",
     "small_evaluator",
 ]

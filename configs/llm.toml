@@ -1,0 +1,20 @@
+# The language model used by the LLM agents (PLAN.md sections 7 and 9).
+#
+# Rule 1 of CLAUDE.md: inference runs only on this machine. The loader refuses
+# any host that is not the loopback address written as a number, and any model
+# that is not a local one pinned by an exact tag ("cloud" models and "latest"
+# are refused). See src/phantom_alpha/agents/llm_config.py.
+#
+# Start the server before a run:
+#   OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 ollama serve
+
+[llm]
+host = "http://127.0.0.1:11434"
+model = "qwen3.5:9b-q4_K_M"   # the benchmark model (decision D-4)
+temperature = 0.7
+num_ctx = 8192                # context window in tokens; a longer prompt is refused, not cut
+propose_max_tokens = 400      # limit on a strategy reply
+reflect_max_tokens = 300      # limit on a reflection
+timeout_s = 180               # seconds to wait for one reply
+retries = 2                   # a failed call is tried again this many times
+keep_alive = "30m"            # the server keeps the model loaded between calls
