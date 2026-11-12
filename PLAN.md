@@ -525,6 +525,12 @@ only `cli.py` may read the time. An LLM reply is parsed by the proposer; the
 loop receives a `Proposal` that holds either a candidate or the reason there
 is none.
 
+*As built in M6:* `LLMClient.chat` also takes `max_tokens`, and a client has
+two more methods: `settings()` (model, digest and server version, for the run
+header) and `prompt_limit()` (the longest prompt that is sure to fit). A client
+fails in one of two ways: `LLMError` consumes the attempt, `LLMUnavailableError`
+stops the run (D-51).
+
 `spec_text()` is generated from the same tables the validator reads, so the
 grammar shown to the model cannot drift from the grammar that is enforced.
 
@@ -535,7 +541,7 @@ grammar shown to the model cannot drift from the grammar that is enforced.
 | Baselines (buy & hold, 12-1 momentum) | no search at all | 0 |
 | Random search | no | 0 |
 | LLM agent | yes: its own earlier strategies and their research metrics | 1 |
-| LLM agent + reflection | yes, plus a written critique carried between rounds | 2 |
+| LLM agent + reflection | yes, plus a written critique carried between rounds | 2 (1 for the first attempt, which has nothing to reflect on: D-55) |
 
 Every searching system gets the same number of attempts per run. An LLM reply
 that is not valid JSON or not a valid strategy consumes one attempt, exactly as
@@ -557,6 +563,13 @@ metrics. It never sees tickers, asset classes, calendar dates or prices.
 A guard runs on every outgoing prompt and raises if it contains a ticker from
 the universe, a four-digit year or a month name. A test runs the full mock demo
 through that guard.
+
+*As built in M6 (D-53, D-54):* the assets are not labelled at all, since the
+language cannot refer to one; the prompt says "N anonymous liquid assets" and
+gives day counts, never indices. The guard also covers the asset names of the
+panel in use. Text the model itself wrote is cleaned of the same things before
+it is shown to it again, so the guard only ever fires on the project's own
+text.
 
 ## 8. Layer 3 — benchmark protocol
 
@@ -714,6 +727,42 @@ What these numbers do not establish:
 **Thinking mode stays off (D-5).** With it on, both models used the whole
 3,000-token allowance on reasoning and never produced a strategy.
 
+### 9.1b Re-measured in M6 with the real prompts
+
+Measured on 2026-11-12 on the same machine, from the attempt logs of real runs
+of `search llm` on the bundled demo dataset (9B model, prompt version 1,
+temperature 0.7, context 8,192 tokens, thinking off, other apps open). Raw
+output: [docs/measurements/llm_latency_2026-11-12.json](docs/measurements/llm_latency_2026-11-12.json),
+produced by `scripts/llm_latency_from_logs.py`.
+
+| Run (one seed each) | Model calls | Whole run | Per attempt | Propose call, median (range) | Reflect call, median (range) |
+|---|---|---|---|---|---|
+| Agent, 40 attempts | 40 | 400 s | 10.0 s | 9.4 s (5.7 to 16.7) | |
+| Agent with reflection, 40 attempts | 79 | 673 s | 16.8 s | 8.1 s (5.6 to 13.7) | 8.2 s (6.5 to 15.2) |
+| Agent, 5 attempts | 5 | 44 s | 8.8 s | 7.1 s (6.6 to 14.2) | |
+| Agent with reflection, 5 attempts | 9 | 83 s | 16.6 s | 8.0 s (5.4 to 15.5) | 9.5 s (7.6 to 10.4) |
+
+What the logs show about where the time goes:
+
+- **The prompt grows faster than assumed.** 1,314 tokens at attempt 1 and
+  6,104 at attempt 40: about 123 tokens per earlier attempt on a base of
+  1,300, against the 110 on 1,050 assumed in section 9.2. At attempt 40 the
+  prompt and a 400-token reply use 6,500 of the 8,192 tokens of context.
+- **The server reuses most of the prompt.** 81% to 86% of all prompt tokens
+  were already in the server's memory from the previous call (the system
+  prompt and the older attempts do not change), and the rest cost 4.3 to 4.4
+  ms per token. This is why calls are faster than in the first measurement
+  although the prompts are longer.
+- **Writing the reply is the larger part.** 24 to 25 tokens per second; a
+  strategy reply has a median of about 150 tokens, a reflection 138.
+- No call was retried and none failed, in 133 calls.
+
+What these numbers do not establish: one seed per variant and run length, on
+the demo dataset. Reply lengths differ between seeds, and a slow first call
+after loading the model (14 s) is included in the short runs. The rates of
+invalid replies seen in these runs (2 of 40 and 10 of 40) are single
+observations, reported in PROGRESS.md, and not estimates.
+
 ### 9.2 Sizing
 
 Per-call time is modelled as prompt processing plus generation:
@@ -745,10 +794,19 @@ thermal slowdown and retries. If the M6 re-measurement predicts more than 6
 hours, the first knob is seeds (8 → 6), then attempts (40 → 30). The choice is
 made before the final run, from latency alone, never from results.
 
-**The control run (section 8.6) costs the same again**: the same 960 model
-calls on the control datasets, so another 3 to 4.5 hours, run as a second
-unattended session. Total LLM time for the finished benchmark is therefore
-about 6 to 9 hours over two sessions. The real run and the control run use the
+*M6 re-measurement (section 9.1b):* one 40-attempt run took 400 s without
+reflection and 673 s with it. Eight seeds of both are 8 × (400 + 673) s =
+2.4 hours of LLM time; with the same 20% margin, 2.9 hours for one unattended
+run. That is below the 6-hour limit, so **the planned size stands: 8 seeds, 40
+attempts**, decided from latency alone. The table above is kept as the
+estimate that was made before the measurement.
+
+**The control run (section 8.6) costs the same again**: the same model calls
+on the control datasets (952, not 960: the first attempt of a reflecting run
+makes one call), so another 3 to 4.5 hours by the first estimate and about
+2.4 to 2.9 hours by the M6 measurement, run as a second unattended session.
+Total LLM time for the finished benchmark is therefore about 6 to 9 hours by
+the first estimate, about 5 to 6 hours by the measurement, over two sessions. The real run and the control run use the
 same seeds and attempts; if one is resized, both are.
 
 Not measured yet, so stated as expectations rather than facts:
@@ -908,6 +966,14 @@ guard, `LLMProposer` with and without reflection.
   prompts and section 9 updated.
 - **Demo:** `uv run phantom-alpha search llm --mock --attempts 20 --dataset demo`
   and `uv run phantom-alpha search llm --attempts 5 --reflect --dataset demo`
+- **Outcome (2026-11-12):** done. 237 tests for the LLM agent and 9 for its
+  command, the first 233 written and committed before the bodies; one of them
+  was wrong and was corrected in its own commit; 56 planted bugs, 54 caught at
+  once and 2 after a test was added for each (D-58). Four real runs on the 9B model (5 and 40 attempts, both
+  variants) completed without a failed call; their logs were read by hand and
+  every prompt was rebuilt from its log. Latency: section 9.1b.
+- **Stop point (set by Oriol on 2026-11-12):** show a sample of the real
+  attempt log and the re-measured latency.
 
 ### M7 — Protocol
 Multi-seed orchestration, freeze manifest, selection rule, validation stage,

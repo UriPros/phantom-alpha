@@ -442,3 +442,102 @@ by guessing. The loop's tests were themselves tested with 45 planted bugs
 on resume, a different run not refused, and so on); all 45 were caught.
 Two conventions of CLAUDE.md also became source-tree tests: only `cli.py`
 reads the clock, and nothing uses the global random state.
+
+**D-51 — Two kinds of model failure: one consumes the attempt, the other stops
+the run (M6).**
+A call that times out or returns nothing usable, after its retries, is an
+`LLMError`: the attempt is logged as `llm_error` and counts against the budget,
+like an invalid reply (D-14). A server that is not running, a model that is not
+installed or a request the server rejects is an `LLMUnavailableError`: it is
+not caught, the run stops and is continued later from its log. Without the
+distinction a laptop that went to sleep would turn the rest of a run into forty
+logged errors, and the comparison with random search would be between a search
+and an outage.
+
+**D-52 — The model server must be the loopback address written as a number;
+"localhost", cloud models and unpinned tags are refused.**
+Rule 1 (zero cost, local inference) is enforced in three places. The config
+object cannot be created with any host but `http://127.0.0.1` or `http://[::1]`
+(a name is looked up, and a look-up can be pointed anywhere), nor with a model
+whose name contains "cloud", has no tag or is tagged "latest". The client
+ignores proxies set in the environment, which would otherwise see every
+prompt. And before the first call the client asks the server for the model's
+entry and refuses it if the server reports it as remote. Not chosen: a list of
+allowed model names, which would have to be edited for every experiment.
+
+**D-53 — The anonymization guard fires only on text this project wrote; text
+the model wrote is cleaned before it is shown again.**
+Every finished prompt is searched for tickers of the universe, asset names of
+the panel, years 1900 to 2099 and month names, and is not sent if one is
+found. But the model writes text that comes back in later prompts (its notes,
+its invalid replies, validator messages quoting its keys), and it can write
+"SPY" or "2008" on its own. That text is passed through `redact`, which
+replaces exactly what the guard looks for. So a guard error always means a bug
+in our own prompt text, never something to tidy up quietly. Accepted costs:
+"march" and "august" as ordinary words are false alarms; "May" counts only with
+a capital next to a number; month abbreviations are not checked. What the guard
+cannot do is documented where it is implemented: the asset-blind language
+(D-10) is the stronger protection.
+
+**D-54 — Prompt version 1: built from the run's settings and from Feedback
+objects, nothing else; no example strategy; a strict reply format.**
+The language description is `spec_text()`, generated from the validator's
+tables. The agent is told the objective and the eligibility limits (they are
+the task, D-45), the budget, and that invalid replies and repeated positions
+cost an attempt. The history shows each attempt's outcome, six metrics
+(Sharpe, CAGR, volatility, drawdown, turnover, exposure) and the strategy in
+a short form without default values. There is deliberately no example
+strategy: an example would anchor every run on it, and the real model's first
+replies were valid without one. The reply must be one JSON object; a bare
+strategy is accepted in place of `{"rationale", "strategy"}`, and nothing else
+is repaired (no extraction of JSON from surrounding text, no fixing of
+misplaced braces): what a reply costs is part of what is measured (D-14). The
+system prompt is stored once in the run header; the per-attempt message is not
+stored, because it is a function of the log, and a test rebuilds every prompt
+of a run and compares hashes.
+
+**D-55 — Reflection is a separate, logged model call before each proposal from
+the second attempt on; its text reaches later rounds only through the log.**
+The reflecting agent is asked what its results suggest (plain text, at most
+100 words), and the answer, cleaned and cut at 800 characters, is shown in the
+proposal prompt of the same attempt and in the reflection prompt of the next.
+The proposer keeps no copy (D-48). A failed reflection ends the attempt as
+`llm_error` and keeps the earlier notes. The first attempt has nothing to
+reflect on, so a run of n attempts makes 2n - 1 calls, not 2n.
+
+**D-56 — Every model call has its own seed, derived from the run seed, the
+attempt and the position of the call; a prompt that does not fit is refused,
+not cut.**
+`call_seed = run seed x 100,000 + attempt x 10 + call index` makes the
+requests of a run a function of its seed, and a retry repeats the same request.
+Ollama cuts an over-long prompt silently, which would hide part of the
+history from the agent without a trace. The client therefore refuses a prompt
+above `(num_ctx - reply limit - 64) x 2.5` characters, and the prompt builder
+leaves out the oldest attempts, saying so in the prompt, until it fits. The
+2.5 characters per token is conservative: measured on the real prompts, the
+system prompt has 3.3 and the history, the densest part, 2.6.
+
+**D-57 — The mock model is a pure function of the request.**
+It keeps no memory, so a resumed mock run is identical to an uninterrupted one
+and the offline demo is reproducible. To repeat a strategy it reads the most
+recent one from the prompt it was sent. Its strategies are draws of the
+sampler: it is a test double for the plumbing (CLAUDE.md rule 5), and no
+number produced with it says anything about a model.
+
+**D-58 — What testing the M6 tests turned up: one wrong test, two missing ones.**
+*A wrong test.* Written before the bodies, one test required that the system
+prompt never contain the word "may". The frozen language description says "an
+expression may be at most 4 levels deep", so the requirement could not hold and
+was never a requirement. The test was corrected in its own commit (d05abd6),
+before the bodies were committed, and no code was changed for it (rule 4).
+*Two missing tests.* 56 wrong versions of the M6 code were tried one at a
+time. 54 made a test fail. Two did not: accepting `user:password@` in a
+loopback address (the rule was only tested together with a foreign host), and
+leaving the panel's own asset names out of the guard's list (on the real
+dataset they equal the tickers, on a synthetic one only the panel knows
+them). A test was added for each, and each now fails on its planted bug.
+Among the 54 caught: thinking mode switched on, proxies honoured, a remote
+model accepted, "localhost" accepted, the guard never raising, model text not
+cleaned, notes lost on a failed reflection, an unavailable server consuming
+attempts.
+

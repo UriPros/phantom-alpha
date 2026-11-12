@@ -117,7 +117,16 @@ uv run phantom-alpha dsl check <file> --dataset demo             # also backtest
 uv run phantom-alpha dsl spec                   # the language as the agents will see it
 uv run phantom-alpha dsl reference > docs/DSL.md                 # regenerate the reference
 uv run phantom-alpha search random --attempts 50 --seed 0 --dataset demo   # random search, research only
+uv run phantom-alpha search llm --mock --attempts 20 --dataset demo        # LLM agent on the mock model, offline
+uv run phantom-alpha search llm --attempts 5 --dataset demo [--reflect]    # the real model; needs `ollama serve`
+uv run python scripts/llm_latency_from_logs.py runs/exploratory/<run>/attempts.jsonl   # latency of real runs
 ```
+
+The real model is configured in `configs/llm.toml`. The loader refuses any host
+that is not `http://127.0.0.1` or `http://[::1]` and any `cloud`, untagged or
+`latest` model (rule 1). Start the server with
+`OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 ollama serve`; without it
+`search llm` stops with one line and creates nothing.
 
 `search` writes `runs/exploratory/<run>/attempts.jsonl` (git-ignored). Running
 the same command again continues an interrupted run and does nothing to a
@@ -148,7 +157,7 @@ uv run phantom-alpha demo    # offline demo: synthetic data + mock LLM
 uv run phantom-alpha benchmark --config configs/benchmark.toml   # full run
 ```
 
-The one script that exists today:
+The stand-alone latency script of the setup phase (stand-in prompts, system Python):
 
 ```bash
 python3 scripts/measure_llm_latency.py --models qwen3.5:9b-q4_K_M --calls 5
@@ -170,6 +179,12 @@ python3 scripts/measure_llm_latency.py --models qwen3.5:9b-q4_K_M --calls 5
   `Clock`. `tests/test_architecture.py` enforces both.
 - In an attempt log every clock reading sits under a key named `timing`;
   everything else must be identical for two runs with the same settings (D-47).
+- A prompt is built only from the run's settings and from `Feedback` objects,
+  and every finished prompt passes `agents/guard.py`. Text the model wrote is
+  cleaned with `guard.redact` before it is shown again. The prompt text is
+  versioned (`PROMPT_VERSION`) and a test pins its hash.
+- `agents/llm.py` has two failures: `LLMError` consumes the attempt,
+  `LLMUnavailableError` stops the run. Never turn the second into the first.
 - Anything whose output is hashed and must reproduce on another machine uses
   only +, −, ×, ÷ and square root on floats (D-31): no `exp`, `log` or library
   samplers of non-uniform distributions.
