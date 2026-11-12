@@ -36,14 +36,18 @@ equal to itself: compare their to_json() forms instead.)
 Time: this module stores and retrieves; it looks at no prices.
 """
 
+import hashlib
+import json
+import math
+import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import IO, Any
 
 from phantom_alpha.agents.eligibility import EligibilityRule
-from phantom_alpha.agents.types import Clock, ModelCall
+from phantom_alpha.agents.types import OK, STATUSES, Clock, ModelCall
 from phantom_alpha.dsl.validate import JsonObject
 from phantom_alpha.engine.scoring import Score
 
@@ -111,16 +115,54 @@ class RunHeader:
 
     def to_json(self) -> JsonObject:
         """The header as a JSON-compatible dict, without any clock reading."""
-        raise NotImplementedError
+        # asdict turns the dataclass, and the rule nested in it, into plain
+        # dicts, in the order the fields are declared.
+        obj = asdict(self)
+        obj["proposer"] = dict(self.proposer)
+        # One spelling per number: 5 and 5.0 must not give two config hashes.
+        obj["commission_bps"] = float(self.commission_bps)
+        obj["slippage_bps"] = float(self.slippage_bps)
+        for name in ("max_drawdown", "max_turnover", "min_exposure"):
+            obj["eligibility"][name] = float(obj["eligibility"][name])
+        return obj
 
     def config_hash(self) -> str:
         """SHA-256 of to_json() written as compact JSON with sorted keys."""
-        raise NotImplementedError
+        text = json.dumps(self.to_json(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     @staticmethod
     def from_json(obj: Mapping[str, Any]) -> "RunHeader":
         """The inverse of to_json. Raises LogCorruptError if a field is missing."""
-        raise NotImplementedError
+        try:
+            return RunHeader(
+                run_id=str(obj["run_id"]),
+                kind=str(obj["kind"]),
+                system=str(obj["system"]),
+                seed=int(obj["seed"]),
+                n_attempts=int(obj["n_attempts"]),
+                dataset_version=str(obj["dataset_version"]),
+                dataset_content_sha256=str(obj["dataset_content_sha256"]),
+                dataset_file_sha256=str(obj["dataset_file_sha256"]),
+                panel_days=int(obj["panel_days"]),
+                n_assets=int(obj["n_assets"]),
+                research_start=int(obj["research_start"]),
+                research_end=int(obj["research_end"]),
+                commission_bps=float(obj["commission_bps"]),
+                slippage_bps=float(obj["slippage_bps"]),
+                eligibility=EligibilityRule(
+                    version=str(obj["eligibility"]["version"]),
+                    max_drawdown=float(obj["eligibility"]["max_drawdown"]),
+                    max_turnover=float(obj["eligibility"]["max_turnover"]),
+                    min_exposure=float(obj["eligibility"]["min_exposure"]),
+                ),
+                dsl_version=str(obj["dsl_version"]),
+                proposer=dict(obj["proposer"]),
+                code_version=str(obj["code_version"]),
+                git_commit=None if obj["git_commit"] is None else str(obj["git_commit"]),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise LogCorruptError(f"not a run header: {error!r}") from error
 
 
 @dataclass(frozen=True)
@@ -165,16 +207,98 @@ class AttemptRecord:
     @property
     def eligible(self) -> bool:
         """True for an evaluated strategy that breaks no eligibility limit."""
-        raise NotImplementedError
+        return self.status == OK and self.metrics is not None and not self.ineligible
 
     def to_json(self) -> JsonObject:
         """The record as a JSON-compatible dict. NaN metrics become None."""
-        raise NotImplementedError
+        metrics = None
+        if self.metrics is not None:
+            metrics = {
+                name: (value if math.isfinite(value) else None)
+                for name, value in self.metrics.as_dict().items()
+            }
+        # The keys are written in this order: what happened first, how long it took last.
+        return {
+            "record": ATTEMPT,
+            "attempt": self.attempt,
+            "status": self.status,
+            "errors": list(self.errors),
+            "proposed": self.proposed,
+            "canonical": self.canonical,
+            "canonical_hash": self.canonical_hash,
+            "behaviour_hash": self.behaviour_hash,
+            "duplicate_of": self.duplicate_of,
+            "metrics": metrics,
+            "eligible": self.eligible,
+            "ineligible": list(self.ineligible),
+            "notes": self.notes,
+            "calls": [
+                {
+                    "purpose": call.purpose,
+                    "prompt_sha256": call.prompt_sha256,
+                    "seed": call.seed,
+                    "tries": call.tries,
+                    "prompt_tokens": call.prompt_tokens,
+                    "output_tokens": call.output_tokens,
+                    "reply": call.reply,
+                    "error": call.error,
+                    "timing": dict(call.timing),
+                }
+                for call in self.calls
+            ],
+            "timing": asdict(self.timing),
+        }
 
     @staticmethod
     def from_json(obj: Mapping[str, Any]) -> "AttemptRecord":
         """The inverse of to_json. Raises LogCorruptError on a malformed record."""
-        raise NotImplementedError
+        try:
+            metrics = None
+            if obj["metrics"] is not None:
+                # ** passes the dict's entries as named arguments: Score(cagr=..., ...).
+                metrics = Score(
+                    **{
+                        name: (math.nan if value is None else float(value))
+                        for name, value in obj["metrics"].items()
+                    }
+                )
+            calls = tuple(
+                ModelCall(
+                    purpose=str(call["purpose"]),
+                    prompt_sha256=str(call["prompt_sha256"]),
+                    seed=int(call["seed"]),
+                    tries=int(call["tries"]),
+                    prompt_tokens=call["prompt_tokens"],
+                    output_tokens=call["output_tokens"],
+                    reply=call["reply"],
+                    error=call["error"],
+                    timing=dict(call["timing"]),
+                )
+                for call in obj["calls"]
+            )
+            timing = obj["timing"]
+            return AttemptRecord(
+                attempt=int(obj["attempt"]),
+                status=str(obj["status"]),
+                errors=tuple(str(message) for message in obj["errors"]),
+                proposed=obj["proposed"],
+                canonical=obj["canonical"],
+                canonical_hash=obj["canonical_hash"],
+                behaviour_hash=obj["behaviour_hash"],
+                duplicate_of=obj["duplicate_of"],
+                metrics=metrics,
+                ineligible=tuple(str(reason) for reason in obj["ineligible"]),
+                notes=obj["notes"],
+                calls=calls,
+                timing=Timing(
+                    utc=str(timing["utc"]),
+                    elapsed_s=float(timing["elapsed_s"]),
+                    propose_s=float(timing["propose_s"]),
+                    evaluate_s=float(timing["evaluate_s"]),
+                ),
+            )
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise LogCorruptError(f"not an attempt record: {error!r}") from error
 
 
 def without_timing(value: object) -> object:
@@ -183,12 +307,87 @@ def without_timing(value: object) -> object:
     What is left of a log line is the part that must be identical between two
     runs with the same settings.
     """
-    raise NotImplementedError
+    if isinstance(value, dict):
+        return {key: without_timing(item) for key, item in value.items() if key != "timing"}
+    if isinstance(value, list):
+        return [without_timing(item) for item in value]
+    return value
 
 
 def is_json_value(value: object) -> bool:
     """True if `value` can be written as strict JSON (no NaN, no infinity, no other types)."""
-    raise NotImplementedError
+    try:
+        json.dumps(value, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        return False
+    return True
+
+
+def _parse(path: Path) -> tuple[RunHeader, list[AttemptRecord], int]:
+    """Read a log file: its header, its complete attempt lines, and the number
+    of bytes up to the end of the last complete line. Changes nothing."""
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError as error:
+        raise LogCorruptError(f"no attempt log at {path}") from error
+    complete_bytes = data.rfind(b"\n") + 1  # 0 when the file holds no newline at all
+    try:
+        text = data[:complete_bytes].decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise LogCorruptError(f"{path} is not UTF-8 text") from error
+    # split, not splitlines: only "\n" ends a line here. The piece after the
+    # last "\n" is empty and is dropped.
+    lines = text.split("\n")[:-1]
+    if not lines:
+        raise LogCorruptError(f"{path} does not start with a complete header line")
+
+    header: RunHeader | None = None
+    records: list[AttemptRecord] = []
+    for number, line in enumerate(lines, start=1):  # line numbers as an editor shows them
+        where = f"{path}, line {number}"
+        try:
+            obj = json.loads(line)
+        except (json.JSONDecodeError, RecursionError) as error:
+            raise LogCorruptError(f"{where}: not valid JSON") from error
+        if not isinstance(obj, dict):
+            raise LogCorruptError(f"{where}: not a JSON object")
+        kind = obj.get("record")
+
+        if number == 1:
+            if kind != RUN:
+                raise LogCorruptError(f"{where}: an attempt log starts with a run record")
+            if obj.get("log_version") != LOG_VERSION:
+                raise LogCorruptError(
+                    f"{where}: log version {obj.get('log_version')!r}, this code reads "
+                    f"version {LOG_VERSION}"
+                )
+            header = RunHeader.from_json(obj)
+            if obj.get("config_hash") != header.config_hash():
+                raise LogCorruptError(
+                    f"{where}: the stored config hash does not match the header; "
+                    "the header was changed after the run started"
+                )
+        elif kind == ATTEMPT:
+            assert header is not None
+            record = AttemptRecord.from_json(obj)
+            expected = len(records) + 1
+            if record.attempt != expected:
+                raise LogCorruptError(
+                    f"{where}: expected attempt {expected}, found attempt {record.attempt}"
+                )
+            if record.attempt > header.n_attempts:
+                raise LogCorruptError(
+                    f"{where}: attempt {record.attempt} is beyond the budget of "
+                    f"{header.n_attempts} attempts"
+                )
+            if record.status not in STATUSES:
+                raise LogCorruptError(f"{where}: unknown status {record.status!r}")
+            records.append(record)
+        elif kind != RESUME:
+            raise LogCorruptError(f"{where}: unknown record type {kind!r}")
+
+    assert header is not None
+    return header, records, complete_bytes
 
 
 class AttemptLog:
@@ -199,16 +398,40 @@ class AttemptLog:
     resumed   True if the file already existed and held this run
     """
 
-    path: Path
-    header: RunHeader
+    def __init__(
+        self,
+        path: Path,
+        header: RunHeader,
+        records: list[AttemptRecord],
+        resumed: bool,
+        handle: IO[str],
+    ) -> None:
+        self.path = path
+        self.header = header
+        self._records = records
+        self._resumed = resumed
+        self._handle = handle
 
     @property
     def records(self) -> tuple[AttemptRecord, ...]:
-        raise NotImplementedError
+        return tuple(self._records)
 
     @property
     def resumed(self) -> bool:
-        raise NotImplementedError
+        return self._resumed
+
+    def _write(self, obj: JsonObject) -> None:
+        """One JSON object as one line, on the disk before this method returns."""
+        try:
+            line = json.dumps(obj, allow_nan=False)
+        except (TypeError, ValueError, RecursionError) as error:
+            raise ValueError(f"the record cannot be written as strict JSON: {error}") from error
+        self._handle.write(line + "\n")
+        # flush hands the text to the operating system; fsync makes the
+        # operating system hand it to the disk. After both, the line survives
+        # the process being killed and the machine losing power.
+        self._handle.flush()
+        os.fsync(self._handle.fileno())
 
     def append(self, record: AttemptRecord) -> None:
         """Write one attempt as a line and push it to the disk.
@@ -217,10 +440,23 @@ class AttemptLog:
         (number len(records) + 1, at most header.n_attempts, a known status)
         and can be written as strict JSON.
         """
-        raise NotImplementedError
+        expected = len(self._records) + 1
+        if record.attempt != expected:
+            raise ValueError(
+                f"the next line must be attempt {expected}, got attempt {record.attempt}"
+            )
+        if record.attempt > self.header.n_attempts:
+            raise ValueError(
+                f"attempt {record.attempt} is beyond the budget of "
+                f"{self.header.n_attempts} attempts"
+            )
+        if record.status not in STATUSES:
+            raise ValueError(f"unknown status {record.status!r}")
+        self._write(record.to_json())
+        self._records.append(record)
 
     def close(self) -> None:
-        raise NotImplementedError
+        self._handle.close()
 
     # __enter__ and __exit__ make the object usable in a `with` statement,
     # Python's try-with-resources: the file is closed when the block ends,
@@ -237,6 +473,12 @@ class AttemptLog:
         self.close()
 
 
+def _open_for_appending(path: Path) -> IO[str]:
+    # "a" = append: every write goes to the end of the file, whatever else
+    # happens. newline="\n" stops Python translating line ends on Windows.
+    return path.open("a", encoding="utf-8", newline="\n")
+
+
 def open_log(path: Path, header: RunHeader, clock: Clock) -> AttemptLog:
     """Start the log of a new run, or reopen the log of an interrupted one.
 
@@ -247,7 +489,44 @@ def open_log(path: Path, header: RunHeader, clock: Clock) -> AttemptLog:
     - A file holding another run (any header field differs): LogMismatchError.
     - Anything else: LogCorruptError.
     """
-    raise NotImplementedError
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists() or path.stat().st_size == 0:
+        log = AttemptLog(path, header, [], False, _open_for_appending(path))
+        log._write(
+            {
+                "record": RUN,
+                "log_version": LOG_VERSION,
+                **header.to_json(),  # ** copies the entries of that dict into this one
+                "config_hash": header.config_hash(),
+                "timing": {"started_utc": clock.utc_now()},
+            }
+        )
+        return log
+
+    stored, records, complete_bytes = _parse(path)
+    wanted, found = header.to_json(), stored.to_json()
+    differing = [name for name in wanted if wanted[name] != found[name]]
+    if differing:
+        details = "; ".join(
+            f"{name}: file {found[name]!r}, now {wanted[name]!r}" for name in differing
+        )
+        raise LogMismatchError(
+            f"{path} holds a different run ({details}). A run is not changed after it "
+            "has started: use another directory for the new run."
+        )
+
+    if len(records) < header.n_attempts:
+        if path.stat().st_size > complete_bytes:
+            # The process died while writing the last line. Cut the fragment
+            # off; the attempt it belonged to will be made again.
+            with path.open("r+b") as raw:
+                raw.truncate(complete_bytes)
+        log = AttemptLog(path, header, records, True, _open_for_appending(path))
+        log._write(
+            {"record": RESUME, "attempts_done": len(records), "timing": {"utc": clock.utc_now()}}
+        )
+        return log
+    return AttemptLog(path, header, records, True, _open_for_appending(path))
 
 
 def read_log(path: Path) -> tuple[RunHeader, list[AttemptRecord]]:
@@ -256,4 +535,5 @@ def read_log(path: Path) -> tuple[RunHeader, list[AttemptRecord]]:
     An unfinished last line is ignored. Raises LogCorruptError for a file that
     is not a well-formed log.
     """
-    raise NotImplementedError
+    header, records, _complete_bytes = _parse(path)
+    return header, records

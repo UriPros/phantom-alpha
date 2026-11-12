@@ -24,6 +24,7 @@ research-period data only. After the freeze a change means a new version.
 Time: a pure function of metrics that were already computed.
 """
 
+import math
 from dataclasses import dataclass
 
 from phantom_alpha.engine.scoring import Score
@@ -64,4 +65,32 @@ def ineligible_reasons(score: Score, rule: EligibilityRule) -> tuple[str, ...]:
         "turnover 31.20 per year is above the limit of 24"
         "exposure 12.00% is below the minimum of 20%"
     """
-    raise NotImplementedError
+    reasons = []
+    # as_dict() lists the metrics in the order of the Score fields.
+    for name, value in score.as_dict().items():
+        if not math.isfinite(value):
+            reasons.append(f"{name} is undefined")
+
+    drawdown, turnover, exposure = score.max_drawdown, score.turnover, score.exposure
+    if math.isfinite(drawdown) and drawdown > rule.max_drawdown:
+        reasons.append(
+            f"max drawdown {drawdown:.2%} is above the limit of {_percent(rule.max_drawdown)}"
+        )
+    if math.isfinite(turnover) and turnover > rule.max_turnover:
+        reasons.append(
+            f"turnover {turnover:.2f} per year is above the limit of {rule.max_turnover:g}"
+        )
+    if math.isfinite(exposure) and exposure < rule.min_exposure:
+        reasons.append(
+            f"exposure {exposure:.2%} is below the minimum of {_percent(rule.min_exposure)}"
+        )
+    return tuple(reasons)
+
+
+def _percent(fraction: float) -> str:
+    """A limit as text: 0.3 -> "30%", 0.125 -> "12.5%".
+
+    The format code "g" drops trailing zeros and rounds to six significant
+    digits, which also hides that 100 * 0.3 is 30.000000000000004 in binary.
+    """
+    return f"{100.0 * fraction:g}%"
