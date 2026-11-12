@@ -74,7 +74,7 @@ def ineligible_reasons(score: Score, rule: EligibilityRule) -> tuple[str, ...]:
     drawdown, turnover, exposure = score.max_drawdown, score.turnover, score.exposure
     if math.isfinite(drawdown) and drawdown > rule.max_drawdown:
         reasons.append(
-            f"max drawdown {drawdown:.2%} is above the limit of {_percent(rule.max_drawdown)}"
+            f"max drawdown {drawdown:.2%} is above the limit of {percent(rule.max_drawdown)}"
         )
     if math.isfinite(turnover) and turnover > rule.max_turnover:
         reasons.append(
@@ -82,13 +82,13 @@ def ineligible_reasons(score: Score, rule: EligibilityRule) -> tuple[str, ...]:
         )
     if math.isfinite(exposure) and exposure < rule.min_exposure:
         reasons.append(
-            f"exposure {exposure:.2%} is below the minimum of {_percent(rule.min_exposure)}"
+            f"exposure {exposure:.2%} is below the minimum of {percent(rule.min_exposure)}"
         )
     return tuple(reasons)
 
 
-def _percent(fraction: float) -> str:
-    """A limit as text: 0.3 -> "30%", 0.125 -> "12.5%".
+def percent(fraction: float) -> str:
+    """A limit as text: 0.3 -> "30%", 0.125 -> "12.5%". Also used by the prompts.
 
     The format code "g" drops trailing zeros and rounds to six significant
     digits, which also hides that 100 * 0.3 is 30.000000000000004 in binary.
