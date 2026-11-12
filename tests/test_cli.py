@@ -404,3 +404,121 @@ def test_search_rejects_senseless_options(
     )
     assert capsys.readouterr().err.startswith("error: ")
     assert not (tmp_path / "x").exists()  # nothing is created for a run that cannot start
+
+
+# --- search llm, with the mock model -----------------------------------------------------
+
+
+def search_llm(out: Path, attempts: int = 20, seed: int = 0, *more: str) -> int:
+    arguments = ["search", "llm", "--mock", "--dataset", "demo", "--out", str(out)]
+    return main([*arguments, "--attempts", str(attempts), "--seed", str(seed), *more])
+
+
+def test_search_llm_runs_offline_with_the_mock_model(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "run"
+    assert search_llm(out, attempts=20) == 0
+    output = capsys.readouterr().out
+
+    lines = parsed(out / "attempts.jsonl")
+    header, attempts = lines[0], lines[1:]
+    assert (header["system"], header["kind"], header["n_attempts"]) == ("llm", "exploratory", 20)
+    assert header["proposer"]["client"]["model"] == "mock"
+    assert header["proposer"]["prompt_version"] == 1
+    assert header["proposer"]["reflect"] is False
+    # The system prompt is in the header once, and states this run's task.
+    assert "8 anonymous liquid assets" in header["proposer"]["system_prompt"]
+    assert "627 trading days" in header["proposer"]["system_prompt"]
+    assert "You have 20 attempts in total." in header["proposer"]["system_prompt"]
+    assert len(attempts) == 20
+    assert all(len(line["calls"]) == 1 for line in attempts)  # one model call per attempt
+    assert "attempts  20 of 20" in output and "calls     20" in output
+
+
+def test_the_reflecting_variant_makes_two_calls_from_the_second_attempt_on(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "run"
+    assert search_llm(out, 8, 0, "--reflect") == 0
+    capsys.readouterr()
+    lines = parsed(out / "attempts.jsonl")
+    assert lines[0]["system"] == "llm_reflect" and lines[0]["proposer"]["reflect"] is True
+    purposes = [[call["purpose"] for call in line["calls"]] for line in lines[1:]]
+    assert purposes[0] == ["propose"]
+    # A failed proposal still follows its reflection; a failed reflection would stand alone.
+    assert all(calls[0] == "reflect" for calls in purposes[1:])
+
+
+def test_a_mock_llm_search_gives_the_same_attempts_on_every_run_and_resumes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reference = tmp_path / "a" / "run"
+    assert search_llm(reference, 15, 2, "--reflect") == 0
+    again = tmp_path / "b" / "run"
+    assert search_llm(again, 15, 2, "--reflect") == 0
+    log = again / "attempts.jsonl"
+    expected = attempts_without_clock(reference / "attempts.jsonl")
+    assert attempts_without_clock(log) == expected
+
+    # Cut the second run down to its first six attempts and continue it.
+    kept = log.read_text(encoding="utf-8").splitlines(keepends=True)[:7]
+    log.write_text("".join(kept), encoding="utf-8")
+    capsys.readouterr()
+    assert search_llm(again, 15, 2, "--reflect") == 0
+    assert "continuing an interrupted run after attempt 6" in capsys.readouterr().out
+    assert attempts_without_clock(log) == expected
+
+
+def test_llm_runs_are_stored_under_names_that_tell_the_variants_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)  # no configs directory here: the mock needs none
+    common = ["search", "llm", "--mock", "--dataset", "demo", "--attempts", "3"]
+    assert main(common) == 0
+    assert main([*common, "--reflect"]) == 0
+    capsys.readouterr()
+    runs = tmp_path / "runs" / "exploratory"
+    assert sorted(path.name for path in runs.iterdir()) == [
+        "llm-mock-demo-s0-n3",
+        "llm_reflect-mock-demo-s0-n3",
+    ]
+
+
+def llm_config(path: Path, host: str) -> Path:
+    path.write_text(
+        f'[llm]\nhost = "{host}"\nmodel = "qwen3.5:9b-q4_K_M"\ntemperature = 0.7\n'
+        "num_ctx = 8192\npropose_max_tokens = 400\nreflect_max_tokens = 300\n"
+        'timeout_s = 5\nretries = 0\nkeep_alive = "30m"\n',
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_without_a_model_server_the_search_stops_before_it_creates_anything(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Port 1 of this machine: nothing listens there, so the connection is refused.
+    config = llm_config(tmp_path / "llm.toml", "http://127.0.0.1:1")
+    out = tmp_path / "run"
+    arguments = ["search", "llm", "--dataset", "demo", "--attempts", "3", "--out", str(out)]
+    assert main([*arguments, "--llm-config", str(config)]) == 1
+    error = capsys.readouterr().err
+    assert error.startswith("error: ") and "ollama serve" in error
+    assert "Traceback" not in error
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    "host", ["http://localhost:11434", "https://ollama.com", "http://10.0.0.5:11434"]
+)
+def test_a_model_server_on_another_machine_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], host: str
+) -> None:
+    config = llm_config(tmp_path / "llm.toml", host)
+    out = tmp_path / "run"
+    arguments = ["search", "llm", "--dataset", "demo", "--attempts", "3", "--out", str(out)]
+    assert main([*arguments, "--llm-config", str(config)]) == 1
+    error = capsys.readouterr().err
+    assert error.startswith("error: ") and "host" in error and "is refused" in error
+    assert not out.exists()

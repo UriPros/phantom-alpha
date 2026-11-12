@@ -13,16 +13,20 @@ below stays deterministic. tests/test_architecture.py enforces the clock rule.
 
 import argparse
 import json
+import statistics
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
 from phantom_alpha import __version__
 from phantom_alpha.agents.evaluator import ResearchEvaluator
+from phantom_alpha.agents.llm import LLMClient, LLMUnavailableError
+from phantom_alpha.agents.llm_config import load_llm_config
+from phantom_alpha.agents.llm_proposer import LLMProposer
 from phantom_alpha.agents.log import (
     LOG_FILE,
     AttemptRecord,
@@ -32,9 +36,12 @@ from phantom_alpha.agents.log import (
     read_log,
 )
 from phantom_alpha.agents.loop import run_research
+from phantom_alpha.agents.mock_llm import DEMO_FAULTS, MockLLM
+from phantom_alpha.agents.ollama import OllamaClient
+from phantom_alpha.agents.prompts import TaskFacts
 from phantom_alpha.agents.random_search import SYSTEM_NAME as RANDOM_SYSTEM
 from phantom_alpha.agents.random_search import RandomProposer, random_settings
-from phantom_alpha.agents.types import STATUSES
+from phantom_alpha.agents.types import STATUSES, Proposer
 from phantom_alpha.data.config import ConfigError, load_control, load_universe
 from phantom_alpha.data.control import ControlMismatchError, build_control
 from phantom_alpha.data.crosscheck import ReturnComparison, compare_tables, compare_with_csv_dir
@@ -478,6 +485,7 @@ def _print_search_summary(path: Path, header: RunHeader, records: list[AttemptRe
     print(f"  {'of the ok, eligible':<20}{len(eligible):>6}")
     if records:
         print(f"time      {records[-1].timing.elapsed_s:.1f} s")
+    _print_model_calls(header, records)
 
     # Highest research Sharpe first; equal values in the order they were found.
     best = sorted(eligible, key=lambda record: (-_sharpe(record), record.attempt))[:5]
@@ -502,43 +510,92 @@ def _print_search_summary(path: Path, header: RunHeader, records: list[AttemptRe
     print("the best of many tries looks better than it is. Nothing here is a result.")
 
 
+def _print_model_calls(header: RunHeader, records: list[AttemptRecord]) -> None:
+    """Model, number of calls, tokens and latency of an LLM run; nothing for random search."""
+    calls = [call for record in records for call in record.calls]
+    if not calls:
+        return
+    client = header.proposer.get("client")
+    if isinstance(client, dict):
+        described = ", ".join(
+            f"{key} {client[key]}" for key in ("model", "digest", "ollama_version") if key in client
+        )
+        print(f"model     {described}")
+    prompt_tokens = sum(call.prompt_tokens or 0 for call in calls)
+    output_tokens = sum(call.output_tokens or 0 for call in calls)
+    failed = sum(1 for call in calls if call.error is not None)
+    print(
+        f"calls     {len(calls)} ({failed} failed), {prompt_tokens:,} prompt tokens, "
+        f"{output_tokens:,} output tokens"
+    )
+    for purpose in ("propose", "reflect"):
+        walls = [
+            call.timing["wall_s"]
+            for call in calls
+            if call.purpose == purpose and call.error is None and "wall_s" in call.timing
+        ]
+        if walls:
+            print(
+                f"  {purpose:<8} {len(walls):>4} calls, median {statistics.median(walls):.1f} s, "
+                f"range {min(walls):.1f} to {max(walls):.1f} s"
+            )
+
+
 def _sharpe(record: AttemptRecord) -> float:
     assert record.metrics is not None
     return record.metrics.sharpe
 
 
-def _search_random(args: argparse.Namespace) -> int:
-    costs = _costs(args)
-    if costs is None:
-        return 1
+# What the mock model is asked with. It ignores all three; they are fixed here so
+# that the offline demo needs no configuration file.
+MOCK_TEMPERATURE = 0.7
+MOCK_PROPOSE_MAX_TOKENS = 400
+MOCK_REFLECT_MAX_TOKENS = 300
+
+
+def _search_options_ok(args: argparse.Namespace) -> bool:
     if args.attempts < 1 or args.seed < 0:
         print(
             "error: --attempts must be at least 1 and --seed must not be negative", file=sys.stderr
         )
-        return 1
-    panel, manifest, research = _research_setup(args)
-    evaluator = ResearchEvaluator(panel, research, costs)
+        return False
+    return True
 
-    default_name = f"{RANDOM_SYSTEM}-{args.dataset}-s{args.seed}-n{args.attempts}"
+
+def _run_search(
+    args: argparse.Namespace,
+    name: str,
+    system: str,
+    proposer: Proposer,
+    settings: Mapping[str, object],
+    evaluator: ResearchEvaluator,
+    manifest: DatasetManifest,
+) -> int:
+    """Run one system through the research loop and print what it found.
+
+    Shared by every `search` command, so that random search and the LLM agents
+    are set up, logged and summarised by the same code.
+    """
+    default_name = f"{name}-{args.dataset}-s{args.seed}-n{args.attempts}"
     directory = args.out if args.out is not None else DEFAULT_RUNS / "exploratory" / default_name
     header = RunHeader(
         run_id=directory.name,
         kind="exploratory",
-        system=RANDOM_SYSTEM,
+        system=system,
         seed=args.seed,
         n_attempts=args.attempts,
         dataset_version=manifest.dataset_version,
         dataset_content_sha256=manifest.content_sha256,
         dataset_file_sha256=manifest.file_sha256,
-        panel_days=panel.n_days,
-        n_assets=panel.n_assets,
-        research_start=research.start,
-        research_end=research.end,
-        commission_bps=costs.commission_bps,
-        slippage_bps=costs.slippage_bps,
+        panel_days=evaluator.n_days,
+        n_assets=evaluator.n_assets,
+        research_start=evaluator.research.start,
+        research_end=evaluator.research.end,
+        commission_bps=evaluator.costs.commission_bps,
+        slippage_bps=evaluator.costs.slippage_bps,
         eligibility=evaluator.rule,
         dsl_version=DSL_VERSION,
-        proposer=random_settings(),
+        proposer=settings,
         code_version=__version__,
         git_commit=_git_commit(),
     )
@@ -551,10 +608,81 @@ def _search_random(args: argparse.Namespace) -> int:
             print("this run is already complete; nothing was run again")
         elif log.resumed:
             print(f"continuing an interrupted run after attempt {already_done}")
-        run_research(RandomProposer(args.seed), evaluator, log, clock)
+        run_research(proposer, evaluator, log, clock)
     stored_header, records = read_log(path)
     _print_search_summary(path, stored_header, records)
     return 0
+
+
+def _search_random(args: argparse.Namespace) -> int:
+    costs = _costs(args)
+    if costs is None or not _search_options_ok(args):
+        return 1
+    panel, manifest, research = _research_setup(args)
+    evaluator = ResearchEvaluator(panel, research, costs)
+    proposer = RandomProposer(args.seed)
+    return _run_search(
+        args, RANDOM_SYSTEM, RANDOM_SYSTEM, proposer, random_settings(), evaluator, manifest
+    )
+
+
+def _guard_names(args: argparse.Namespace, panel: PricePanel) -> tuple[str, ...]:
+    """The names no prompt may contain: the universe's tickers and the panel's asset names.
+
+    With the mock model nothing is sent anywhere, so a missing universe file
+    is not an error there; with a real model it is.
+    """
+    try:
+        tickers = load_universe(args.universe_config).tickers
+    except ConfigError:
+        if not args.mock:
+            raise
+        tickers = ()
+    return (*tickers, *panel.assets)
+
+
+def _search_llm(args: argparse.Namespace) -> int:
+    costs = _costs(args)
+    if costs is None or not _search_options_ok(args):
+        return 1
+    panel, manifest, research = _research_setup(args)
+    evaluator = ResearchEvaluator(panel, research, costs)
+    # Everything the prompt says about the task comes from here: counts, costs
+    # and limits. No date, no asset name, no price.
+    task = TaskFacts(
+        n_assets=panel.n_assets,
+        scored_days=research.n_days,
+        warmup_days=research.start,
+        n_attempts=args.attempts,
+        cost_bps=costs.commission_bps + costs.slippage_bps,
+        rule=evaluator.rule,
+    )
+    names = _guard_names(args, panel)
+
+    client: LLMClient
+    real_client: OllamaClient | None = None
+    if args.mock:
+        client = MockLLM(DEMO_FAULTS)
+        temperature = MOCK_TEMPERATURE
+        propose_max, reflect_max = MOCK_PROPOSE_MAX_TOKENS, MOCK_REFLECT_MAX_TOKENS
+    else:
+        config = load_llm_config(args.llm_config)  # refuses any host but this machine
+        real_client = OllamaClient(config, SystemClock(), time.sleep)
+        client = real_client
+        temperature = config.temperature
+        propose_max, reflect_max = config.propose_max_tokens, config.reflect_max_tokens
+    try:
+        proposer = LLMProposer(
+            client, task, args.seed, args.reflect, temperature, propose_max, reflect_max, names
+        )
+        # settings() asks the server for its version and the model's digest, so
+        # a server that is not running is noticed here, before a run is created.
+        settings = proposer.settings()
+        name = f"{proposer.system}-mock" if args.mock else proposer.system
+        return _run_search(args, name, proposer.system, proposer, settings, evaluator, manifest)
+    finally:  # runs whether the block ended normally or with an exception
+        if real_client is not None:
+            real_client.close()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -660,6 +788,35 @@ def build_parser() -> argparse.ArgumentParser:
     add_backtest_options(random_search, dataset_required=True)
     random_search.set_defaults(handler=_search_random)
 
+    llm_search = search_actions.add_parser(
+        "llm",
+        help="the LLM agent, with or without reflection, on a local model or the mock",
+        description="The LLM agent on the research period of a dataset. Without --mock it "
+        "needs a local Ollama server (ollama serve). The attempts are written to "
+        "<out>/attempts.jsonl; running the same command again continues an interrupted run.",
+    )
+    llm_search.add_argument("--attempts", type=int, default=40, help="the budget (default 40)")
+    llm_search.add_argument("--seed", type=int, default=0)
+    llm_search.add_argument(
+        "--reflect",
+        action="store_true",  # a flag: present means True
+        help="the reflecting variant: a written critique before every attempt after the first",
+    )
+    llm_search.add_argument(
+        "--mock",
+        action="store_true",
+        help="use the deterministic mock model instead of Ollama (offline, for tests and demos)",
+    )
+    llm_search.add_argument("--llm-config", type=Path, default=Path("configs/llm.toml"))
+    llm_search.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="directory of the run; default runs/exploratory/<system>-<dataset>-s<seed>-n<N>",
+    )
+    add_backtest_options(llm_search, dataset_required=True)
+    llm_search.set_defaults(handler=_search_llm)
+
     return parser
 
 
@@ -682,6 +839,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (SnapshotError, ConfigError, DownloadError, ControlMismatchError, LogError) as error:
         # Expected failures get one clear line, not a stack trace.
         print(f"error: {error}", file=sys.stderr)
+        return 1
+    except LLMUnavailableError as error:
+        print(f"error: {error}", file=sys.stderr)
+        print("Nothing is lost: the same command continues the run from its log.", file=sys.stderr)
         return 1
 
 
