@@ -8,6 +8,10 @@ builds) and the tree is searched for things the project forbids:
 2. Relative imports, which would make rule 1 harder to check and to read.
 3. eval / exec / compile / dynamic imports / pickle anywhere (CLAUDE.md).
 4. Filesystem, process or network modules inside the DSL package (CLAUDE.md).
+5. Reading the clock anywhere but in cli.py (CLAUDE.md: "only cli.py reads the
+   clock"). Everything else is given a clock as a parameter.
+6. The global random state, anywhere. Randomness comes from a generator
+   created from an explicit seed: random.Random(seed) or np.random.default_rng(seed).
 
 Every rule has two kinds of test: one that scans the real source tree, and one
 that feeds the checker a deliberately bad snippet and requires it to complain.
@@ -31,6 +35,14 @@ KNOWN_PACKAGES = set(LAYER_RANK) | NO_PROJECT_IMPORTS
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 FORBIDDEN_METHOD_CALLS = {"import_module"}  # importlib.import_module(...)
 FORBIDDEN_MODULES = {"pickle", "cPickle", "marshal", "shelve", "dill"}
+# Rule 5. `time` holds the clocks and sleep(); the three method names are how
+# datetime and date read the current moment.
+CLOCK_MODULES = {"time"}
+CLOCK_METHOD_CALLS = {"now", "utcnow", "today"}
+# Rule 6. The only things that may be called on the `random` module and on
+# numpy's random module: constructors of a generator with its own state.
+RANDOM_ALLOWED = {"Random"}
+NUMPY_RANDOM_ALLOWED = {"default_rng"}
 DSL_FORBIDDEN_MODULES = {
     "os", "subprocess", "socket", "ssl", "shutil", "pathlib", "tempfile",
     "urllib", "http", "ftplib", "smtplib", "httpx", "requests", "aiohttp",
@@ -97,12 +109,42 @@ def construct_violations(layer: str, source: str) -> list[str]:
                 problems.append(f"call to .{function.attr}()")
             if layer == "dsl" and isinstance(function, ast.Name) and function.id == "open":
                 problems.append("call to open() in the DSL package")
+            if isinstance(function, ast.Attribute):
+                owner = function.value
+                if layer != "" and function.attr in CLOCK_METHOD_CALLS:
+                    problems.append(f"call to .{function.attr}() reads the clock outside cli.py")
+                # random.shuffle(...), random.seed(...): the module's hidden global generator.
+                if (
+                    isinstance(owner, ast.Name)
+                    and owner.id == "random"
+                    and function.attr not in RANDOM_ALLOWED
+                ):
+                    problems.append(
+                        f"call to random.{function.attr}() uses the global random state"
+                    )
+                # np.random.rand(...), numpy.random.seed(...): numpy's global generator.
+                if (
+                    isinstance(owner, ast.Attribute)
+                    and owner.attr == "random"
+                    and isinstance(owner.value, ast.Name)
+                    and owner.value.id in ("np", "numpy")
+                    and function.attr not in NUMPY_RANDOM_ALLOWED
+                ):
+                    problems.append(
+                        f"call to np.random.{function.attr}() uses the global random state"
+                    )
     for name, _level in imported_modules(tree):
-        top = name.split(".")[0]
+        parts = name.split(".")
+        top = parts[0]
         if top in FORBIDDEN_MODULES:
             problems.append(f"import of '{top}'")
         if layer == "dsl" and top in DSL_FORBIDDEN_MODULES:
             problems.append(f"import of '{top}' in the DSL package")
+        if layer != "" and top in CLOCK_MODULES:
+            problems.append(f"import of '{top}' outside cli.py")
+        # `from random import shuffle` would hide the module name from the check above.
+        if top == "random" and len(parts) == 2 and parts[1] not in RANDOM_ALLOWED:
+            problems.append(f"import of random.{parts[1]} (global random state)")
     return sorted(set(problems))
 
 
@@ -196,6 +238,26 @@ def test_import_checker(layer: str, source: str, allowed: bool) -> None:
         ("dsl", "import urllib.request", False),
         ("dsl", "from pathlib import Path", False),
         ("dsl", "open('strategy.json')", False),
+        # Rule 5: the clock. Allowed in cli.py (layer ""), nowhere else.
+        ("", "import time\nstarted = time.perf_counter()", True),
+        ("", "from datetime import UTC, datetime\nstamp = datetime.now(UTC)", True),
+        ("data", "from datetime import date\nstart = date(2005, 1, 3)", True),  # a date, not today
+        ("agents", "import time", False),
+        ("agents", "from time import sleep", False),
+        ("engine", "import time as clock", False),
+        ("agents", "from datetime import datetime\nstamp = datetime.now()", False),
+        ("bench", "import datetime\nstamp = datetime.datetime.utcnow()", False),
+        ("data", "from datetime import date\nstamp = date.today()", False),
+        # Rule 6: the global random state. Forbidden everywhere, cli.py included.
+        ("dsl", "import random\nrng = random.Random(7)\nx = rng.random()", True),
+        ("data", "import numpy as np\nrng = np.random.default_rng(7)\nx = rng.random(3)", True),
+        ("data", "import numpy as np\ndef f(rng: np.random.Generator) -> None: ...", True),
+        ("agents", "import random\nx = random.random()", False),
+        ("agents", "import random\nrandom.seed(7)", False),
+        ("", "import random\nrandom.shuffle([1, 2])", False),
+        ("agents", "from random import choice", False),
+        ("engine", "import numpy as np\nx = np.random.rand(3)", False),
+        ("engine", "import numpy\nnumpy.random.seed(7)", False),
     ],
 )
 def test_construct_checker(layer: str, source: str, allowed: bool) -> None:
