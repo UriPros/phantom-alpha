@@ -515,8 +515,15 @@ class RandomProposer: ...                 # ignores history, calls sample_strate
 class LLMProposer: ...                    # reflect: bool
 
 def run_research(proposer: Proposer, evaluator: ResearchEvaluator,
-                 n_attempts: int, log: AttemptLog) -> None: ...
+                 log: AttemptLog, clock: Clock) -> None: ...
 ```
+
+*As built in M5:* the budget is not a parameter. It is a field of the run's
+header, written on the first line of the log before the first attempt, so it
+cannot be changed once results exist (D-46). The clock is a parameter because
+only `cli.py` may read the time. An LLM reply is parsed by the proposer; the
+loop receives a `Proposal` that holds either a candidate or the reason there
+is none.
 
 `spec_text()` is generated from the same tables the validator reads, so the
 grammar shown to the model cannot drift from the grammar that is enforced.
@@ -754,6 +761,10 @@ Not measured yet, so stated as expectations rather than facts:
   and verifying the snapshot 0.2 s. A thousand strategy evaluations are
   therefore well under a minute. The bootstrap and the report are measured in
   M8.
+  *Measured in M5:* the whole research loop (sampling, validation, both hashes,
+  backtest, scoring, one log line pushed to the disk) takes 29 ms per attempt
+  on a synthetic panel with the shape of the real research data (3,021 days ×
+  10 assets): 500 attempts of random search in 14.6 s.
 - Exploratory work (prompt development on research data only) is capped at
   about the cost of one more final run. A pilot of 2 seeds × 20 attempts for
   both variants is about 22 minutes at the measured speed.
@@ -881,6 +892,10 @@ attempt log, duplicate detection, random search.
   at the research boundary (test); an interrupted run resumes without repeating
   or skipping an attempt (test).
 - **Demo:** `uv run phantom-alpha search random --attempts 50 --seed 0 --dataset demo`
+- **Outcome (2026-11-12):** done. 191 tests for the loop, written and committed
+  before the bodies; 45 bugs planted one at a time, all caught (D-50). The
+  eligibility limits of section 8.2 exist as a rule object from here on, still
+  provisional (D-45).
 
 ### M6 — LLM agent
 Ollama client (config, timeouts, retries), mock LLM, prompts, anonymization

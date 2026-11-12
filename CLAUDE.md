@@ -116,7 +116,13 @@ uv run phantom-alpha dsl check examples/momentum.json            # validate, can
 uv run phantom-alpha dsl check <file> --dataset demo             # also backtest it
 uv run phantom-alpha dsl spec                   # the language as the agents will see it
 uv run phantom-alpha dsl reference > docs/DSL.md                 # regenerate the reference
+uv run phantom-alpha search random --attempts 50 --seed 0 --dataset demo   # random search, research only
 ```
+
+`search` writes `runs/exploratory/<run>/attempts.jsonl` (git-ignored). Running
+the same command again continues an interrupted run and does nothing to a
+complete one; a directory that holds another run is refused (D-46). Tests pass
+`--out` so that nothing is written into the repository.
 
 `docs/DSL.md` is generated; a test fails if it is edited by hand. The language
 (`src/phantom_alpha/dsl/spec.py`) and the sampler (`sample.py`) are frozen at
@@ -160,7 +166,10 @@ python3 scripts/measure_llm_latency.py --models qwen3.5:9b-q4_K_M --calls 5
   library; a test enforces this.
 - All randomness comes from an explicit seed passed in as a parameter. No
   global random state, no wall-clock time inside anything that must be
-  deterministic. Only `cli.py` reads the clock.
+  deterministic. Only `cli.py` reads the clock; everything below is handed a
+  `Clock`. `tests/test_architecture.py` enforces both.
+- In an attempt log every clock reading sits under a key named `timing`;
+  everything else must be identical for two runs with the same settings (D-47).
 - Anything whose output is hashed and must reproduce on another machine uses
   only +, −, ×, ÷ and square root on floats (D-31): no `exp`, `log` or library
   samplers of non-uniform distributions.

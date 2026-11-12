@@ -380,3 +380,65 @@ refusing, not what it accepts); one was a real gap (an order-dependent sum
 across assets), closed by a test that compares scores, not only weights, after
 reordering the assets.
 
+**D-45 — The eligibility limits are a rule object in the agents layer, not in
+the benchmark layer with the rest of the selection rule (M5).**
+The limits (drawdown, turnover, exposure, all metrics defined) are part of the
+task: every searching system is told them and the log records, per attempt,
+whether they are met. The research loop therefore needs them, and it may not
+import the benchmark layer. The benchmark layer will apply the same object to
+the validation period, so there is one definition. The numbers stay
+provisional (version "1-provisional") until the freeze in M7.
+
+**D-46 — One append-only JSONL file per run; its first line fixes what the run
+is, and a file whose first line differs is refused.**
+System, seed, budget, dataset hashes, costs, eligibility rule and code commit
+are written before the first attempt. Reopening with the same header resumes;
+with any difference it is an error. The consequence that matters: the budget
+cannot be raised after looking at the results ("ten more attempts until it
+looks good" is a different run). For the same reason `run_research` takes no
+`n_attempts` argument, unlike the sketch in the plan: there is one budget, in
+one place. Not chosen: one file per attempt (thousands of files for the
+time-matched random search) or a database (a dependency, and not readable
+with a text editor).
+
+**D-47 — Every clock reading in a log sits under a key named "timing"; the rest
+is a function of the run's settings.**
+"Same seed, same log" cannot hold for timestamps. Keeping them in one named
+place makes the claim exact for everything else, and testable: with a fake
+clock two logs are compared byte for byte, with the real clock after removing
+the "timing" keys. Elapsed time is running time: an interruption is recorded
+as a "resume" line and the time the run was not running is not counted.
+
+**D-48 — A proposer keeps no memory: its proposal depends on its settings and
+on the history it is handed.**
+Then resuming needs no special case: a new process builds the history from the
+log and asks for the next attempt. For random search the proposal for attempt
+k is the k-th draw of `sample_strategy(random.Random(seed))`; a new proposer
+skips the draws already used. For the reflecting agent it means the reflection
+has to travel through the log (the `notes` of an attempt), not through an
+attribute of the object. Not chosen: saving the generator's state to a file,
+which would be a second source of truth beside the log.
+
+**D-49 — Only evaluated strategies are registered for duplicate detection; a
+duplicate gets no metrics and points at the first attempt that had the
+strategy.**
+A duplicate that carried its own copy of the metrics would be one more place
+where a strategy could be counted twice. The canonical check comes first and
+costs nothing; the behaviour check needs the weights and comes before the
+backtest. A strategy whose evaluation failed is not registered, so proposing
+it again is evaluated again, not called a duplicate of something with no
+result. All strategies that never invest share one behaviour hash and count
+once.
+
+**D-50 — A line of the log counts only when it ends with a newline; an
+unfinished last line is cut off, anything else that is damaged is an error.**
+A killed process can leave half a line. That attempt did not happen: it is
+removed when the run is reopened and made again. This is the only case in
+which the file is not purely appended to, and it removes nothing that was a
+record. A damaged line in the middle, a gap in the attempt numbers or a header
+that no longer matches its own hash stop everything: a log is never repaired
+by guessing. The loop's tests were themselves tested with 45 planted bugs
+(a longer panel accepted, duplicates not detected, the register not rebuilt
+on resume, a different run not refused, and so on); all 45 were caught.
+Two conventions of CLAUDE.md also became source-tree tests: only `cli.py`
+reads the clock, and nothing uses the global random state.
