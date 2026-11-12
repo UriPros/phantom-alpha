@@ -63,6 +63,8 @@ def test_the_loopback_address_is_accepted(host: str) -> None:
         "https://127.0.0.1:11434",  # only plain http to the loopback address is expected
         "http://127.0.0.1@evil.example:11434",  # "127.0.0.1" here is a user name
         "http://127.0.0.1:11434@evil.example",
+        "http://user:secret@127.0.0.1:11434",  # this machine, but with credentials in the address
+        "http://user@127.0.0.1:11434",
         "http://127.0.0.1.evil.example:11434",  # a name that merely starts like the address
         "http://evil.example/127.0.0.1",
         "http://127.0.0.1:11434/v1/proxy",  # a path: not the server itself

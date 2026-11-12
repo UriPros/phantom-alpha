@@ -522,3 +522,34 @@ def test_a_model_server_on_another_machine_is_refused(
     error = capsys.readouterr().err
     assert error.startswith("error: ") and "host" in error and "is refused" in error
     assert not out.exists()
+
+
+def test_the_guard_is_given_the_universes_tickers_and_the_panels_own_asset_names(
+    tmp_path: Path,
+) -> None:
+    # Added after planting bugs in the M6 code: leaving the panel's asset names
+    # out of the guard went unnoticed. On the real dataset the two lists are the
+    # same; on a synthetic one (S01, S02, ...) only the panel knows the names.
+    import argparse
+
+    from phantom_alpha.cli import _guard_names
+    from phantom_alpha.data.config import ConfigError
+    from phantom_alpha.data.demo import load_demo
+
+    panel, _manifest = load_demo()
+    repository = Path(__file__).resolve().parents[1]
+    universe = repository / "configs" / "universe.toml"
+
+    names = _guard_names(argparse.Namespace(universe_config=universe, mock=False), panel)
+    assert names[:3] == ("SPY", "QQQ", "IWM") and len(names) == 10 + 8
+    assert set(panel.assets) <= set(names) and "S01" in names
+
+    # With the mock nothing is sent anywhere, so a missing universe file is
+    # tolerated; the panel's names are guarded all the same.
+    missing = tmp_path / "none.toml"
+    assert (
+        _guard_names(argparse.Namespace(universe_config=missing, mock=True), panel) == panel.assets
+    )
+    # With a real model it is an error: the tickers must be known.
+    with pytest.raises(ConfigError, match="not found"):
+        _guard_names(argparse.Namespace(universe_config=missing, mock=False), panel)
