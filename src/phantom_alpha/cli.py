@@ -6,18 +6,35 @@ that does not work.
 
 This module is deliberately thin: it parses arguments, calls into the layers
 below and prints. It is also the only place that reads the clock (for the
-"created" timestamp of a snapshot), so everything below stays deterministic.
+"created" timestamp of a snapshot and the "timing" entries of an attempt log)
+and the only place that asks git which commit the code is at, so everything
+below stays deterministic. tests/test_architecture.py enforces the clock rule.
 """
 
 import argparse
 import json
+import subprocess
 import sys
+import time
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
 from phantom_alpha import __version__
+from phantom_alpha.agents.evaluator import ResearchEvaluator
+from phantom_alpha.agents.log import (
+    LOG_FILE,
+    AttemptRecord,
+    LogError,
+    RunHeader,
+    open_log,
+    read_log,
+)
+from phantom_alpha.agents.loop import run_research
+from phantom_alpha.agents.random_search import SYSTEM_NAME as RANDOM_SYSTEM
+from phantom_alpha.agents.random_search import RandomProposer, random_settings
+from phantom_alpha.agents.types import STATUSES
 from phantom_alpha.data.config import ConfigError, load_control, load_universe
 from phantom_alpha.data.control import ControlMismatchError, build_control
 from phantom_alpha.data.crosscheck import ReturnComparison, compare_tables, compare_with_csv_dir
@@ -50,7 +67,7 @@ from phantom_alpha.data.splits import IndexRange, Splits, make_splits, make_spli
 from phantom_alpha.dsl.canonical import canonical_hash, canonicalize, expression_size
 from phantom_alpha.dsl.interpret import behaviour_hash, to_target_weights
 from phantom_alpha.dsl.reference import reference_markdown
-from phantom_alpha.dsl.spec import spec_text
+from phantom_alpha.dsl.spec import DSL_VERSION, spec_text
 from phantom_alpha.dsl.validate import validate
 from phantom_alpha.engine.backtest import BacktestResult, run_backtest
 from phantom_alpha.engine.baselines import buy_and_hold, xs_momentum
@@ -58,10 +75,54 @@ from phantom_alpha.engine.costs import CostModel
 from phantom_alpha.engine.scoring import Score, score
 
 DEFAULT_ROOT = Path("data")
+DEFAULT_RUNS = Path("runs")
 
 
 def _now_utc() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+class SystemClock:
+    """The real clock, handed to the research loop (agents.types.Clock).
+
+    It lives here because this module is the only one allowed to read the
+    time. Tests pass a fake clock instead and get the same log twice.
+    """
+
+    def utc_now(self) -> str:
+        return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+    def seconds(self) -> float:
+        # perf_counter is a clock that only moves forward and is not changed
+        # when the system time is corrected: the right one for durations.
+        return time.perf_counter()
+
+
+def _git_commit() -> str | None:
+    """The commit the code is at, with "-dirty" if there are uncommitted changes.
+
+    None if git is not installed or the package is not inside a repository.
+    It goes into the header of every run, so a result can be traced to the
+    code that produced it.
+    """
+    source = str(Path(__file__).resolve().parent)
+
+    def git(*arguments: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", source, *arguments],
+            capture_output=True,
+            text=True,
+            check=True,  # raise CalledProcessError on a non-zero exit status
+            timeout=10,
+        )
+        return completed.stdout.strip()
+
+    try:
+        commit = git("rev-parse", "HEAD")
+        dirty = git("status", "--porcelain") != ""
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return f"{commit}-dirty" if dirty else commit
 
 
 def _dataset_dir(name: str, root: Path) -> Path:
@@ -259,13 +320,25 @@ def _data_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _dataset_and_splits(args: argparse.Namespace) -> tuple[PricePanel, DatasetManifest, Splits]:
+    """Load a complete dataset and work out where its three periods are."""
+    panel, manifest = load_snapshot_dir(_dataset_dir(args.dataset, args.root))
+    if args.dataset == "demo":
+        splits = make_splits_from_lengths(panel.n_days, DEMO_SPLIT_LENGTHS)
+    elif manifest.dataset_id == "control":
+        lengths = load_control(args.control_config).lengths
+        splits = make_splits_from_lengths(panel.n_days, lengths)
+    else:
+        splits = make_splits(panel.dates, load_universe(args.universe_config).split_config)
+    return panel, manifest, splits
+
+
 def _panel_and_periods(
     args: argparse.Namespace,
 ) -> tuple[PricePanel, DatasetManifest, list[tuple[str, IndexRange]]]:
     """Load a dataset for backtesting, together with the periods that may be shown."""
-    panel, manifest = load_snapshot_dir(_dataset_dir(args.dataset, args.root))
+    panel, manifest, splits = _dataset_and_splits(args)
     if args.dataset == "demo":
-        splits = make_splits_from_lengths(panel.n_days, DEMO_SPLIT_LENGTHS)
         periods = [
             ("research", splits.research),
             ("validation", splits.validation),
@@ -276,12 +349,18 @@ def _panel_and_periods(
     # section 8.3): validation and holdout numbers come from the final
     # benchmark run only. The panel is cut at the end of research, so the
     # later rows are not even in memory here.
-    if manifest.dataset_id == "control":
-        lengths = load_control(args.control_config).lengths
-        splits = make_splits_from_lengths(panel.n_days, lengths)
-    else:
-        splits = make_splits(panel.dates, load_universe(args.universe_config).split_config)
     return truncate(panel, splits.research.end), manifest, [("research", splits.research)]
+
+
+def _research_setup(args: argparse.Namespace) -> tuple[PricePanel, DatasetManifest, IndexRange]:
+    """What a research run may hold: the panel cut at the end of research.
+
+    For every dataset, the bundled demo included. The complete panel exists
+    only inside this function; when it returns, the rows after the research
+    period are no longer referenced by anything.
+    """
+    panel, manifest, splits = _dataset_and_splits(args)
+    return truncate(panel, splits.research.end), manifest, splits.research
 
 
 def _costs(args: argparse.Namespace) -> CostModel | None:
@@ -373,6 +452,111 @@ def _dsl_spec(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_search_summary(path: Path, header: RunHeader, records: list[AttemptRecord]) -> None:
+    """What a research run found, read back from its log."""
+    scored = header.research_end - header.research_start
+    print(f"run       {header.run_id}  ({header.kind}: research period only)")
+    print(f"system    {header.system}, seed {header.seed}")
+    print(
+        f"dataset   {header.dataset_version}, {header.n_assets} assets, research rows "
+        f"{header.research_start}..{header.research_end - 1} ({scored} days)"
+    )
+    print(f"costs     {header.commission_bps + header.slippage_bps:g} bp per unit traded")
+    rule = header.eligibility
+    print(
+        f"eligible  max drawdown <= {rule.max_drawdown:.0%}, turnover <= {rule.max_turnover:g} "
+        f"per year, exposure >= {rule.min_exposure:.0%}  (rule {rule.version})"
+    )
+    print(f"log       {path}")
+    print()
+    print(f"attempts  {len(records)} of {header.n_attempts}")
+    for status in STATUSES:
+        count = sum(1 for record in records if record.status == status)
+        if count or status == "ok":
+            print(f"  {status:<20}{count:>6}")
+    eligible = [record for record in records if record.eligible]
+    print(f"  {'of the ok, eligible':<20}{len(eligible):>6}")
+    if records:
+        print(f"time      {records[-1].timing.elapsed_s:.1f} s")
+
+    # Highest research Sharpe first; equal values in the order they were found.
+    best = sorted(eligible, key=lambda record: (-_sharpe(record), record.attempt))[:5]
+    if not best:
+        return
+    print()
+    print("eligible strategies with the highest research Sharpe:")
+    print(
+        f"{'attempt':>8}{'Sharpe':>9}{'CAGR':>9}{'max DD':>9}{'turnover':>10}{'exposure':>10}"
+        "  canonical hash"
+    )
+    for record in best:
+        metrics = record.metrics
+        assert metrics is not None and record.canonical_hash is not None
+        print(
+            f"{record.attempt:>8}{metrics.sharpe:>9.2f}{metrics.cagr:>9.1%}"
+            f"{metrics.max_drawdown:>9.1%}{metrics.turnover:>10.2f}{metrics.exposure:>10.2f}"
+            f"  {record.canonical_hash[:12]}"
+        )
+    print()
+    print("These are research-period numbers of strategies picked for those very numbers:")
+    print("the best of many tries looks better than it is. Nothing here is a result.")
+
+
+def _sharpe(record: AttemptRecord) -> float:
+    assert record.metrics is not None
+    return record.metrics.sharpe
+
+
+def _search_random(args: argparse.Namespace) -> int:
+    costs = _costs(args)
+    if costs is None:
+        return 1
+    if args.attempts < 1 or args.seed < 0:
+        print(
+            "error: --attempts must be at least 1 and --seed must not be negative", file=sys.stderr
+        )
+        return 1
+    panel, manifest, research = _research_setup(args)
+    evaluator = ResearchEvaluator(panel, research, costs)
+
+    default_name = f"{RANDOM_SYSTEM}-{args.dataset}-s{args.seed}-n{args.attempts}"
+    directory = args.out if args.out is not None else DEFAULT_RUNS / "exploratory" / default_name
+    header = RunHeader(
+        run_id=directory.name,
+        kind="exploratory",
+        system=RANDOM_SYSTEM,
+        seed=args.seed,
+        n_attempts=args.attempts,
+        dataset_version=manifest.dataset_version,
+        dataset_content_sha256=manifest.content_sha256,
+        dataset_file_sha256=manifest.file_sha256,
+        panel_days=panel.n_days,
+        n_assets=panel.n_assets,
+        research_start=research.start,
+        research_end=research.end,
+        commission_bps=costs.commission_bps,
+        slippage_bps=costs.slippage_bps,
+        eligibility=evaluator.rule,
+        dsl_version=DSL_VERSION,
+        proposer=random_settings(),
+        code_version=__version__,
+        git_commit=_git_commit(),
+    )
+    path = directory / LOG_FILE
+    clock = SystemClock()
+    # `with` closes the log when the block ends, also if the run is interrupted.
+    with open_log(path, header, clock) as log:
+        already_done = len(log.records)
+        if already_done == header.n_attempts:
+            print("this run is already complete; nothing was run again")
+        elif log.resumed:
+            print(f"continuing an interrupted run after attempt {already_done}")
+        run_research(RandomProposer(args.seed), evaluator, log, clock)
+    stored_header, records = read_log(path)
+    _print_search_summary(path, stored_header, records)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser. Kept separate from main() so tests can inspect it."""
     parser = argparse.ArgumentParser(
@@ -454,6 +638,28 @@ def build_parser() -> argparse.ArgumentParser:
         "spec", help="print the description of the language that is shown to the agents"
     ).set_defaults(handler=_dsl_spec)
 
+    search = commands.add_parser(
+        "search", help="run the research stage of one system (research period only)"
+    )
+    search_actions = search.add_subparsers(metavar="<system>", required=True)
+    random_search = search_actions.add_parser(
+        "random",
+        help="random search: the draws of the language's sampler, in order",
+        description="Random search on the research period of a dataset. The attempts are "
+        "written to <out>/attempts.jsonl; running the same command again continues an "
+        "interrupted run, and does nothing if the run is complete.",
+    )
+    random_search.add_argument("--attempts", type=int, default=50, help="the budget (default 50)")
+    random_search.add_argument("--seed", type=int, default=0)
+    random_search.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="directory of the run; default runs/exploratory/random-<dataset>-s<seed>-n<attempts>",
+    )
+    add_backtest_options(random_search, dataset_required=True)
+    random_search.set_defaults(handler=_search_random)
+
     return parser
 
 
@@ -473,7 +679,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     try:
         return int(handler(args))
-    except (SnapshotError, ConfigError, DownloadError, ControlMismatchError) as error:
+    except (SnapshotError, ConfigError, DownloadError, ControlMismatchError, LogError) as error:
         # Expected failures get one clear line, not a stack trace.
         print(f"error: {error}", file=sys.stderr)
         return 1

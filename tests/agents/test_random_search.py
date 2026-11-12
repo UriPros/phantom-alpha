@@ -80,3 +80,11 @@ def test_random_search_leaves_the_global_random_state_alone() -> None:
 def test_the_settings_recorded_for_a_random_run() -> None:
     assert SYSTEM_NAME == "random"
     assert random_settings() == {"sampler_version": SAMPLER_VERSION} == {"sampler_version": 1}
+
+
+@pytest.mark.parametrize("seed", [-1, 1.5, True, "7", None])
+def test_a_seed_that_is_not_a_whole_number_from_zero_up_is_refused(seed: object) -> None:
+    # Added with the body, not changed to fit it: Python's generator uses the
+    # absolute value of a whole-number seed, so -1 would silently repeat run 1.
+    with pytest.raises(ValueError, match="seed"):
+        RandomProposer(seed)  # type: ignore[arg-type]

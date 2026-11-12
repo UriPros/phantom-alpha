@@ -1,8 +1,10 @@
 """Tests for the command-line entry point."""
 
+import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -119,11 +121,12 @@ def test_baseline_output_is_the_same_on_every_run(capsys: pytest.CaptureFixture[
     assert capsys.readouterr().out == first
 
 
-def test_baseline_on_any_other_dataset_shows_the_research_period_only(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # A stand-in for a real dataset: a synthetic market stored under tmp_path,
-    # with a universe config that splits it by dates.
+def standin_dataset(tmp_path: Path) -> tuple[str, Path]:
+    """A stand-in for a real dataset: a synthetic market stored under tmp_path,
+    with a universe config that splits it by dates (research ends at row 500).
+
+    Returns the dataset version and the path of the config.
+    """
     from phantom_alpha.data.snapshot import SnapshotMeta, panel_to_table, write_snapshot
     from phantom_alpha.data.synthetic import generate_panel, no_alpha_params
 
@@ -147,8 +150,15 @@ def test_baseline_on_any_other_dataset_shows_the_research_period_only(
         f"[splits]\nresearch_end = {panel.dates[499]}\nvalidation_end = {panel.dates[599]}\n"
         f"holdout_end = {panel.dates[699]}\nwarmup_days = 273\n" + assets
     )
+    return manifest.dataset_version, config
 
-    arguments = ["baseline", "--dataset", manifest.dataset_version, "--root", str(tmp_path)]
+
+def test_baseline_on_any_other_dataset_shows_the_research_period_only(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    version, config = standin_dataset(tmp_path)
+
+    arguments = ["baseline", "--dataset", version, "--root", str(tmp_path)]
     assert main([*arguments, "--universe-config", str(config)]) == 0
     output = capsys.readouterr().out
     assert "research: 227 days, rows 273..499" in output
@@ -235,3 +245,162 @@ def test_dsl_reference_and_spec_print_the_generated_texts(
     assert capsys.readouterr().out == reference_markdown()
     assert main(["dsl", "spec"]) == 0
     assert capsys.readouterr().out == spec_text()
+
+
+# --- search command --------------------------------------------------------------------
+
+
+def search(out: Path, attempts: int = 12, seed: int = 0, *more: str) -> int:
+    arguments = ["search", "random", "--dataset", "demo", "--out", str(out)]
+    return main([*arguments, "--attempts", str(attempts), "--seed", str(seed), *more])
+
+
+def parsed(log: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+
+def attempts_without_clock(log: Path) -> list[object]:
+    from phantom_alpha.agents.log import without_timing
+
+    return [without_timing(line) for line in parsed(log) if line["record"] == "attempt"]
+
+
+def test_search_random_writes_the_attempt_log_and_prints_a_summary(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.dsl.helpers import sampled_strategies
+
+    out = tmp_path / "demo-run"
+    assert search(out, attempts=12, seed=0) == 0
+    output = capsys.readouterr().out
+
+    lines = parsed(out / "attempts.jsonl")
+    header, attempts = lines[0], lines[1:]
+    assert header["record"] == "run"
+    assert header["run_id"] == "demo-run"
+    assert (header["kind"], header["system"], header["seed"]) == ("exploratory", "random", 0)
+    assert header["n_attempts"] == 12
+    assert header["dataset_version"] == "demo-g1s20261111-8d3a40ef"
+    assert header["proposer"] == {"sampler_version": 1}
+    assert header["code_version"] == __version__
+    assert [line["attempt"] for line in attempts] == list(range(1, 13))
+    assert [line["proposed"] for line in attempts] == sampled_strategies(12, seed=0)
+
+    assert "attempts  12 of 12" in output
+    assert "research period only" in output
+    assert "demo-g1s20261111-8d3a40ef" in output
+    assert str(out / "attempts.jsonl") in output
+
+
+def test_search_holds_the_research_rows_only_even_on_the_demo_dataset(tmp_path: Path) -> None:
+    # The demo dataset has 1,500 days and its research period ends at row 900.
+    # `baseline` may show all three periods of the demo; a search never holds
+    # more than the research rows, on any dataset.
+    assert search(tmp_path / "run", attempts=1) == 0
+    header = parsed(tmp_path / "run" / "attempts.jsonl")[0]
+    assert header["panel_days"] == 900
+    assert (header["research_start"], header["research_end"]) == (273, 900)
+
+
+def test_search_on_another_dataset_is_cut_at_the_end_of_its_research_period(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    version, config = standin_dataset(tmp_path)
+    out = tmp_path / "run"
+    arguments = ["search", "random", "--dataset", version, "--root", str(tmp_path)]
+    arguments += ["--universe-config", str(config), "--attempts", "3", "--out", str(out)]
+    assert main(arguments) == 0
+    capsys.readouterr()
+    header = parsed(out / "attempts.jsonl")[0]
+    assert header["dataset_version"] == version
+    assert header["panel_days"] == 500  # of 700
+    assert (header["research_start"], header["research_end"]) == (273, 500)
+
+
+def test_search_gives_the_same_attempts_on_every_run(tmp_path: Path) -> None:
+    # Two processes' worth of the same command, with the real clock: everything
+    # except the clock readings must agree.
+    assert search(tmp_path / "a" / "run", attempts=15, seed=4) == 0
+    assert search(tmp_path / "b" / "run", attempts=15, seed=4) == 0
+    first = attempts_without_clock(tmp_path / "a" / "run" / "attempts.jsonl")
+    assert first == attempts_without_clock(tmp_path / "b" / "run" / "attempts.jsonl")
+    assert search(tmp_path / "c" / "run", attempts=15, seed=5) == 0
+    assert first != attempts_without_clock(tmp_path / "c" / "run" / "attempts.jsonl")
+
+
+def test_running_a_complete_search_again_changes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "run"
+    assert search(out) == 0
+    before = (out / "attempts.jsonl").read_bytes()
+    capsys.readouterr()
+
+    assert search(out) == 0
+    assert (out / "attempts.jsonl").read_bytes() == before
+    output = capsys.readouterr().out
+    assert "already complete" in output
+    assert "attempts  12 of 12" in output
+
+
+def test_an_interrupted_search_is_continued_by_the_same_command(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reference = tmp_path / "reference" / "run"
+    assert search(reference, attempts=10, seed=2) == 0
+
+    # The same run, cut down to its header and first four attempts, with the
+    # fifth line torn: what a killed process leaves behind.
+    out = tmp_path / "interrupted" / "run"
+    assert search(out, attempts=10, seed=2) == 0
+    log = out / "attempts.jsonl"
+    kept = log.read_text(encoding="utf-8").splitlines(keepends=True)[:6]
+    log.write_text("".join(kept)[:-25], encoding="utf-8")
+    capsys.readouterr()
+
+    assert search(out, attempts=10, seed=2) == 0
+    assert "continuing an interrupted run after attempt 4" in capsys.readouterr().out
+    assert attempts_without_clock(log) == attempts_without_clock(reference / "attempts.jsonl")
+    assert [line["record"] for line in parsed(log)].count("resume") == 1
+
+
+def test_a_directory_that_holds_another_run_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "run"
+    assert search(out, attempts=5, seed=0) == 0
+    before = (out / "attempts.jsonl").read_bytes()
+    capsys.readouterr()
+
+    # More attempts for a run that has been looked at: not the same run.
+    assert search(out, attempts=8, seed=0) == 1
+    error = capsys.readouterr().err
+    assert error.startswith("error: ") and "different run" in error and "n_attempts" in error
+    assert search(out, attempts=5, seed=1) == 1
+    assert "seed" in capsys.readouterr().err
+    assert search(out, 5, 0, "--slippage-bps", "0") == 1
+    assert "slippage_bps" in capsys.readouterr().err
+    assert (out / "attempts.jsonl").read_bytes() == before
+
+
+def test_search_stores_its_run_under_runs_exploratory_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)  # the default location is relative to the working directory
+    assert main(["search", "random", "--dataset", "demo", "--attempts", "4", "--seed", "3"]) == 0
+    capsys.readouterr()
+    log = tmp_path / "runs" / "exploratory" / "random-demo-s3-n4" / "attempts.jsonl"
+    assert parsed(log)[0]["run_id"] == "random-demo-s3-n4"
+
+
+@pytest.mark.parametrize(
+    "option", [("--attempts", "0"), ("--seed", "-1"), ("--slippage-bps", "-5")]
+)
+def test_search_rejects_senseless_options(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], option: tuple[str, str]
+) -> None:
+    assert (
+        main(["search", "random", "--dataset", "demo", "--out", str(tmp_path / "x"), *option]) == 1
+    )
+    assert capsys.readouterr().err.startswith("error: ")
+    assert not (tmp_path / "x").exists()  # nothing is created for a run that cannot start
