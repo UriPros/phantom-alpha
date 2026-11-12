@@ -133,8 +133,11 @@ def test_large_day_counts_are_written_with_a_separator() -> None:
 def test_the_system_prompt_passes_the_guard_and_names_no_asset_date_or_price() -> None:
     text = system_prompt(TASK)
     check_prompt(text, (*TICKERS, "S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"))
-    # "may" is avoided altogether, so the month check never depends on context.
-    assert re.search(r"\bmay\b", text, flags=re.IGNORECASE) is None
+    # The frozen language description says "an expression may be at most 4
+    # levels deep". That "may" is a verb, and the guard must not take it for
+    # the month: only "May" with a capital next to a number counts.
+    assert "an expression may be at most" in text
+    assert re.search(r"\bMay\b", text) is None
     assert "$" not in text
 
 
