@@ -18,12 +18,16 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from phantom_alpha.agents.eligibility import EligibilityRule
+from phantom_alpha.agents.eligibility import EligibilityRule, ineligible_reasons
 from phantom_alpha.bench.selection import PeriodScore
 from phantom_alpha.data.panel import PricePanel
 from phantom_alpha.data.splits import IndexRange
+from phantom_alpha.dsl.interpret import Interpreter
 from phantom_alpha.dsl.validate import JsonObject
+from phantom_alpha.engine.backtest import run_backtest
+from phantom_alpha.engine.baselines import buy_and_hold, xs_momentum
 from phantom_alpha.engine.costs import CostModel
+from phantom_alpha.engine.scoring import score
 
 BUY_AND_HOLD = "buy_and_hold"
 MOMENTUM = "momentum_12_1"
@@ -51,16 +55,40 @@ class PeriodEvaluator:
         self, panel: PricePanel, rows: IndexRange, costs: CostModel, rule: EligibilityRule
     ) -> None:
         """`panel` must end exactly where `rows` ends, or ValueError is raised."""
-        raise NotImplementedError
+        if panel.n_days != rows.end:
+            raise ValueError(
+                f"the panel has {panel.n_days} days and the period ends at row {rows.end}: "
+                "the evaluator's panel must end where the period ends (cut it with "
+                "data.panel.truncate before handing it over)"
+            )
+        self._panel = panel
+        self._rows = rows
+        self._costs = costs
+        self._rule = rule
+        self._interpreter = Interpreter(panel)
+
+    def _evaluate(self, target_weights: NDArray[np.float64]) -> PeriodResult:
+        """Backtest from row 0, score the rows of the period."""
+        result = run_backtest(self._panel, target_weights, self._costs)
+        metrics = score(result, self._rows)
+        reasons = ineligible_reasons(metrics, self._rule)
+        # np.array makes a copy, so the result does not keep the whole backtest alive.
+        returns = np.array(result.returns[self._rows.start : self._rows.end])
+        return PeriodResult(PeriodScore(metrics, reasons), returns)
 
     def strategy(self, canonical: JsonObject) -> PeriodResult:
         """A strategy of the language, given in canonical form."""
-        raise NotImplementedError
+        return self._evaluate(self._interpreter.target_weights(canonical))
 
     def baseline(self, name: str) -> PeriodResult:
         """One of BASELINES: buy and hold, or 12-1 momentum (engine/baselines.py)."""
-        raise NotImplementedError
+        if name == BUY_AND_HOLD:
+            return self._evaluate(buy_and_hold(self._panel))
+        if name == MOMENTUM:
+            return self._evaluate(xs_momentum(self._panel))
+        raise ValueError(f"unknown baseline {name!r}; the baselines are {BASELINES}")
 
     def cash(self) -> PeriodResult:
         """Holding nothing: what a run that selected no strategy does."""
-        raise NotImplementedError
+        # A target of zeros on every day is the decision "all cash" (D-40).
+        return self._evaluate(np.zeros((self._panel.n_days, self._panel.n_assets)))

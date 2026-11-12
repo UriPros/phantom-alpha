@@ -82,7 +82,15 @@ def shortlist(records: Sequence[AttemptRecord], size: int) -> list[int]:
 
     Looks at: research-period metrics, as stored in the attempt log.
     """
-    raise NotImplementedError
+    candidates = [record for record in records if record.eligible]
+
+    def rank(record: AttemptRecord) -> tuple[float, int]:
+        assert record.metrics is not None  # what `eligible` implies; tells mypy the type
+        # Sorting by (-sharpe, attempt) puts the highest Sharpe first and,
+        # among equal ones, the lowest attempt number first.
+        return (-record.metrics.sharpe, record.attempt)
+
+    return [record.attempt for record in sorted(candidates, key=rank)[:size]]
 
 
 def select(shortlisted: Sequence[int], validation: Mapping[int, PeriodScore]) -> int | None:
@@ -99,4 +107,11 @@ def select(shortlisted: Sequence[int], validation: Mapping[int, PeriodScore]) ->
     a strategy that was not shortlisted cannot be selected, however well it
     did on validation.
     """
-    raise NotImplementedError
+    # Every shortlisted attempt is looked up first, so a missing result is an
+    # error even when another attempt would have won anyway.
+    results = [(attempt, validation[attempt]) for attempt in shortlisted]
+    eligible = [(attempt, result) for attempt, result in results if result.eligible]
+    if not eligible:
+        return None
+    best = min(eligible, key=lambda item: (-item[1].score.sharpe, item[0]))
+    return best[0]
