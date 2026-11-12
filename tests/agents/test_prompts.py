@@ -17,6 +17,8 @@ from phantom_alpha.agents.prompts import (
     NOTES_LIMIT,
     PROMPT_VERSION,
     PROPOSED_LIMIT,
+    allowed_values,
+    allowed_values_block,
     clean_model_text,
     compact_strategy,
     history_entries,
@@ -36,7 +38,8 @@ from phantom_alpha.agents.types import (
     Feedback,
 )
 from phantom_alpha.dsl.canonical import canonical_hash, canonicalize
-from phantom_alpha.dsl.spec import spec_text
+from phantom_alpha.dsl.spec import OPS, spec_text
+from phantom_alpha.dsl.validate import validate
 from phantom_alpha.engine.scoring import Score
 from tests.agents.helpers import MOMENTUM, SHORT_TREND, TASK, TICKERS
 from tests.dsl.helpers import sampled_strategies
@@ -83,23 +86,52 @@ def entry(item: Feedback) -> str:
     return text
 
 
+# The mistake of the real model that prompt version 2 answers: a constant above 2.
+INVALID_CONSTANT = feedback(
+    2,
+    INVALID_STRATEGY,
+    errors=("signal.a.value: must be a number from -2 to 2 in steps of 0.05",),
+    proposed={
+        "signal": {
+            "op": "mul",
+            "a": {"op": "const", "value": 2.8},
+            "b": {"op": "ret", "window": 126},
+        },
+        "portfolio": {"k": 5},
+        "rebalance": {"every": 5},
+    },
+    canonical=None,
+)
+# Filled in once the text of version 2 existed (see the test that uses them).
+PINNED_SYSTEM_PROMPT = "to be filled in with the body"
+PINNED_PROPOSE = "to be filled in with the body"
+PINNED_REFLECT = "to be filled in with the body"
+
+
 # --- the system prompt -------------------------------------------------------------------
 
 
 def test_the_prompt_version() -> None:
-    assert PROMPT_VERSION == 1
+    # Version 2 is the one revision Oriol allowed before the freeze (D-59):
+    # the allowed values stated on their own, restated after an invalid
+    # attempt, and the reflecting agent told what its notes may refer to.
+    assert PROMPT_VERSION == 2
 
 
-def test_the_text_of_prompt_version_1_is_pinned() -> None:
+def test_the_text_of_prompt_version_2_is_pinned() -> None:
     # The wording of the prompt is part of the experiment: it is what the agents
-    # are told. This hash is of the system prompt for the task of these tests.
-    # If it changes because the text was changed on purpose, the right fix is a
-    # new PROMPT_VERSION together with a new value here, and never after the
-    # benchmark has been frozen (milestone M7). Added after the bodies, once
-    # the text existed.
-    assert PROMPT_VERSION == 1
+    # are told. These hashes are of the system prompt and of the two requests
+    # for the task of these tests. If one changes because the text was changed
+    # on purpose, that is a new PROMPT_VERSION and a new experiment: version 2
+    # is frozen with the benchmark (milestone M7). The values were filled in
+    # after the text existed; version 1 had
+    # d06428c59d4070a8f74f5b54827d796c037136823764bb0d397f68830b363534.
+    assert PROMPT_VERSION == 2
     digest = hashlib.sha256(system_prompt(TASK).encode("utf-8")).hexdigest()
-    assert digest == "d06428c59d4070a8f74f5b54827d796c037136823764bb0d397f68830b363534"
+    assert digest == PINNED_SYSTEM_PROMPT
+    history = [feedback(1), INVALID_CONSTANT]
+    assert prompt_sha256(propose_messages(TASK, history, "n", TICKERS, BIG)) == PINNED_PROPOSE
+    assert prompt_sha256(reflect_messages(TASK, history, "n", TICKERS, BIG)) == PINNED_REFLECT
 
 
 def test_the_system_prompt_states_the_task_from_the_runs_settings() -> None:
@@ -119,6 +151,117 @@ def test_the_system_prompt_contains_the_language_exactly_as_the_validator_define
     # spec_text() is generated from the tables the validator reads (D-44), so
     # the grammar shown to the model cannot drift from the grammar enforced.
     assert spec_text() in system_prompt(TASK)
+
+
+# --- version 2: every allowed value, stated on its own --------------------------------------
+
+# Written by hand from the tables of the language (dsl/spec.py), so that a test
+# fails if the prompt's list and the validator's tables ever disagree.
+ALLOWED_BY_HAND = {
+    "op": (
+        '"op": ret, vol, sma_ratio, drawdown, const, neg, abs, sign, cs_rank, cs_zscore, '
+        "add, sub, mul, div, min, max, gt"
+    ),
+    "window": '"window": 5, 10, 21, 42, 63, 126, 189 or 252',
+    "skip": '"skip": 0, 5 or 21',
+    "value": (
+        '"value" of a const: a number from -2 to 2 in steps of 0.05 '
+        "(-2, -1.95, -1.9, ..., 1.9, 1.95, 2); nothing below -2 and nothing above 2"
+    ),
+    "k": '"k": 1, 2, 3, 4 or 5',
+    "weighting": '"weighting": "equal" or "inverse_vol"',
+    "min_score": (
+        '"min_score": null, or a number from -2 to 2 in steps of 0.05 '
+        "(-2, -1.95, -1.9, ..., 1.9, 1.95, 2); nothing below -2 and nothing above 2"
+    ),
+    "every": '"every": 1, 5 or 21',
+    "type": '"type": "top_k" (may be left out)',
+    "dsl_version": '"dsl_version": "1" (may be left out)',
+}
+
+
+def test_every_allowed_value_set_is_written_out() -> None:
+    assert allowed_values() == ALLOWED_BY_HAND
+    # In the order in which a strategy is written, not in alphabetical order.
+    assert list(allowed_values()) == list(ALLOWED_BY_HAND)
+
+
+def test_the_list_names_every_operator_of_the_language() -> None:
+    assert allowed_values()["op"] == '"op": ' + ", ".join(OPS)
+
+
+def test_the_block_of_allowed_values() -> None:
+    assert allowed_values_block() == (
+        "EVERY ALLOWED VALUE\n"
+        "These are all the values the language has. A strategy that uses any other value "
+        "is invalid and uses up an attempt.\n"
+        + "".join(f"- {line}\n" for line in ALLOWED_BY_HAND.values())
+        + "- an expression: at most 4 levels deep and at most 12 nodes in total\n"
+    )
+
+
+def test_the_system_prompt_states_the_allowed_values_right_after_the_language() -> None:
+    # "Prominently in the spec section": the block follows the description of
+    # the language directly and comes before the reply format, and the
+    # description itself is still there word for word (the language is
+    # frozen; only what the prompt says about it changed).
+    text = system_prompt(TASK)
+    assert spec_text() + "\n" + allowed_values_block() + "\nREPLY FORMAT\n" in text
+    assert text.count("EVERY ALLOWED VALUE") == 1
+    assert "nothing below -2 and nothing above 2" in text
+
+
+def test_the_allowed_values_are_the_ones_the_validator_accepts() -> None:
+    # One strategy per value the list names must be valid, and the first value
+    # beyond each end must not be: the list and the validator agree.
+    def strategy(**changes: Any) -> dict[str, Any]:
+        leaf = {"op": "ret", "window": changes.get("window", 21), "skip": changes.get("skip", 0)}
+        signal: dict[str, Any] = leaf
+        if "value" in changes:
+            signal = {"op": "add", "a": leaf, "b": {"op": "const", "value": changes["value"]}}
+        portfolio = {"k": changes.get("k", 3)}
+        for key in ("weighting", "min_score", "type"):
+            if key in changes:
+                portfolio[key] = changes[key]
+        return {
+            "signal": signal,
+            "portfolio": portfolio,
+            "rebalance": {"every": changes.get("every", 21)},
+        }
+
+    good: dict[str, tuple[Any, ...]] = {
+        "window": (5, 10, 21, 42, 63, 126, 189, 252),
+        "skip": (0, 5, 21),
+        "value": (-2, -1.95, -1.9, 0, 0.05, 1.9, 1.95, 2),
+        "k": (1, 2, 3, 4, 5),
+        "weighting": ("equal", "inverse_vol"),
+        "min_score": (None, -2, -1.95, 0, 1.95, 2),
+        "every": (1, 5, 21),
+        "type": ("top_k",),
+    }
+    bad: dict[str, tuple[Any, ...]] = {
+        "window": (4, 20, 253),
+        "skip": (1, 10),
+        "value": (-2.05, 2.05, 2.5, 2.8, 3.0, 0.03),
+        "k": (0, 6),
+        "weighting": ("vol",),
+        "min_score": (-2.05, 2.05, 0.03),
+        "every": (2, 10, 63),
+        "type": ("top",),
+    }
+    for field, values in good.items():
+        for value in values:
+            assert validate(strategy(**{field: value})) == [], (field, value)
+    for field, values in bad.items():
+        for value in values:
+            errors = validate(strategy(**{field: value}))
+            assert len(errors) == 1 and errors[0].split(": ")[0].endswith(field), (field, value)
+    # Every field of the list except the operator and the version was exercised above.
+    assert set(good) == set(allowed_values()) - {"op", "dsl_version"}
+
+
+def test_the_block_passes_the_guard() -> None:
+    check_prompt(allowed_values_block(), TICKERS)
 
 
 def test_the_system_prompt_asks_for_the_reply_format_that_parse_reply_reads() -> None:
@@ -247,6 +390,8 @@ def test_the_two_kinds_of_duplicate() -> None:
 
 
 def test_an_invalid_strategy_is_shown_with_the_validators_messages() -> None:
+    # Version 2: after the messages, one line per offending field restates
+    # every value that field can take, then the reply as it was proposed.
     proposed = {"signal": {"op": "ret", "window": 200}, "portfolio": {"k": 12}}
     item = feedback(
         6,
@@ -258,8 +403,90 @@ def test_an_invalid_strategy_is_shown_with_the_validators_messages() -> None:
     assert entry(item) == (
         "#6 invalid strategy: signal.window: must be one of 5, 10; "
         "portfolio.k: must be from 1 to 5\n"
+        '   allowed: "window": 5, 10, 21, 42, 63, 126, 189 or 252\n'
+        '   allowed: "k": 1, 2, 3, 4 or 5\n'
         '   {"signal":{"op":"ret","window":200},"portfolio":{"k":12}}'
     )
+
+
+def test_a_constant_outside_the_range_is_answered_with_the_range() -> None:
+    # The case that made version 2 (D-59): the real model proposed constants
+    # of 2.5, 2.8 and 3.0 in ten attempts of one run.
+    assert entry(INVALID_CONSTANT) == (
+        "#2 invalid strategy: signal.a.value: must be a number from -2 to 2 in steps of 0.05\n"
+        '   allowed: "value" of a const: a number from -2 to 2 in steps of 0.05 '
+        "(-2, -1.95, -1.9, ..., 1.9, 1.95, 2); nothing below -2 and nothing above 2\n"
+        '   {"signal":{"op":"mul","a":{"op":"const","value":2.8},'
+        '"b":{"op":"ret","window":126}},"portfolio":{"k":5},"rebalance":{"every":5}}'
+    )
+
+
+def test_the_restated_values_are_those_of_the_real_validator_messages() -> None:
+    # Every field the validator can object to by value gets its line, whatever
+    # the path in front of it; the field is the last part of the path.
+    wrong = {
+        "dsl_version": "2",
+        "signal": {
+            "op": "add",
+            "a": {"op": "ret", "window": 100, "skip": 3},
+            "b": {"op": "mul", "a": {"op": "const", "value": 7}, "b": {"op": "momentum"}},
+        },
+        "portfolio": {"type": "best", "k": 9, "weighting": "vol", "min_score": 5},
+        "rebalance": {"every": 30},
+    }
+    errors = tuple(validate(wrong))
+    assert len(errors) == 10
+    item = feedback(3, INVALID_STRATEGY, errors=errors, proposed=wrong, canonical=None)
+    lines = entry(item).split("\n")
+    assert lines[0].endswith("(and 7 more)")
+    # One line per field, all ten, in the order of the validator's messages:
+    # also for the messages that are not among the three shown.
+    restated = [line for line in lines if line.startswith("   allowed: ")]
+    assert restated == [
+        f"   allowed: {allowed_values()[field]}"
+        for field in (
+            "dsl_version",
+            "window",
+            "skip",
+            "value",
+            "op",
+            "type",
+            "k",
+            "weighting",
+            "min_score",
+            "every",
+        )
+    ]
+    assert lines[-1].startswith("   {")
+
+
+def test_a_field_that_is_wrong_twice_is_restated_once() -> None:
+    errors = (
+        "signal.a.value: must be a number from -2 to 2 in steps of 0.05",
+        "signal.b.a.value: must be a number from -2 to 2 in steps of 0.05",
+    )
+    item = feedback(4, INVALID_STRATEGY, errors=errors, proposed={}, canonical=None)
+    assert entry(item).count("   allowed: ") == 1
+
+
+def test_a_mistake_of_structure_has_no_value_set_to_restate() -> None:
+    # A missing operand, an unknown key, an expression that is too large: the
+    # validator's message already is the rule, and there is no field whose
+    # values could be listed. In particular the operand names "a", "b" and "x"
+    # and the words "signal", "portfolio" and "strategy" are not fields.
+    wrong = {"signal": {"op": "add", "a": {"op": "ret", "window": 21}}, "portfolio": [], "x": 1}
+    errors = tuple(validate(wrong))
+    assert len(errors) == 4
+    item = feedback(5, INVALID_STRATEGY, errors=errors, proposed=wrong, canonical=None)
+    assert "allowed: " not in entry(item)
+
+
+def test_only_an_invalid_strategy_gets_the_allowed_values() -> None:
+    # A text that merely looks like a validator message, in an attempt of
+    # another kind, is not answered with a value set.
+    for status in (INVALID_JSON, LLM_ERROR, EVAL_ERROR):
+        item = feedback(6, status, errors=("signal.value: x",), proposed=None, canonical=None)
+        assert "allowed: " not in entry(item)
 
 
 def test_only_the_first_messages_of_a_very_wrong_strategy_are_shown() -> None:
@@ -268,6 +495,19 @@ def test_only_the_first_messages_of_a_very_wrong_strategy_are_shown() -> None:
         7, INVALID_STRATEGY, errors=("e1", "e2", "e3", "e4", "e5"), proposed=[1], canonical=None
     )
     assert entry(item) == "#7 invalid strategy: e1; e2; e3 (and 2 more)\n   [1]"
+
+
+def test_what_the_model_wrote_cannot_choose_which_values_are_restated() -> None:
+    # The field is read from the part of a message the validator wrote (the
+    # path in front of the first colon), and a path never contains text of the
+    # model: an unknown key is quoted after the colon. So a reply cannot make
+    # the prompt print a line of its choosing.
+    wrong = {"signal": {"op": "ret", "window": 21, "portfolio.k: value": 1}, "portfolio": {"k": 1}}
+    errors = tuple(validate(wrong))
+    item = feedback(8, INVALID_STRATEGY, errors=errors, proposed=wrong, canonical=None)
+    text = entry(item)
+    assert "unknown key 'portfolio.k: value'" in text
+    assert "allowed: " not in text.replace("allowed keys", "")
 
 
 def test_what_the_model_wrote_is_cleaned_before_it_is_shown_again() -> None:
@@ -407,8 +647,22 @@ def test_the_reflection_request() -> None:
         f"   {MOMENTUM_TEXT}\n"
         "\n"
         "Before attempt 2 of 40: in at most 100 words of plain text, say what these results "
-        "suggest and what you will try next. Do not write a strategy yet."
+        "suggest and what you will try next. Do not write a strategy yet.\n"
+        'Refer only to attempts marked "ok": only those were evaluated and have results. '
+        "An attempt that was invalid, a duplicate or without a reply was not evaluated: it "
+        "shows nothing about how a strategy performs, so do not write that it improved or "
+        "worsened anything."
     )
+
+
+def test_only_the_reflection_is_told_what_its_notes_may_refer_to() -> None:
+    # The instruction is about the notes, so it is in the request that asks
+    # for them and nowhere else: the agent without reflection writes no notes.
+    sentence = 'Refer only to attempts marked "ok"'
+    (_system, reflect) = reflect_messages(TASK, [feedback(1)], None, TICKERS, BIG)
+    system, propose = propose_messages(TASK, [feedback(1)], "notes", TICKERS, BIG)
+    assert reflect.content.count(sentence) == 1
+    assert sentence not in propose.content and sentence not in system.content
 
 
 def test_the_reflection_request_shows_the_notes_of_the_previous_round() -> None:
