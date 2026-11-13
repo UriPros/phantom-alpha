@@ -1,0 +1,32 @@
+# Development control markets for the offline demo (configs/demo.toml).
+#
+# The same generator and the same "no alpha" parameters as the final control
+# datasets of configs/control.toml, with other seeds and the small shape of
+# the bundled demo market (8 assets, 1,500 days). They are NOT the final
+# control realisations: nothing here is protected, and the demo may compute
+# validation and holdout numbers on them.
+#
+# Seed number i of every system in the demo runs on realisation number i. The
+# markets are generated when they are needed and checked against these hashes.
+
+dataset_id = "control-demo"
+generator_version = 1
+n_assets = 8
+
+[splits]
+research_days = 900      # includes the 273 warm-up days
+validation_days = 300
+holdout_days = 300
+warmup_days = 273
+
+[[realisations]]
+seed = 7101
+content_sha256 = "376cf4c398d1323f49cd1716cc2cceb375192a1b287853c90aea80466418cb30"
+
+[[realisations]]
+seed = 7102
+content_sha256 = "ef2b6f55da2bbbd981f68c37776d4ddd81c1c4b2162acf39255b6f80fab2bee2"
+
+[[realisations]]
+seed = 7103
+content_sha256 = "b86bce8239486d6e592bff1ad24c1d9ee4a07740b4c3a91bcbb982bd04a77c13"

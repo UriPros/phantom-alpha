@@ -42,6 +42,23 @@ from phantom_alpha.agents.prompts import TaskFacts
 from phantom_alpha.agents.random_search import SYSTEM_NAME as RANDOM_SYSTEM
 from phantom_alpha.agents.random_search import RandomProposer, random_settings
 from phantom_alpha.agents.types import STATUSES, Proposer
+from phantom_alpha.bench.config import MOCK_LLM, BenchmarkConfig, load_benchmark_config
+from phantom_alpha.bench.datasets import HOLDOUT, RESEARCH, VALIDATION, DataSource
+from phantom_alpha.bench.freeze import FREEZE_FILE, HASH_KEY, FreezeError
+from phantom_alpha.bench.ledger import LedgerError
+from phantom_alpha.bench.protocol import (
+    EXPLORATORY,
+    FINAL,
+    Benchmark,
+    ProtocolError,
+    freeze_stage,
+    holdout_stage,
+    protected_datasets,
+    research_stage,
+    validation_stage,
+)
+from phantom_alpha.bench.selection import PROVISIONAL_SELECTION
+from phantom_alpha.bench.systems import LLMSettings
 from phantom_alpha.data.config import ConfigError, load_control, load_universe
 from phantom_alpha.data.control import ControlMismatchError, build_control
 from phantom_alpha.data.crosscheck import ReturnComparison, compare_tables, compare_with_csv_dir
@@ -83,6 +100,10 @@ from phantom_alpha.engine.scoring import Score, score
 
 DEFAULT_ROOT = Path("data")
 DEFAULT_RUNS = Path("runs")
+# The ledger of the final runs. It is committed: one line per holdout evaluation.
+DEFAULT_LEDGER = Path("results") / "holdout_ledger.jsonl"
+RUN_LEDGER = "holdout_ledger.jsonl"  # an exploratory run keeps its ledger in its own directory
+STAGES = ("research", "freeze", "validation", "holdout")
 
 
 def _now_utc() -> str:
@@ -685,6 +706,125 @@ def _search_llm(args: argparse.Namespace) -> int:
             real_client.close()
 
 
+def _cell(value: object, code: str = ".2f") -> str:
+    """A number for a table; "-" for a metric that is undefined (null in the file)."""
+    return "-" if value is None else format(value, code)
+
+
+def _print_benchmark(config: BenchmarkConfig, holdout: Mapping[str, object]) -> None:
+    """The Sharpe ratio of every selected strategy and baseline, period by period."""
+    cost = str(holdout["cost_bps"])
+    parts = holdout["parts"]
+    assert isinstance(parts, dict)
+    for part in config.parts:
+        print()
+        print(f"part {part.name}: Sharpe ratio at {cost} bp, by period")
+        print(
+            f"{'seed':>6}  {'':<14}{'selected':>9}{'research':>10}{'validation':>12}{'holdout':>9}"
+        )
+        for entry in parts[part.name]["seeds"]:
+            rows = [(name, entry["baselines"][name], "") for name in entry["baselines"]]
+            for system in config.systems:
+                item = entry["systems"][system]
+                chosen = "nothing" if item["selected"] is None else f"#{item['selected']}"
+                rows.append((system, item, chosen))
+            for label, item, chosen in rows:
+                sharpes = [
+                    _cell(item["metrics"][cost][period]["metrics"]["sharpe"])
+                    for period in (RESEARCH, VALIDATION, HOLDOUT)
+                ]
+                print(
+                    f"{entry['seed']:>6}  {label:<14}{chosen:>9}"
+                    f"{sharpes[0]:>10}{sharpes[1]:>12}{sharpes[2]:>9}"
+                )
+    print()
+    print('A run that selected "nothing" holds cash: it has no Sharpe ratio.')
+    print("The research column is the number the strategy was chosen for and is biased upwards.")
+
+
+def _benchmark(args: argparse.Namespace) -> int:
+    config = load_benchmark_config(args.config)
+    kind = FINAL if args.final else EXPLORATORY
+    directory = args.out if args.out is not None else DEFAULT_RUNS / kind / config.name
+    if args.ledger is not None:
+        ledger = args.ledger
+    else:
+        ledger = DEFAULT_LEDGER if args.final else directory / RUN_LEDGER
+
+    # Which control markets are reserved for the final control run: without
+    # this file an exploratory run could not tell, so its absence is an error.
+    protected = [item.content_sha256 for item in load_control(args.control_config).realisations]
+    try:
+        universe = load_universe(args.universe_config)
+    except ConfigError:
+        universe = None  # the demo needs none; market data asks for it when it is loaded
+    bench = Benchmark(
+        directory=directory,
+        kind=kind,
+        config=config,
+        rule=PROVISIONAL_SELECTION,
+        source=DataSource(args.root, universe, protected),
+        clock=SystemClock(),
+        code_version=__version__,
+        git_commit=_git_commit(),
+        ledger=ledger,
+        tickers=() if universe is None else universe.tickers,
+    )
+    stages = STAGES if args.stage == "all" else (args.stage,)
+    print(f"benchmark {config.name} ({kind}), selection rule {bench.rule.version}")
+    print(f"directory {directory}")
+
+    frozen = (directory / FREEZE_FILE).exists()
+    if args.stage == "all" and frozen:
+        # A frozen benchmark has finished its research by definition. Running
+        # the whole command again shows the stored results; asking for the
+        # research stage by name is still refused (bench/protocol.py).
+        print("research   frozen: no run is made or continued")
+    elif "research" in stages:
+        llm: LLMSettings | None = None
+        real_client: OllamaClient | None = None
+        if config.uses_llm and config.llm == MOCK_LLM:
+            llm = LLMSettings(
+                MockLLM(DEMO_FAULTS),
+                MOCK_TEMPERATURE,
+                MOCK_PROPOSE_MAX_TOKENS,
+                MOCK_REFLECT_MAX_TOKENS,
+            )
+        elif config.uses_llm:
+            model = load_llm_config(Path(config.llm))  # refuses any host but this machine
+            real_client = OllamaClient(model, SystemClock(), time.sleep)
+            llm = LLMSettings(
+                real_client, model.temperature, model.propose_max_tokens, model.reflect_max_tokens
+            )
+        try:
+            research_stage(bench, llm, args.part)
+        finally:  # runs whether the stage ended normally or with an exception
+            if real_client is not None:
+                real_client.close()
+        runs = len(config.seeds) * len(config.systems) * len(args.part or config.parts)
+        print(f"research   {runs} runs of {config.n_attempts} attempts are complete")
+
+    if args.stage == "all" and kind == EXPLORATORY:
+        reserved = protected_datasets(bench)
+        if reserved:
+            names = ", ".join(sorted({version for _part, version in reserved}))
+            print(f"stopped after research: {names} is protected data.")
+            print("Its validation and holdout numbers are computed by the final run only")
+            print("(PLAN.md section 8.3).")
+            return 0
+    if "freeze" in stages:
+        manifest = freeze_stage(bench)
+        print(f"freeze     {manifest[HASH_KEY]}")
+    if "validation" in stages:
+        validation_stage(bench)
+        print(f"validation {directory / 'validation.json'}")
+    if "holdout" in stages:
+        holdout = holdout_stage(bench)
+        print(f"holdout    {directory / 'holdout.json'}  (ledger: {ledger})")
+        _print_benchmark(config, holdout)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser. Kept separate from main() so tests can inspect it."""
     parser = argparse.ArgumentParser(
@@ -817,6 +957,45 @@ def build_parser() -> argparse.ArgumentParser:
     add_backtest_options(llm_search, dataset_required=True)
     llm_search.set_defaults(handler=_search_llm)
 
+    benchmark = commands.add_parser(
+        "benchmark",
+        help="run the protocol: research, freeze, validation, holdout",
+        description="Run a benchmark configuration through the four stages of the protocol. "
+        "Running the same command again continues an interrupted research stage and "
+        "computes nothing twice. Without --final the run is exploratory: on protected data "
+        "(real data, the final control markets) it stops after research.",
+    )
+    benchmark.add_argument("--config", type=Path, required=True, help="a benchmark configuration")
+    benchmark.add_argument(
+        "--final",
+        action="store_true",
+        help="the final run: the full protocol on protected data, recorded in the ledger",
+    )
+    benchmark.add_argument(
+        "--stage", choices=["all", *STAGES], default="all", help="one stage only (default: all)"
+    )
+    benchmark.add_argument(
+        "--part",
+        action="append",  # may be given several times; the values are collected in a list
+        default=None,
+        help="limit the research stage to this part (the real run and the control run "
+        "take hours each)",
+    )
+    benchmark.add_argument(
+        "--out", type=Path, default=None, help="directory of the run; default runs/<kind>/<name>"
+    )
+    benchmark.add_argument(
+        "--ledger",
+        type=Path,
+        default=None,
+        help=f"the holdout ledger; default {DEFAULT_LEDGER} for a final run, "
+        "a file in the run's directory otherwise",
+    )
+    benchmark.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
+    benchmark.add_argument("--universe-config", type=Path, default=Path("configs/universe.toml"))
+    benchmark.add_argument("--control-config", type=Path, default=Path("configs/control.toml"))
+    benchmark.set_defaults(handler=_benchmark)
+
     return parser
 
 
@@ -836,7 +1015,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     try:
         return int(handler(args))
-    except (SnapshotError, ConfigError, DownloadError, ControlMismatchError, LogError) as error:
+    except (
+        SnapshotError,
+        ConfigError,
+        DownloadError,
+        ControlMismatchError,
+        LogError,
+        ProtocolError,
+        FreezeError,
+        LedgerError,
+    ) as error:
         # Expected failures get one clear line, not a stack trace.
         print(f"error: {error}", file=sys.stderr)
         return 1

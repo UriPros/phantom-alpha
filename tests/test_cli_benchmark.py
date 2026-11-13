@@ -1,0 +1,189 @@
+"""The `benchmark` command, run as a user would run it, on the mock model."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from phantom_alpha.cli import main
+from tests.bench.helpers import control_toml, dev_control
+
+REPO = Path(__file__).resolve().parents[1]
+FINAL_CONTROL = str(REPO / "configs" / "control.toml")
+
+CONFIG = """
+name = "small"
+systems = ["random", "llm_reflect"]
+seeds = [0, 1]
+n_attempts = 6
+selection_version = "1-provisional"
+llm = "mock"
+
+[costs]
+commission_bps = 0.0
+slippage_bps = 5.0
+sensitivity_bps = [0.0]
+
+[[parts]]
+name = "market"
+dataset = "demo"
+"""
+
+
+def write(tmp_path: Path, text: str = CONFIG) -> Path:
+    path = tmp_path / "bench.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def benchmark(tmp_path: Path, *extra: str, config: Path | None = None) -> int:
+    arguments = [
+        "benchmark",
+        "--config",
+        str(config if config is not None else write(tmp_path)),
+        "--out",
+        str(tmp_path / "run"),
+        "--control-config",
+        FINAL_CONTROL,
+        *extra,
+    ]
+    return main(arguments)
+
+
+def test_the_whole_protocol_runs_offline(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert benchmark(tmp_path) == 0
+    output = capsys.readouterr().out
+    run = tmp_path / "run"
+    assert "benchmark small (exploratory), selection rule 1-provisional" in output
+    assert "research   4 runs of 6 attempts are complete" in output
+    for system in ("random", "llm_reflect"):
+        for seed in (0, 1):
+            assert (run / "market" / system / f"seed-{seed}" / "attempts.jsonl").exists()
+    manifest = json.loads((run / "freeze_manifest.json").read_text(encoding="utf-8"))
+    assert f"freeze     {manifest['freeze_sha256']}" in output
+    assert manifest["kind"] == "exploratory" and len(manifest["runs"]) == 4
+    assert json.loads((run / "validation.json").read_text(encoding="utf-8"))["parts"]["market"]
+    # An exploratory run keeps its ledger in its own directory, not in results/.
+    ledger = (run / "holdout_ledger.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(ledger) == 1 and json.loads(ledger[0])["freeze_sha256"] == manifest["freeze_sha256"]
+    assert "part market: Sharpe ratio at 5 bp, by period" in output
+    # Both baselines and both systems, for both seeds.
+    for label in ("buy_and_hold", "momentum_12_1", "random", "llm_reflect"):
+        assert output.count(f"  {label}") == 2
+
+
+def test_running_it_again_computes_nothing_and_shows_the_same(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert benchmark(tmp_path) == 0
+    first = capsys.readouterr().out
+    files = {path: path.read_bytes() for path in (tmp_path / "run").rglob("*") if path.is_file()}
+    assert benchmark(tmp_path) == 0
+    second = capsys.readouterr().out
+    # The research is not run again, and says so; everything after that line
+    # (the freeze hash and every number) is what the first run printed.
+    assert "research   frozen: no run is made or continued" in second
+    assert second.split("freeze     ")[1] == first.split("freeze     ")[1]
+    again = {path: path.read_bytes() for path in (tmp_path / "run").rglob("*") if path.is_file()}
+    assert again == files  # no file changed, the ledger has still one line
+
+
+def test_the_stages_can_be_run_one_at_a_time_and_only_in_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert benchmark(tmp_path, "--stage", "validation") == 1
+    assert "validation comes after the freeze" in capsys.readouterr().err
+    assert benchmark(tmp_path, "--stage", "freeze") == 1
+    assert "research is not complete" in capsys.readouterr().err
+    assert benchmark(tmp_path, "--stage", "research") == 0
+    assert benchmark(tmp_path, "--stage", "holdout") == 1
+    assert "holdout comes after the freeze" in capsys.readouterr().err
+    assert benchmark(tmp_path, "--stage", "freeze") == 0
+    assert benchmark(tmp_path, "--stage", "research") == 1
+    assert "is frozen" in capsys.readouterr().err
+    assert benchmark(tmp_path, "--stage", "holdout") == 1
+    assert "holdout comes after validation" in capsys.readouterr().err
+    assert benchmark(tmp_path, "--stage", "validation") == 0
+    assert benchmark(tmp_path, "--stage", "holdout") == 0
+    assert "part market" in capsys.readouterr().out
+
+
+def test_a_final_run_is_refused_while_the_selection_rule_is_provisional(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ledger = tmp_path / "ledger.jsonl"
+    assert benchmark(tmp_path, "--final", "--ledger", str(ledger)) == 1
+    assert "provisional" in capsys.readouterr().err
+    assert not (tmp_path / "run").exists() and not ledger.exists()
+
+
+def test_an_exploratory_run_stops_after_research_on_protected_control_markets(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Two development markets stand in for the final control realisations:
+    # the command is told, with --control-config, that they are the protected ones.
+    control = tmp_path / "control.toml"
+    control.write_text(control_toml(dev_control((51, 52))), encoding="utf-8")
+    text = CONFIG.replace('dataset = "demo"', f'control = "{control}"')
+    arguments = [
+        "benchmark",
+        "--config",
+        str(write(tmp_path, text)),
+        "--out",
+        str(tmp_path / "run"),
+        "--control-config",
+        str(control),
+    ]
+    assert main(arguments) == 0
+    output = capsys.readouterr().out
+    assert "stopped after research" in output and "protected data" in output
+    assert "control-dev-g1s51" in output and "control-dev-g1s52" in output
+    run = tmp_path / "run"
+    assert (run / "market" / "random" / "seed-1" / "attempts.jsonl").exists()
+    for name in ("freeze_manifest.json", "validation.json", "holdout.json", "holdout_ledger.jsonl"):
+        assert not (run / name).exists()
+    # Asking for the later stages by name is refused, not skipped.
+    assert main([*arguments, "--stage", "freeze"]) == 0
+    assert main([*arguments, "--stage", "validation"]) == 1
+    assert "is protected" in capsys.readouterr().err
+    assert not (run / "validation.json").exists()
+    # The same markets, not listed as protected, go through.
+    assert main([*arguments[:-1], FINAL_CONTROL, "--stage", "validation"]) == 0
+
+
+def test_without_the_list_of_protected_markets_nothing_runs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    arguments = ["benchmark", "--config", str(write(tmp_path)), "--out", str(tmp_path / "run")]
+    assert main([*arguments, "--control-config", str(tmp_path / "none.toml")]) == 1
+    assert "config file not found" in capsys.readouterr().err
+    assert not (tmp_path / "run").exists()
+
+
+def test_the_research_stage_can_be_limited_to_one_part(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    control = tmp_path / "dev.toml"
+    control.write_text(control_toml(dev_control((51, 52))), encoding="utf-8")
+    text = CONFIG + f'\n[[parts]]\nname = "control"\ncontrol = "{control}"\n'
+    config = write(tmp_path, text)
+    assert benchmark(tmp_path, "--stage", "research", "--part", "control", config=config) == 0
+    assert "research   4 runs" in capsys.readouterr().out
+    run = tmp_path / "run"
+    assert (run / "control").exists() and not (run / "market").exists()
+    assert benchmark(tmp_path, "--stage", "research", "--part", "nowhere", config=config) == 1
+    assert "unknown parts" in capsys.readouterr().err
+    assert benchmark(tmp_path, config=config) == 0  # the rest, then the later stages
+    assert "part control" in capsys.readouterr().out
+
+
+def test_a_configuration_changed_after_the_run_started_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert benchmark(tmp_path, "--stage", "research") == 0
+    capsys.readouterr()
+    bigger = write(tmp_path, CONFIG.replace("n_attempts = 6", "n_attempts = 8"))
+    assert benchmark(tmp_path, config=bigger) == 1
+    assert "holds a different run" in capsys.readouterr().err  # the budget is fixed (D-46)

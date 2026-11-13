@@ -1,0 +1,31 @@
+# The offline demo benchmark: synthetic data and the mock model.
+#
+#   uv run phantom-alpha benchmark --config configs/demo.toml
+#
+# It runs the whole protocol (research, freeze, validation, holdout) on two
+# parts: the bundled demo market, and three small no-alpha control markets,
+# one per seed. No model server and no network are needed.
+#
+# The mock model's strategies are draws of the random sampler (D-57): the
+# numbers of this demo show that the plumbing works and say nothing about any
+# model.
+
+name = "demo"
+systems = ["random", "llm", "llm_reflect"]
+seeds = [0, 1, 2]
+n_attempts = 20
+selection_version = "1-provisional"   # must be the version the code implements
+llm = "mock"                          # or the path of a model configuration
+
+[costs]
+commission_bps = 0.0
+slippage_bps = 5.0
+sensitivity_bps = [0.0, 10.0]   # the selected strategies are also reported at these costs
+
+[[parts]]
+name = "market"
+dataset = "demo"
+
+[[parts]]
+name = "control"
+control = "configs/control_demo.toml"   # seed number i runs on realisation number i
