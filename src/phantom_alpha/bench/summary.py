@@ -12,10 +12,13 @@ Time: nothing here holds a price. The functions are handed research metrics
 from attempt logs and numbers the validation and holdout stages stored.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from phantom_alpha.agents.log import AttemptRecord
+from phantom_alpha.agents.types import STATUSES
+from phantom_alpha.bench.stats import binomial_interval
 
 
 def best_so_far(records: Sequence[AttemptRecord]) -> list[float | None]:
@@ -34,7 +37,15 @@ def best_so_far(records: Sequence[AttemptRecord]) -> list[float | None]:
 
     Looks at: research-period metrics, as stored in the attempt log.
     """
-    raise NotImplementedError
+    curve: list[float | None] = []
+    best: float | None = None
+    for record in records:
+        if record.eligible:
+            assert record.metrics is not None  # what `eligible` implies; tells mypy the type
+            if best is None or record.metrics.sharpe > best:
+                best = record.metrics.sharpe
+        curve.append(best)
+    return curve
 
 
 def value_at(times: Sequence[float], values: Sequence[float | None], at: float) -> float | None:
@@ -53,7 +64,14 @@ def value_at(times: Sequence[float], values: Sequence[float | None], at: float) 
 
     ValueError if the two sequences differ in length.
     """
-    raise NotImplementedError
+    if len(times) != len(values):
+        raise ValueError(f"{len(times)} times for {len(values)} values")
+    found: float | None = None
+    for time, value in zip(times, values, strict=True):
+        if time > at:
+            break
+        found = value
+    return found
 
 
 def status_counts(records: Sequence[AttemptRecord]) -> dict[str, int]:
@@ -64,7 +82,11 @@ def status_counts(records: Sequence[AttemptRecord]) -> dict[str, int]:
     seven counts add up to len(records); "eligible" counts attempts with
     status ok that break no limit, so it is at most the count of "ok".
     """
-    raise NotImplementedError
+    counts = dict.fromkeys(STATUSES, 0)  # every status with a count of 0, in order
+    for record in records:
+        counts[record.status] += 1
+    counts["eligible"] = sum(1 for record in records if record.eligible)
+    return counts
 
 
 def comparison_sharpe(sharpe: float | None) -> float:
@@ -78,7 +100,9 @@ def comparison_sharpe(sharpe: float | None) -> float:
     positive Sharpe beats and a negative one loses to (D-73). The report
     states, next to every comparison, how many runs selected nothing.
     """
-    raise NotImplementedError
+    if sharpe is None or math.isnan(sharpe):
+        return 0.0
+    return sharpe
 
 
 def beats(selected_sharpe: float | None, baseline_sharpe: float | None) -> bool:
@@ -93,7 +117,10 @@ def beats(selected_sharpe: float | None, baseline_sharpe: float | None) -> bool:
     data: phantom alpha) or a false pass (on the holdout), because no
     strategy truly beats equal weights there (PLAN.md section 8.6).
     """
-    raise NotImplementedError
+    if selected_sharpe is None or baseline_sharpe is None:
+        return False
+    # A comparison with a NaN is False, which is the answer wanted here.
+    return selected_sharpe > baseline_sharpe
 
 
 @dataclass(frozen=True)
@@ -121,7 +148,11 @@ def rate(flags: Sequence[bool], confidence: float = 0.95) -> Rate:
 
     ValueError if `flags` is empty.
     """
-    raise NotImplementedError
+    if not flags:
+        raise ValueError("a rate over no seeds is undefined")
+    successes = sum(1 for flag in flags if flag)
+    low, high = binomial_interval(successes, len(flags), confidence)
+    return Rate(successes, len(flags), successes / len(flags), low, high)
 
 
 def inflation(research_sharpe: float | None, true_sharpe: float | None) -> float | None:
@@ -135,4 +166,8 @@ def inflation(research_sharpe: float | None, true_sharpe: float | None) -> float
 
     Worked example: research 1.10, true 0.25 -> 0.85.
     """
-    raise NotImplementedError
+    if research_sharpe is None or true_sharpe is None:
+        return None
+    if math.isnan(research_sharpe) or math.isnan(true_sharpe):
+        return None
+    return research_sharpe - true_sharpe

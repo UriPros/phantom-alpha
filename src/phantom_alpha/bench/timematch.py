@@ -32,6 +32,7 @@ function of frozen files and cannot be moved after the freeze.
 Time: pure functions of attempt records. No prices.
 """
 
+import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -57,7 +58,9 @@ def run_seconds(records: Sequence[AttemptRecord]) -> float:
 
     ValueError if the run has no attempts.
     """
-    raise NotImplementedError
+    if not records:
+        raise ValueError("a run without attempts has no running time")
+    return records[-1].timing.elapsed_s
 
 
 def median_seconds(seconds: Sequence[float]) -> float:
@@ -66,7 +69,9 @@ def median_seconds(seconds: Sequence[float]) -> float:
     With an even count it is the mean of the two middle values:
     [400, 700, 500, 600] -> 550. ValueError if `seconds` is empty.
     """
-    raise NotImplementedError
+    if not seconds:
+        raise ValueError("the median of no running times is undefined")
+    return float(statistics.median(seconds))
 
 
 def cut_at(records: Sequence[AttemptRecord], limit_s: float) -> TimeCut:
@@ -86,4 +91,11 @@ def cut_at(records: Sequence[AttemptRecord], limit_s: float) -> TimeCut:
 
     ValueError if limit_s is negative or NaN.
     """
-    raise NotImplementedError
+    if not limit_s >= 0.0:  # written this way so that NaN is refused too
+        raise ValueError(f"the limit must be a time of 0 seconds or more, got {limit_s}")
+    attempts = 0
+    for record in records:
+        if record.timing.elapsed_s > limit_s:
+            break
+        attempts += 1
+    return TimeCut(limit_s=limit_s, attempts=attempts, exhausted=attempts == len(records))

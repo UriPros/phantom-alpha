@@ -31,10 +31,13 @@ Time: these functions are handed returns that were computed elsewhere. They
 hold no prices and decide nothing about which period may be looked at.
 """
 
+import math
 from collections.abc import Sequence
 
 import numpy as np
 from numpy.typing import NDArray
+
+from phantom_alpha.metrics.conventions import ZERO_TOLERANCE
 
 TRADING_DAYS = 252
 
@@ -54,7 +57,19 @@ def quantile(values: Sequence[float], q: float) -> float:
     ValueError if `values` is empty, contains a NaN, or q is outside [0, 1]:
     an interval is never computed from a number that is not there.
     """
-    raise NotImplementedError
+    if not 0.0 <= q <= 1.0:  # also False for NaN, which compares False with everything
+        raise ValueError(f"q must be between 0 and 1, got {q}")
+    ordered = sorted(values)  # a new list; the input is left as it was
+    if not ordered:
+        raise ValueError("a quantile of no values is undefined")
+    if any(math.isnan(value) for value in ordered):
+        raise ValueError("a quantile of values that contain a NaN is undefined")
+    position = q * (len(ordered) - 1)
+    below = math.floor(position)
+    if below == len(ordered) - 1:  # q = 1: there is no neighbour above
+        return float(ordered[below])
+    share = position - below
+    return float(ordered[below] + share * (ordered[below + 1] - ordered[below]))
 
 
 def percentile_interval(estimates: Sequence[float], confidence: float) -> tuple[float, float]:
@@ -70,7 +85,10 @@ def percentile_interval(estimates: Sequence[float], confidence: float) -> tuple[
     ValueError if confidence is not strictly between 0 and 1, and for the
     reasons `quantile` gives.
     """
-    raise NotImplementedError
+    if not 0.0 < confidence < 1.0:
+        raise ValueError(f"confidence must be strictly between 0 and 1, got {confidence}")
+    outside = (1.0 - confidence) / 2.0
+    return quantile(estimates, outside), quantile(estimates, 1.0 - outside)
 
 
 def average_ranks(values: Sequence[float]) -> list[float]:
@@ -82,7 +100,22 @@ def average_ranks(values: Sequence[float]) -> list[float]:
 
     ValueError if a value is NaN.
     """
-    raise NotImplementedError
+    if any(math.isnan(value) for value in values):
+        raise ValueError("a NaN has no rank")
+    # The positions of the values, smallest value first.
+    order = sorted(range(len(values)), key=lambda index: values[index])
+    ranks = [0.0] * len(values)
+    start = 0
+    while start < len(order):
+        # [start, end) is a group of equal values. It occupies the ranks
+        # start + 1 .. end, whose mean is (start + 1 + end) / 2.
+        end = start + 1
+        while end < len(order) and values[order[end]] == values[order[start]]:
+            end += 1
+        for position in range(start, end):
+            ranks[order[position]] = (start + 1 + end) / 2.0
+        start = end
+    return ranks
 
 
 def spearman(x: Sequence[float], y: Sequence[float]) -> float:
@@ -103,7 +136,20 @@ def spearman(x: Sequence[float], y: Sequence[float]) -> float:
     values equal): a correlation is undefined there. ValueError if the
     lengths differ or a value is NaN.
     """
-    raise NotImplementedError
+    if len(x) != len(y):
+        raise ValueError(f"x has {len(x)} values and y has {len(y)}")
+    ranks_x, ranks_y = average_ranks(x), average_ranks(y)  # raises on a NaN
+    n = len(ranks_x)
+    if n < 3:
+        return math.nan
+    # Ranks 1..n always have the mean (n + 1) / 2, ties or not.
+    mean = (n + 1) / 2.0
+    products = sum((a - mean) * (b - mean) for a, b in zip(ranks_x, ranks_y, strict=True))
+    squares_x = sum((a - mean) ** 2 for a in ranks_x)
+    squares_y = sum((b - mean) ** 2 for b in ranks_y)
+    if squares_x == 0.0 or squares_y == 0.0:  # all values equal: every rank is the mean
+        return math.nan
+    return products / math.sqrt(squares_x * squares_y)
 
 
 def binomial_interval(successes: int, trials: int, confidence: float = 0.95) -> tuple[float, float]:
@@ -126,7 +172,34 @@ def binomial_interval(successes: int, trials: int, confidence: float = 0.95) -> 
     ValueError if trials < 1, successes is not in 0..trials, or confidence is
     not strictly between 0 and 1.
     """
-    raise NotImplementedError
+    if trials < 1 or not 0 <= successes <= trials:
+        raise ValueError(f"{successes} successes in {trials} trials is not a possible count")
+    if not 0.0 < confidence < 1.0:
+        raise ValueError(f"confidence must be strictly between 0 and 1, got {confidence}")
+    tail = (1.0 - confidence) / 2.0
+
+    def at_least(count: int, p: float) -> float:
+        """P(X >= count) for X binomial(trials, p)."""
+        return sum(
+            math.comb(trials, k) * p**k * (1.0 - p) ** (trials - k)
+            for k in range(count, trials + 1)
+        )
+
+    def solve(count: int, target: float) -> float:
+        """The p at which P(X >= count) = target. That probability rises with p."""
+        low, high = 0.0, 1.0
+        for _ in range(100):  # each step halves the bracket: far below 1e-15 after 100
+            middle = (low + high) / 2.0
+            if at_least(count, middle) < target:
+                low = middle
+            else:
+                high = middle
+        return (low + high) / 2.0
+
+    # P(X <= successes) = tail is the same as P(X >= successes + 1) = 1 - tail.
+    lower = 0.0 if successes == 0 else solve(successes, tail)
+    upper = 1.0 if successes == trials else solve(successes + 1, 1.0 - tail)
+    return lower, upper
 
 
 def sharpe_rows(returns: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -141,7 +214,18 @@ def sharpe_rows(returns: NDArray[np.float64]) -> NDArray[np.float64]:
 
     ValueError if `returns` is not 2-dimensional.
     """
-    raise NotImplementedError
+    if returns.ndim != 2:
+        raise ValueError(f"returns must be a (rows, days) array, got shape {returns.shape}")
+    rows, days = returns.shape
+    result = np.full(rows, np.nan)
+    if days < 2:
+        return result
+    mean = returns.mean(axis=1)  # axis=1: along the days, one value per row
+    deviation = returns.std(axis=1, ddof=1)  # sample standard deviation, as in the metric
+    # A row with a NaN has a NaN deviation, and NaN > anything is False: it stays NaN.
+    defined = deviation > ZERO_TOLERANCE
+    result[defined] = mean[defined] / deviation[defined] * math.sqrt(TRADING_DAYS)
+    return result
 
 
 def stationary_indices(
@@ -166,7 +250,28 @@ def stationary_indices(
     The same arguments give the same array. ValueError if n_days < 1,
     n_resamples < 1 or mean_block < 1.
     """
-    raise NotImplementedError
+    if n_days < 1 or n_resamples < 1:
+        raise ValueError("n_days and n_resamples must be at least 1")
+    if not mean_block >= 1.0:  # written this way so that NaN is refused too
+        raise ValueError(f"mean_block must be at least 1 day, got {mean_block}")
+    rng = np.random.default_rng(seed)  # a generator of its own; no global state
+    shape = (n_resamples, n_days)
+    # Where a new block starts: with probability 1 / mean_block, and always at position 0.
+    starts_here = rng.random(shape) < 1.0 / mean_block
+    starts_here[:, 0] = True
+    # The day a block would start on, for every position (used only where one starts).
+    # floor(u * n) for a uniform u in [0, 1) is a uniform whole number in 0 .. n - 1.
+    first_day = np.floor(rng.random(shape) * n_days).astype(np.int64)
+
+    # For every position, the position at which its block started: the running
+    # maximum of "this position if a block starts here, else 0" along the row.
+    position = np.arange(n_days, dtype=np.int64)
+    block_start = np.maximum.accumulate(np.where(starts_here, position, 0), axis=1)
+    # The day at a position is the block's first day plus how far into the
+    # block the position is, wrapping from the last day to day 0.
+    day_of_block = np.take_along_axis(first_day, block_start, axis=1)
+    indices: NDArray[np.int64] = (day_of_block + (position - block_start)) % n_days
+    return indices
 
 
 def resampled_means(values: Sequence[float], n_resamples: int, seed: int) -> NDArray[np.float64]:
@@ -182,4 +287,12 @@ def resampled_means(values: Sequence[float], n_resamples: int, seed: int) -> NDA
     The same arguments give the same array. ValueError if `values` is empty or
     contains a NaN, or n_resamples < 1.
     """
-    raise NotImplementedError
+    data = np.asarray(values, dtype=np.float64)
+    if data.size == 0 or n_resamples < 1:
+        raise ValueError("there must be at least one value and one resample")
+    if np.isnan(data).any():
+        raise ValueError("a mean over values that contain a NaN is undefined")
+    rng = np.random.default_rng(seed)
+    picks = np.floor(rng.random((n_resamples, data.size)) * data.size).astype(np.int64)
+    means: NDArray[np.float64] = data[picks].mean(axis=1)
+    return means
