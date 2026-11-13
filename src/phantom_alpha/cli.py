@@ -720,7 +720,7 @@ def _print_benchmark(config: BenchmarkConfig, holdout: Mapping[str, object]) -> 
         print()
         print(f"part {part.name}: Sharpe ratio at {cost} bp, by period")
         print(
-            f"{'seed':>6}  {'':<14}{'selected':>9}{'research':>10}{'validation':>12}{'holdout':>9}"
+            f"{'seed':>6}  {'':<18}{'selected':>9}{'research':>10}{'validation':>12}{'holdout':>9}"
         )
         for entry in parts[part.name]["seeds"]:
             rows = [(name, entry["baselines"][name], "") for name in entry["baselines"]]
@@ -728,18 +728,27 @@ def _print_benchmark(config: BenchmarkConfig, holdout: Mapping[str, object]) -> 
                 item = entry["systems"][system]
                 chosen = "nothing" if item["selected"] is None else f"#{item['selected']}"
                 rows.append((system, item, chosen))
+            # The secondary analysis: the long random run, cut at each agent's time.
+            for system, item in entry.get("time_matched", {}).items():
+                chosen = "nothing" if item["selected"] is None else f"#{item['selected']}"
+                rows.append((f"random@{system}", item, chosen))
             for label, item, chosen in rows:
                 sharpes = [
                     _cell(item["metrics"][cost][period]["metrics"]["sharpe"])
                     for period in (RESEARCH, VALIDATION, HOLDOUT)
                 ]
                 print(
-                    f"{entry['seed']:>6}  {label:<14}{chosen:>9}"
+                    f"{entry['seed']:>6}  {label:<18}{chosen:>9}"
                     f"{sharpes[0]:>10}{sharpes[1]:>12}{sharpes[2]:>9}"
                 )
     print()
     print('A run that selected "nothing" holds cash: it has no Sharpe ratio.')
     print("The research column is the number the strategy was chosen for and is biased upwards.")
+    if config.time_matched_attempts is not None:
+        print(
+            '"random@<agent>" is the long random search cut at that agent\'s median running '
+            "time (secondary analysis)."
+        )
 
 
 def _benchmark(args: argparse.Namespace) -> int:
@@ -801,8 +810,14 @@ def _benchmark(args: argparse.Namespace) -> int:
         finally:  # runs whether the stage ended normally or with an exception
             if real_client is not None:
                 real_client.close()
-        runs = len(config.seeds) * len(config.systems) * len(args.part or config.parts)
+        per_system = len(config.seeds) * len(args.part or config.parts)
+        runs = per_system * len(config.systems)
         print(f"research   {runs} runs of {config.n_attempts} attempts are complete")
+        if config.time_matched_attempts is not None:
+            print(
+                f"           and {per_system} long random-search runs of "
+                f"{config.time_matched_attempts} attempts (time-matched analysis)"
+            )
 
     if args.stage == "all" and kind == EXPLORATORY:
         reserved = protected_datasets(bench)

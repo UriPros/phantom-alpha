@@ -8,7 +8,13 @@ from phantom_alpha.agents.llm_proposer import LLMProposer
 from phantom_alpha.agents.prompts import TaskFacts
 from phantom_alpha.agents.random_search import RandomProposer, random_settings
 from phantom_alpha.agents.types import Proposer
-from phantom_alpha.bench.config import SYSTEM_LLM, SYSTEM_LLM_REFLECT, SYSTEM_RANDOM, SYSTEMS
+from phantom_alpha.bench.config import (
+    SYSTEM_LLM,
+    SYSTEM_LLM_REFLECT,
+    SYSTEM_RANDOM,
+    SYSTEM_RANDOM_LONG,
+    SYSTEMS,
+)
 
 
 @dataclass(frozen=True)
@@ -29,7 +35,10 @@ def build_proposer(
     `names` are what the guard keeps out of every prompt. `llm` may be None
     only if the system is random search.
     """
-    if system == SYSTEM_RANDOM:
+    if system in (SYSTEM_RANDOM, SYSTEM_RANDOM_LONG):
+        # The long run of the time-matched analysis is the same random search
+        # with the same seed and a larger budget: its first attempts are the
+        # attempts of the short run (bench/timematch.py).
         return RandomProposer(seed), random_settings()
     if system not in (SYSTEM_LLM, SYSTEM_LLM_REFLECT):
         raise ValueError(f"unknown system {system!r}; the systems are {SYSTEMS}")

@@ -26,6 +26,14 @@ Two more refusals (PLAN.md section 8.3):
     a FINAL run does not start under a selection rule that is still
     provisional.
 
+The time-matched random search (PLAN.md section 7.4, bench/timematch.py). If
+the configuration asks for it, random search makes a second, long run per
+seed and part ("random_long"). It goes through the same four stages: its log
+is frozen with the others; the validation stage cuts it at the median running
+time of each LLM system and applies the selection rule to each cut; the
+holdout stage evaluates what was selected. It is a secondary analysis and is
+stored apart from the systems, under "time_matched".
+
 Files of a benchmark, under runs/<kind>/<name>/:
 
     <part>/<system>/seed-<seed>/attempts.jsonl   the research runs
@@ -49,7 +57,12 @@ from phantom_alpha.agents.log import LOG_FILE, AttemptRecord, RunHeader, open_lo
 from phantom_alpha.agents.loop import run_research
 from phantom_alpha.agents.prompts import TaskFacts
 from phantom_alpha.agents.types import OK, Clock
-from phantom_alpha.bench.config import BenchmarkConfig, PartConfig
+from phantom_alpha.bench.config import (
+    LLM_SYSTEMS,
+    SYSTEM_RANDOM_LONG,
+    BenchmarkConfig,
+    PartConfig,
+)
 from phantom_alpha.bench.datasets import HOLDOUT, PERIODS, RESEARCH, VALIDATION, Dataset, Datasets
 from phantom_alpha.bench.datasets import period_rows as rows_of
 from phantom_alpha.bench.evaluate import BASELINES, PeriodEvaluator, PeriodResult
@@ -67,6 +80,7 @@ from phantom_alpha.bench.freeze import (
 from phantom_alpha.bench.ledger import HOLDOUT_RECORD, append_entry, find_entry
 from phantom_alpha.bench.selection import PeriodScore, SelectionRule, select, shortlist
 from phantom_alpha.bench.systems import LLMSettings, build_proposer
+from phantom_alpha.bench.timematch import cut_at, median_seconds, run_seconds
 from phantom_alpha.data.panel import truncate
 from phantom_alpha.dsl.spec import DSL_VERSION
 from phantom_alpha.engine.costs import CostModel
@@ -158,12 +172,16 @@ class RunKey:
 
 
 def expected_runs(config: BenchmarkConfig) -> list[RunKey]:
-    """Every research run of a benchmark, part by part, seed by seed, system by system."""
+    """Every research run of a benchmark, part by part, seed by seed, system by system.
+
+    The long random run of the time-matched analysis, if there is one, comes
+    last for each seed.
+    """
     return [
         RunKey(part, index, seed, system)
         for part in config.parts
         for index, seed in enumerate(config.seeds)
-        for system in config.systems
+        for system in config.run_systems
     ]
 
 
@@ -228,14 +246,14 @@ def research_stage(
                 rule=bench.rule.eligibility,
             )
             names = (*bench.tickers, *dataset.panel.assets)
-            for system in config.systems:
+            for system in config.run_systems:
                 proposer, settings = build_proposer(system, seed, task, names, llm)
                 header = RunHeader(
                     run_id=f"{config.name}/{part.name}/{system}/seed-{seed}",
                     kind=bench.kind,
                     system=system,
                     seed=seed,
-                    n_attempts=config.n_attempts,
+                    n_attempts=config.budget(system),
                     dataset_version=dataset.version,
                     dataset_content_sha256=dataset.content_sha256,
                     dataset_file_sha256=dataset.file_sha256,
@@ -283,7 +301,7 @@ def _current_manifest(bench: Benchmark) -> dict[str, Any]:
             "kind": (header.kind, bench.kind),
             "system": (header.system, key.system),
             "seed": (header.seed, key.seed),
-            "n_attempts": (header.n_attempts, config.n_attempts),
+            "n_attempts": (header.n_attempts, config.budget(key.system)),
             "eligibility": (header.eligibility, bench.rule.eligibility),
             "commission_bps": (header.commission_bps, config.commission_bps),
             "slippage_bps": (header.slippage_bps, config.slippage_bps),
@@ -416,6 +434,39 @@ def _period_json(result: PeriodScore) -> dict[str, Any]:
     }
 
 
+def _candidate_json(record: AttemptRecord, result: PeriodScore) -> dict[str, Any]:
+    """One evaluated strategy: its research result from the log, its validation result."""
+    assert record.metrics is not None
+    return {
+        "attempt": record.attempt,
+        "canonical_hash": record.canonical_hash,
+        "research": {
+            "metrics": score_json(record.metrics),
+            "eligible": record.eligible,
+            "ineligible": list(record.ineligible),
+        },
+        "validation": _period_json(result),
+    }
+
+
+def _time_limits(bench: Benchmark, part: PartConfig) -> dict[str, float]:
+    """For each LLM system of the benchmark: the median running time of its runs on `part`.
+
+    These are the times the long random run is cut at. They come from the
+    frozen attempt logs, so they cannot change after the freeze.
+    """
+    limits = {}
+    for system in bench.config.systems:
+        if system not in LLM_SYSTEMS:
+            continue
+        seconds = [
+            run_seconds(_read_complete_run(bench, RunKey(part, index, seed, system))[1])
+            for index, seed in enumerate(bench.config.seeds)
+        ]
+        limits[system] = median_seconds(seconds)
+    return limits
+
+
 # --- stage 3: validation -------------------------------------------------------------------------
 
 
@@ -428,6 +479,12 @@ def validation_stage(bench: Benchmark) -> dict[str, Any]:
     scored on validation too, for the report (how research and validation
     results relate across all candidates, PLAN.md section 8.5); those numbers
     take no part in the selection.
+
+    The long random run is treated differently in one respect: it is cut at
+    the running time of each LLM system first, the rule is applied to each
+    cut, and only the shortlisted strategies are scored on validation (a long
+    run has thousands of candidates, and the comparison of research and
+    validation results is reported for the systems with the common budget).
 
     Time: the stage holds panels cut at the end of the validation period.
     """
@@ -444,6 +501,7 @@ def validation_stage(bench: Benchmark) -> dict[str, Any]:
     parts: dict[str, Any] = {}
     for part in config.parts:
         seeds = []
+        limits = _time_limits(bench, part) if config.time_matched_attempts is not None else {}
         for index, seed in enumerate(config.seeds):
             dataset = bench.source.load(part, index, VALIDATION)
             evaluators = _period_evaluators(bench, dataset, bench.costs)
@@ -468,32 +526,46 @@ def validation_stage(bench: Benchmark) -> dict[str, Any]:
                     assert record.canonical is not None and record.metrics is not None
                     result = evaluators[VALIDATION].strategy(record.canonical).period
                     results[record.attempt] = result
-                    candidates.append(
-                        {
-                            "attempt": record.attempt,
-                            "canonical_hash": record.canonical_hash,
-                            "research": {
-                                "metrics": score_json(record.metrics),
-                                "eligible": record.eligible,
-                                "ineligible": list(record.ineligible),
-                            },
-                            "validation": _period_json(result),
-                        }
-                    )
+                    candidates.append(_candidate_json(record, result))
                 selected = select(listed, {attempt: results[attempt] for attempt in listed})
                 systems[system] = {
                     "shortlist": listed,
                     "selected": selected,
                     "candidates": candidates,
                 }
-            seeds.append(
-                {
-                    "seed": seed,
-                    "dataset_version": dataset.version,
-                    "baselines": baselines,
-                    "systems": systems,
-                }
-            )
+            entry = {
+                "seed": seed,
+                "dataset_version": dataset.version,
+                "baselines": baselines,
+                "systems": systems,
+            }
+            if config.time_matched_attempts is not None:
+                key = RunKey(part, index, seed, SYSTEM_RANDOM_LONG)
+                header, records = _read_complete_run(bench, key)
+                _check_dataset(dataset, header)
+                matched = {}
+                for system, limit in limits.items():
+                    cut = cut_at(records, limit)
+                    # The rule sees the attempts that were finished in time, and no others.
+                    listed = shortlist(records[: cut.attempts], rule.shortlist_size)
+                    results = {}
+                    for attempt in listed:
+                        canonical = records[attempt - 1].canonical
+                        assert canonical is not None
+                        results[attempt] = evaluators[VALIDATION].strategy(canonical).period
+                    matched[system] = {
+                        "limit_s": cut.limit_s,
+                        "attempts": cut.attempts,
+                        "exhausted": cut.exhausted,
+                        "shortlist": listed,
+                        "selected": select(listed, results),
+                        "candidates": [
+                            _candidate_json(records[attempt - 1], results[attempt])
+                            for attempt in listed
+                        ],
+                    }
+                entry["time_matched"] = matched
+            seeds.append(entry)
         parts[part.name] = {"seeds": seeds}
 
     content = {
@@ -522,6 +594,46 @@ def _entry_json(
     }
 
 
+def _selected_entry(
+    bench: Benchmark,
+    key: RunKey,
+    dataset: Dataset,
+    evaluators: dict[str, dict[str, PeriodEvaluator]],
+    base: str,
+    selected: int | None,
+    facts: dict[str, Any],
+) -> dict[str, Any]:
+    """The holdout entry of what one run, or one cut of the long run, selected.
+
+    `evaluators` holds, per cost level, one evaluator per period. `selected`
+    is an attempt number of the run `key`, or None: the run then holds cash.
+    `facts` are stored with the entry (for a cut: where the run was cut).
+    """
+    header, records = _read_complete_run(bench, key)
+    _check_dataset(dataset, header)
+    extra: dict[str, Any] = {
+        "selected": selected,
+        "canonical_hash": None,
+        "canonical": None,
+        **facts,  # ** copies the entries of `facts` into this dict
+    }
+    if selected is None:
+        results = {
+            cost: {period: by_period[period].cash() for period in PERIODS}
+            for cost, by_period in evaluators.items()
+        }
+    else:
+        record = records[selected - 1]
+        assert record.attempt == selected and record.canonical is not None
+        extra["canonical_hash"] = record.canonical_hash
+        extra["canonical"] = record.canonical
+        results = {
+            cost: {period: by_period[period].strategy(record.canonical) for period in PERIODS}
+            for cost, by_period in evaluators.items()
+        }
+    return _entry_json(results, base, extra)
+
+
 def holdout_stage(bench: Benchmark) -> dict[str, Any]:
     """Evaluate every selected strategy and every baseline on the holdout, once.
 
@@ -533,7 +645,8 @@ def holdout_stage(bench: Benchmark) -> dict[str, Any]:
 
     A run that selected nothing holds cash. The selected strategies are also
     scored at the other cost levels of the configuration, on all three
-    periods, without any re-selection.
+    periods, without any re-selection. What the cuts of the long random run
+    selected is evaluated in the same way and stored under "time_matched".
 
     Time: this is the only stage that holds holdout prices.
     """
@@ -587,54 +700,59 @@ def holdout_stage(bench: Benchmark) -> dict[str, Any]:
                 evaluated.append(
                     {"part": part.name, "seed": seed, "baseline": name, "canonical_hash": None}
                 )
-            chosen = validation["parts"][part.name]["seeds"][index]["systems"]
+            validated = validation["parts"][part.name]["seeds"][index]
+
             systems = {}
             for system in config.systems:
-                key = RunKey(part, index, seed, system)
-                header, records = _read_complete_run(bench, key)
-                _check_dataset(dataset, header)
-                selected = chosen[system]["selected"]
-                extra: dict[str, Any] = {
-                    "selected": selected,
-                    "canonical_hash": None,
-                    "canonical": None,
-                }
-                if selected is None:
-                    results = {
-                        cost: {period: by_period[period].cash() for period in PERIODS}
-                        for cost, by_period in evaluators.items()
-                    }
-                else:
-                    record = records[selected - 1]
-                    assert record.attempt == selected and record.canonical is not None
-                    extra["canonical_hash"] = record.canonical_hash
-                    extra["canonical"] = record.canonical
-                    results = {
-                        cost: {
-                            period: by_period[period].strategy(record.canonical)
-                            for period in PERIODS
-                        }
-                        for cost, by_period in evaluators.items()
-                    }
-                systems[system] = _entry_json(results, base, extra)
+                systems[system] = _selected_entry(
+                    bench,
+                    RunKey(part, index, seed, system),
+                    dataset,
+                    evaluators,
+                    base,
+                    validated["systems"][system]["selected"],
+                    {},
+                )
                 evaluated.append(
                     {
                         "part": part.name,
                         "seed": seed,
                         "system": system,
-                        "canonical_hash": extra["canonical_hash"],
+                        "canonical_hash": systems[system]["canonical_hash"],
                     }
                 )
             holdout_rows = dataset.splits.holdout
-            seeds.append(
-                {
-                    "seed": seed,
-                    "dataset_version": dataset.version,
-                    "holdout_rows": [holdout_rows.start, holdout_rows.end],
-                    "baselines": baselines,
-                    "systems": systems,
-                }
-            )
+            entry = {
+                "seed": seed,
+                "dataset_version": dataset.version,
+                "holdout_rows": [holdout_rows.start, holdout_rows.end],
+                "baselines": baselines,
+                "systems": systems,
+            }
+            if config.time_matched_attempts is not None:
+                matched = {}
+                for system, cut in validated["time_matched"].items():
+                    facts = {name: cut[name] for name in ("limit_s", "attempts", "exhausted")}
+                    matched[system] = _selected_entry(
+                        bench,
+                        RunKey(part, index, seed, SYSTEM_RANDOM_LONG),
+                        dataset,
+                        evaluators,
+                        base,
+                        cut["selected"],
+                        facts,
+                    )
+                    evaluated.append(
+                        {
+                            "part": part.name,
+                            "seed": seed,
+                            "system": SYSTEM_RANDOM_LONG,
+                            "matched_to": system,
+                            "canonical_hash": matched[system]["canonical_hash"],
+                        }
+                    )
+                entry["time_matched"] = matched
+            seeds.append(entry)
         parts[part.name] = {"seeds": seeds}
 
     content = {HASH_KEY: manifest[HASH_KEY], "cost_bps": base, "parts": parts}

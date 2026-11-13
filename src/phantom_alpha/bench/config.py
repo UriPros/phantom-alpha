@@ -11,6 +11,14 @@ run have to be frozen together, under one freeze manifest, so that nothing can
 be adjusted between them whichever is run first (PLAN.md section 8.6). One
 configuration, one freeze.
 
+Two optional tables describe analyses that have to be fixed before the freeze,
+because nothing can be added after it:
+
+    [time_matched]      the long random-search run that the secondary analysis
+                        cuts at the LLM agents' running time (bench/timematch.py)
+    [control_analysis]  which part is the no-alpha control, and the seeds of the
+                        fresh markets its analysis generates (bench/control.py)
+
 The configuration is hashed in a canonical form (sha256), so comments and the
 order of keys in the file do not matter and every setting does.
 """
@@ -29,11 +37,17 @@ SYSTEM_RANDOM = "random"
 SYSTEM_LLM = "llm"
 SYSTEM_LLM_REFLECT = "llm_reflect"
 SYSTEMS = (SYSTEM_RANDOM, SYSTEM_LLM, SYSTEM_LLM_REFLECT)
+LLM_SYSTEMS = (SYSTEM_LLM, SYSTEM_LLM_REFLECT)
+# The long random-search run of the time-matched analysis. It is not one of
+# SYSTEMS: it has its own budget and is never compared attempt for attempt.
+SYSTEM_RANDOM_LONG = "random_long"
 MOCK_LLM = "mock"
 # Names become directory names, so they are kept to lower-case letters, digits, - and _.
 NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]*")
 MAX_SEED = 19_999  # the largest run seed a model call's seed can be derived from
 MAX_ATTEMPTS = 9_999
+MAX_LONG_ATTEMPTS = 500_000
+MAX_PATHS = 10_000  # fresh markets of the control analysis
 
 
 @dataclass(frozen=True)
@@ -51,6 +65,40 @@ class PartConfig:
 
 
 @dataclass(frozen=True)
+class ControlAnalysis:
+    """The analysis of the no-alpha control (PLAN.md section 8.6).
+
+    part                    the name of the part that is the control
+    true_sharpe_paths       how many fresh markets a selected strategy's true
+                            Sharpe ratio is averaged over
+    true_sharpe_first_seed  the generator seed of the first of them; path j
+                            uses seed true_sharpe_first_seed + j
+    reference_realisations  on how many further control markets random search
+                            is repeated, as a reference for the rates
+    reference_first_seed    the generator seed of the first of those
+
+    The seeds are written here, in the configuration, so that they are part
+    of the freeze: the fresh markets are fixed before any result exists.
+    """
+
+    part: str
+    true_sharpe_paths: int
+    true_sharpe_first_seed: int
+    reference_realisations: int
+    reference_first_seed: int
+
+    def true_sharpe_seeds(self) -> range:
+        return range(
+            self.true_sharpe_first_seed, self.true_sharpe_first_seed + self.true_sharpe_paths
+        )
+
+    def reference_seeds(self) -> range:
+        return range(
+            self.reference_first_seed, self.reference_first_seed + self.reference_realisations
+        )
+
+
+@dataclass(frozen=True)
 class BenchmarkConfig:
     """
     name               names the run directory: runs/<kind>/<name>/
@@ -65,6 +113,9 @@ class BenchmarkConfig:
                        under; it must be the version the code implements
     llm                "mock", or the path of the model configuration
     parts              the data
+    time_matched_attempts   the budget of the long random-search run, or None
+                       if the benchmark has no time-matched analysis
+    control_analysis   the analysis of the no-alpha control, or None
     """
 
     name: str
@@ -77,6 +128,10 @@ class BenchmarkConfig:
     selection_version: str
     llm: str
     parts: tuple[PartConfig, ...]
+    # The two fields below have defaults, so a configuration without them is
+    # written as before. (A field with a default must come after those without.)
+    time_matched_attempts: int | None = None
+    control_analysis: ControlAnalysis | None = None
 
     def __post_init__(self) -> None:
         def distinct(values: tuple[Any, ...]) -> bool:
@@ -109,6 +164,35 @@ class BenchmarkConfig:
                 raise ConfigError(f"part name {part.name!r}: use lower-case letters, digits, - _")
             if (part.dataset is None) == (part.control is None):
                 raise ConfigError(f"part {part.name!r} needs exactly one of dataset and control")
+        if self.time_matched_attempts is not None:
+            if not any(system in LLM_SYSTEMS for system in self.systems):
+                raise ConfigError(
+                    "time_matched needs an LLM system: the long random run is cut at the "
+                    "running time of the LLM runs"
+                )
+            if not self.n_attempts <= self.time_matched_attempts <= MAX_LONG_ATTEMPTS:
+                raise ConfigError(
+                    f"time_matched attempts must be between n_attempts ({self.n_attempts}) "
+                    f"and {MAX_LONG_ATTEMPTS}"
+                )
+        analysis = self.control_analysis
+        if analysis is not None:
+            controls = [part.name for part in self.parts if part.control is not None]
+            if analysis.part not in controls:
+                raise ConfigError(
+                    f"control_analysis names the part {analysis.part!r}; the control parts "
+                    f"are {controls}"
+                )
+            counts = (analysis.true_sharpe_paths, analysis.reference_realisations)
+            if any(not 1 <= count <= MAX_PATHS for count in counts):
+                raise ConfigError(f"control_analysis: counts must be between 1 and {MAX_PATHS}")
+            if analysis.true_sharpe_first_seed < 0 or analysis.reference_first_seed < 0:
+                raise ConfigError("control_analysis: seeds must not be negative")
+            if set(analysis.true_sharpe_seeds()) & set(analysis.reference_seeds()):
+                raise ConfigError(
+                    "control_analysis: the seeds of the true-Sharpe paths and of the "
+                    "reference realisations must not overlap"
+                )
 
     @property
     def total_bps(self) -> float:
@@ -118,8 +202,42 @@ class BenchmarkConfig:
     def uses_llm(self) -> bool:
         return any(system != SYSTEM_RANDOM for system in self.systems)
 
+    @property
+    def run_systems(self) -> tuple[str, ...]:
+        """Every system that makes research runs: `systems`, then the long random run."""
+        if self.time_matched_attempts is None:
+            return self.systems
+        return (*self.systems, SYSTEM_RANDOM_LONG)
+
+    def budget(self, system: str) -> int:
+        """The number of attempts of one run of `system`."""
+        if system == SYSTEM_RANDOM_LONG:
+            if self.time_matched_attempts is None:
+                raise ConfigError("this benchmark has no time-matched random search")
+            return self.time_matched_attempts
+        return self.n_attempts
+
     def to_json(self) -> dict[str, Any]:
-        """The configuration as a JSON-compatible dict, numbers in one spelling."""
+        """The configuration as a JSON-compatible dict, numbers in one spelling.
+
+        The two optional analyses appear only when they are set, so a
+        configuration without them has the form, and the hash, it always had.
+        """
+        content = self._core_json()
+        if self.time_matched_attempts is not None:
+            content["time_matched_attempts"] = self.time_matched_attempts
+        if self.control_analysis is not None:
+            analysis = self.control_analysis
+            content["control_analysis"] = {
+                "part": analysis.part,
+                "true_sharpe_paths": analysis.true_sharpe_paths,
+                "true_sharpe_first_seed": analysis.true_sharpe_first_seed,
+                "reference_realisations": analysis.reference_realisations,
+                "reference_first_seed": analysis.reference_first_seed,
+            }
+        return content
+
+    def _core_json(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "systems": list(self.systems),
@@ -186,11 +304,45 @@ def load_benchmark_config(path: Path) -> BenchmarkConfig:
         control = _typed(item, "control", str, section) if "control" in item else None
         parts.append(PartConfig(_typed(item, "name", str, section), dataset, control))
 
-    known = {"name", "systems", "seeds", "n_attempts", "selection_version", "llm", "costs", "parts"}
+    known = {
+        "name",
+        "systems",
+        "seeds",
+        "n_attempts",
+        "selection_version",
+        "llm",
+        "costs",
+        "parts",
+        "time_matched",
+        "control_analysis",
+    }
     if set(raw) - known:
         raise ConfigError(f"{where}: unknown keys {sorted(set(raw) - known)}")
     if set(costs) - {"commission_bps", "slippage_bps", "sensitivity_bps"}:
         raise ConfigError(f"{where} [costs]: unknown keys")
+
+    time_matched_attempts = None
+    if "time_matched" in raw:
+        table = _typed(raw, "time_matched", dict, where)
+        if set(table) - {"attempts"}:
+            raise ConfigError(f"{where} [time_matched]: unknown keys")
+        time_matched_attempts = _typed(table, "attempts", int, f"{where} [time_matched]")
+    control_analysis = None
+    if "control_analysis" in raw:
+        table = _typed(raw, "control_analysis", dict, where)
+        section = f"{where} [control_analysis]"
+        names = (
+            "true_sharpe_paths",
+            "true_sharpe_first_seed",
+            "reference_realisations",
+            "reference_first_seed",
+        )
+        if set(table) - {"part", *names}:
+            raise ConfigError(f"{section}: unknown keys")
+        control_analysis = ControlAnalysis(
+            _typed(table, "part", str, section),
+            *(_typed(table, name, int, section) for name in names),
+        )
     try:
         return BenchmarkConfig(
             name=_typed(raw, "name", str, where),
@@ -206,6 +358,8 @@ def load_benchmark_config(path: Path) -> BenchmarkConfig:
             selection_version=_typed(raw, "selection_version", str, where),
             llm=_typed(raw, "llm", str, where),
             parts=tuple(parts),
+            time_matched_attempts=time_matched_attempts,
+            control_analysis=control_analysis,
         )
     except ConfigError as error:
         raise ConfigError(f"{where}: {error}") from error
