@@ -120,6 +120,8 @@ uv run phantom-alpha search random --attempts 50 --seed 0 --dataset demo   # ran
 uv run phantom-alpha search llm --mock --attempts 20 --dataset demo        # LLM agent on the mock model, offline
 uv run phantom-alpha search llm --attempts 5 --dataset demo [--reflect]    # the real model; needs `ollama serve`
 uv run python scripts/llm_latency_from_logs.py runs/exploratory/<run>/attempts.jsonl   # latency of real runs
+uv run phantom-alpha benchmark --config configs/demo.toml        # the four stages, offline, about 12 s
+uv run phantom-alpha benchmark --config <file> --stage research --part <name>   # one stage, one part
 ```
 
 The real model is configured in `configs/llm.toml`. The loader refuses any host
@@ -132,6 +134,15 @@ that is not `http://127.0.0.1` or `http://[::1]` and any `cloud`, untagged or
 the same command again continues an interrupted run and does nothing to a
 complete one; a directory that holds another run is refused (D-46). Tests pass
 `--out` so that nothing is written into the repository.
+
+`benchmark` writes `runs/<kind>/<name>/`: one attempt log per part, system and
+seed, then `freeze_manifest.json`, `validation.json`, `holdout.json`
+(docs/PROTOCOL.md). The same command again continues or shows what is stored.
+Without `--final` a benchmark stops after research on protected data (real
+data, the control markets of `configs/control.toml`). `--final` is refused
+while the selection rule is provisional, which it is until Oriol freezes the
+limits (D-67). A final run appends to `results/holdout_ledger.jsonl`, which is
+committed; never edit or delete a line of it.
 
 `docs/DSL.md` is generated; a test fails if it is edited by hand. The language
 (`src/phantom_alpha/dsl/spec.py`) and the sampler (`sample.py`) are frozen at
@@ -150,11 +161,12 @@ with a specific `filterwarnings` line in `pyproject.toml`, never a blanket one.
 ruff is configured not to format Markdown (it would reflow the hand-aligned
 code sketches in `PLAN.md`).
 
-Planned, not existing yet (M9):
+Planned, not existing yet (M8, M9):
 
 ```bash
+uv run phantom-alpha report runs/exploratory/<name>   # M8
 uv run phantom-alpha demo    # offline demo: synthetic data + mock LLM
-uv run phantom-alpha benchmark --config configs/benchmark.toml   # full run
+uv run phantom-alpha benchmark --config configs/benchmark.toml --final   # the real run; the config is M9
 ```
 
 The stand-alone latency script of the setup phase (stand-in prompts, system Python):
@@ -182,7 +194,13 @@ python3 scripts/measure_llm_latency.py --models qwen3.5:9b-q4_K_M --calls 5
 - A prompt is built only from the run's settings and from `Feedback` objects,
   and every finished prompt passes `agents/guard.py`. Text the model wrote is
   cleaned with `guard.redact` before it is shown again. The prompt text is
-  versioned (`PROMPT_VERSION`) and a test pins its hash.
+  versioned (`PROMPT_VERSION`) and tests pin its hashes. **The prompt is frozen
+  at version 2 (D-59):** it had its one revision; any further change of a
+  sentence is a new experiment and needs Oriol's decision.
+- Only `bench/` may hold a price from after the research period, and only its
+  validation and holdout stages compute a number from one. Every stage gets
+  its data from `bench/datasets.py`, already cut. Never widen
+  `ResearchEvaluator` or `PeriodEvaluator` to accept a longer panel.
 - `agents/llm.py` has two failures: `LLMError` consumes the attempt,
   `LLMUnavailableError` stops the run. Never turn the second into the first.
 - Anything whose output is hashed and must reproduce on another machine uses

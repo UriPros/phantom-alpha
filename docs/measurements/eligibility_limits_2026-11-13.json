@@ -1,0 +1,288 @@
+{
+ "what": "random search on the research period of synthetic markets; counts of eligible strategies under the provisional limits and under moved limits",
+ "sampler_version": 1,
+ "search_seed": 0,
+ "provisional_rule": {
+  "max_drawdown": 0.3,
+  "max_turnover": 24.0,
+  "min_exposure": 0.2
+ },
+ "cost_bps": 5.0,
+ "studies": [
+  {
+   "market": "demo, research period",
+   "attempts": 500,
+   "evaluated": 440,
+   "eligible": 233,
+   "breaks_limit": {
+    "undefined": 3,
+    "drawdown": 58,
+    "turnover": 181,
+    "exposure": 5
+   },
+   "breaks_only_that_limit": {
+    "undefined": 0,
+    "drawdown": 21,
+    "turnover": 144,
+    "exposure": 2
+   },
+   "eligible_if_drawdown_limit": {
+    "0.2": 140,
+    "0.25": 193,
+    "0.3": 233,
+    "0.35": 235,
+    "0.4": 248,
+    "0.5": 253,
+    "1": 254
+   },
+   "eligible_if_turnover_limit": {
+    "6": 89,
+    "12": 153,
+    "24": 233,
+    "48": 302,
+    "1e+09": 377
+   },
+   "eligible_if_exposure_minimum": {
+    "0": 235,
+    "0.1": 234,
+    "0.2": 233,
+    "0.3": 231,
+    "0.5": 229
+   },
+   "baselines": {
+    "buy_and_hold": {
+     "sharpe": 0.2895,
+     "max_drawdown": 0.1818,
+     "turnover": 0.0,
+     "eligible": true
+    },
+    "momentum_12_1": {
+     "sharpe": 0.7403,
+     "max_drawdown": 0.2229,
+     "turnover": 2.8418,
+     "eligible": true
+    }
+   }
+  },
+  {
+   "market": "no-alpha, real research shape, development seed 4242",
+   "attempts": 500,
+   "evaluated": 439,
+   "eligible": 99,
+   "breaks_limit": {
+    "undefined": 3,
+    "drawdown": 300,
+    "turnover": 223,
+    "exposure": 5
+   },
+   "breaks_only_that_limit": {
+    "undefined": 0,
+    "drawdown": 112,
+    "turnover": 35,
+    "exposure": 2
+   },
+   "eligible_if_drawdown_limit": {
+    "0.2": 5,
+    "0.25": 35,
+    "0.3": 99,
+    "0.35": 139,
+    "0.4": 168,
+    "0.5": 200,
+    "1": 211
+   },
+   "eligible_if_turnover_limit": {
+    "6": 32,
+    "12": 59,
+    "24": 99,
+    "48": 125,
+    "1e+09": 134
+   },
+   "eligible_if_exposure_minimum": {
+    "0": 101,
+    "0.1": 100,
+    "0.2": 99,
+    "0.3": 98,
+    "0.5": 96
+   },
+   "baselines": {
+    "buy_and_hold": {
+     "sharpe": 0.6034,
+     "max_drawdown": 0.2811,
+     "turnover": 0.0,
+     "eligible": true
+    },
+    "momentum_12_1": {
+     "sharpe": 0.5815,
+     "max_drawdown": 0.3384,
+     "turnover": 5.6766,
+     "eligible": false
+    }
+   }
+  },
+  {
+   "market": "no-alpha, real research shape, development seed 4243",
+   "attempts": 500,
+   "evaluated": 440,
+   "eligible": 173,
+   "breaks_limit": {
+    "undefined": 3,
+    "drawdown": 150,
+    "turnover": 224,
+    "exposure": 6
+   },
+   "breaks_only_that_limit": {
+    "undefined": 0,
+    "drawdown": 37,
+    "turnover": 111,
+    "exposure": 3
+   },
+   "eligible_if_drawdown_limit": {
+    "0.2": 73,
+    "0.25": 134,
+    "0.3": 173,
+    "0.35": 194,
+    "0.4": 204,
+    "0.5": 210,
+    "1": 210
+   },
+   "eligible_if_turnover_limit": {
+    "6": 36,
+    "12": 94,
+    "24": 173,
+    "48": 238,
+    "1e+09": 284
+   },
+   "eligible_if_exposure_minimum": {
+    "0": 176,
+    "0.1": 174,
+    "0.2": 173,
+    "0.3": 172,
+    "0.5": 170
+   },
+   "baselines": {
+    "buy_and_hold": {
+     "sharpe": 0.8074,
+     "max_drawdown": 0.1291,
+     "turnover": 0.0,
+     "eligible": true
+    },
+    "momentum_12_1": {
+     "sharpe": 0.5637,
+     "max_drawdown": 0.1858,
+     "turnover": 6.0563,
+     "eligible": true
+    }
+   }
+  },
+  {
+   "market": "no-alpha, real research shape, development seed 4244",
+   "attempts": 500,
+   "evaluated": 440,
+   "eligible": 169,
+   "breaks_limit": {
+    "undefined": 3,
+    "drawdown": 157,
+    "turnover": 225,
+    "exposure": 6
+   },
+   "breaks_only_that_limit": {
+    "undefined": 0,
+    "drawdown": 40,
+    "turnover": 108,
+    "exposure": 3
+   },
+   "eligible_if_drawdown_limit": {
+    "0.2": 60,
+    "0.25": 123,
+    "0.3": 169,
+    "0.35": 190,
+    "0.4": 204,
+    "0.5": 207,
+    "1": 209
+   },
+   "eligible_if_turnover_limit": {
+    "6": 36,
+    "12": 96,
+    "24": 169,
+    "48": 238,
+    "1e+09": 277
+   },
+   "eligible_if_exposure_minimum": {
+    "0": 172,
+    "0.1": 170,
+    "0.2": 169,
+    "0.3": 168,
+    "0.5": 167
+   },
+   "baselines": {
+    "buy_and_hold": {
+     "sharpe": 0.7389,
+     "max_drawdown": 0.185,
+     "turnover": 0.0,
+     "eligible": true
+    },
+    "momentum_12_1": {
+     "sharpe": 0.888,
+     "max_drawdown": 0.2146,
+     "turnover": 4.7552,
+     "eligible": true
+    }
+   }
+  },
+  {
+   "market": "no-alpha, real research shape, development seed 4245",
+   "attempts": 500,
+   "evaluated": 440,
+   "eligible": 160,
+   "breaks_limit": {
+    "undefined": 3,
+    "drawdown": 175,
+    "turnover": 220,
+    "exposure": 6
+   },
+   "breaks_only_that_limit": {
+    "undefined": 0,
+    "drawdown": 54,
+    "turnover": 99,
+    "exposure": 3
+   },
+   "eligible_if_drawdown_limit": {
+    "0.2": 18,
+    "0.25": 111,
+    "0.3": 160,
+    "0.35": 189,
+    "0.4": 204,
+    "0.5": 212,
+    "1": 214
+   },
+   "eligible_if_turnover_limit": {
+    "6": 42,
+    "12": 91,
+    "24": 160,
+    "48": 219,
+    "1e+09": 259
+   },
+   "eligible_if_exposure_minimum": {
+    "0": 163,
+    "0.1": 161,
+    "0.2": 160,
+    "0.3": 159,
+    "0.5": 157
+   },
+   "baselines": {
+    "buy_and_hold": {
+     "sharpe": 0.5724,
+     "max_drawdown": 0.2572,
+     "turnover": 0.0,
+     "eligible": true
+    },
+    "momentum_12_1": {
+     "sharpe": 0.8027,
+     "max_drawdown": 0.202,
+     "turnover": 3.2695,
+     "eligible": true
+    }
+   }
+  }
+ ]
+}

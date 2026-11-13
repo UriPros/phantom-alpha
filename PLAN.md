@@ -130,13 +130,16 @@ phantom-alpha/
 ├── README.md  PLAN.md  PROGRESS.md  CLAUDE.md
 ├── configs/
 │   ├── universe.toml         # tickers, date range, split boundaries
-│   ├── demo.toml             # synthetic data + mock LLM
-│   ├── benchmark.toml        # model, seeds, trials, costs, selection version
-│   └── control.toml          # same as benchmark.toml, on the no-alpha control datasets
+│   ├── demo.toml             # synthetic data + mock LLM (two parts: market, control)
+│   ├── control_demo.toml     # the demo's development control markets
+│   ├── benchmark.toml        # model, seeds, trials, costs, selection version; the real
+│   │                         #   data and the control data as two parts (D-60). M9.
+│   └── control.toml          # the final no-alpha control realisations (seeds, hashes)
 ├── docs/
 │   ├── DECISIONS.md          # why X and not Y
 │   ├── DATA.md               # source, fields, known limitations
-│   ├── PROTOCOL.md           # the frozen protocol and selection rule
+│   ├── PROTOCOL.md           # the protocol and selection rule as implemented
+│   ├── FINDINGS.md           # observations made on the way, kept for the README
 │   ├── DSL.md                # grammar reference (generated from code)
 │   └── measurements/         # raw latency measurements
 ├── scripts/measure_llm_latency.py
@@ -534,6 +537,13 @@ stops the run (D-51).
 `spec_text()` is generated from the same tables the validator reads, so the
 grammar shown to the model cannot drift from the grammar that is enforced.
 
+*Prompt version 2 (2026-11-12, D-59):* one revision before the freeze. The
+system prompt also lists every allowed value set in a block of its own, an
+invalid strategy is answered with the allowed values of the offending fields,
+and the reflection request limits the notes to attempts that were evaluated.
+Validated with one run on demo data; the invalid rate did not go down (10 of
+40 before, 12 of 40 after). Version 2 is the frozen prompt.
+
 ### 7.4 The systems being compared
 
 | System | Uses feedback | Model calls per attempt |
@@ -617,6 +627,23 @@ Any change bumps the version. After the freeze they do not change.
 
 The reason for the rule: if the developer looks at validation numbers while
 tuning prompts, the developer becomes the leak.
+
+*As built in M7 (D-60 to D-67; the description of what is implemented is
+[docs/PROTOCOL.md](docs/PROTOCOL.md)):*
+
+- One configuration lists its data as **parts** (a dataset for every seed, or
+  one control market per seed), and one freeze covers all parts. Run
+  directories are `runs/<kind>/<name>/<part>/<system>/seed-<seed>/`.
+- The order of the stages is enforced by the files on the disk, and each stage
+  can be run again without computing anything twice.
+- "Protected" data is market data and the final control realisations. An
+  exploratory benchmark stops after research on it.
+- The validation stage scores every evaluated strategy (for the rank
+  correlation of section 8.5) and selects among the shortlist only.
+- The holdout stage stores the daily holdout returns and the metrics at the
+  other cost levels, so that nothing after it needs a holdout price.
+- A final run refuses a provisional selection rule, and writes its ledger line
+  before its result file. Exploratory runs keep a ledger of their own.
 
 ### 8.4 What is logged for every attempt
 
@@ -832,8 +859,12 @@ Not measured yet, so stated as expectations rather than facts:
 | Command | Data | LLM | Hardware | Expected runtime |
 |---|---|---|---|---|
 | `phantom-alpha demo` | bundled synthetic file | mock | any laptop or the CI runner, offline | target: under 1 minute (to be measured in M9) |
-| `phantom-alpha benchmark --final` | real snapshot | local Ollama, 9B | this Mac: M2 Pro, 16 GB, plugged in | 3 to 5.5 hours (estimate above) |
-| `phantom-alpha benchmark --config configs/control.toml --final` | no-alpha control snapshots | local Ollama, 9B | same | 3 to 5.5 hours (same call count) |
+| `phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part market` | real snapshot | local Ollama, 9B | this Mac: M2 Pro, 16 GB, plugged in | 3 to 5.5 hours (estimate above) |
+| the same with `--part control` | no-alpha control markets | local Ollama, 9B | same | 3 to 5.5 hours (same call count) |
+| `phantom-alpha benchmark --config configs/benchmark.toml --final` | both | none | same | minutes: freeze, validation, holdout |
+
+(The second and third row replace the plan's `--config configs/control.toml`:
+one configuration, two parts, one freeze. D-60.)
 
 Practical notes for the long run: plug the laptop in; run it under
 `caffeinate -i` (a built-in macOS command that stops the machine sleeping while
@@ -987,6 +1018,13 @@ holdout stage and ledger, exploratory/final separation.
   control realisations are refused in an exploratory run exactly as real data
   is (test).
 - **Demo:** `uv run phantom-alpha benchmark --config configs/demo.toml`
+- **Outcome (2026-11-13):** done except the freeze of the selection rule's
+  limits, which waits for Oriol (the stop point he set). The contract and the
+  hand-computed tests of the selection rule and of the period evaluator were
+  committed before their bodies. The demo configuration runs the four stages
+  on two parts in about twelve seconds. Planted bugs: PROGRESS.md.
+- **Stop point (set by Oriol on 2026-11-12):** show the selection-rule
+  thresholds before they are frozen.
 
 ### M8 — Statistics and report
 Block bootstrap, paired bootstrap, seed variability, best-so-far curves,

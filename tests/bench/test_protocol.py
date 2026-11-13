@@ -157,6 +157,87 @@ def test_the_holdout_file_holds_each_selected_strategy_and_each_baseline(
             assert entry["metrics"]["5"][RESEARCH]["metrics"]["sharpe"] == record.metrics.sharpe
 
 
+def test_the_validation_file_holds_the_baselines_on_research_and_validation(
+    finished: tuple[Benchmark, dict[str, Any]],
+) -> None:
+    # Added after a planted bug survived: the baselines' research numbers
+    # were replaced by their validation numbers and no test noticed.
+    bench, out = finished
+    full = market()
+    for index in range(len(bench.config.seeds)):
+        stored = out["validation"]["parts"]["market"]["seeds"][index]["baselines"]
+        assert set(stored) == set(BASELINES)
+        for name in BASELINES:
+            for period, rows in ((RESEARCH, SPLITS.research), (VALIDATION, SPLITS.validation)):
+                evaluator = PeriodEvaluator(
+                    truncate(full, rows.end), rows, DEFAULT_COSTS, bench.rule.eligibility
+                )
+                expected = evaluator.baseline(name).period
+                assert stored[name][period]["metrics"]["cagr"] == expected.score.cagr
+                assert stored[name][period]["metrics"]["max_drawdown"] == (
+                    expected.score.max_drawdown
+                )
+                assert stored[name][period]["eligible"] == expected.eligible
+            assert stored[name][RESEARCH] != stored[name][VALIDATION]
+            assert HOLDOUT not in stored[name]  # no holdout number before the holdout stage
+
+
+def test_the_other_cost_levels_are_really_other_costs(
+    finished: tuple[Benchmark, dict[str, Any]],
+) -> None:
+    # Added after a planted bug survived: every cost level was computed at the
+    # benchmark's own cost, and "higher costs earn no more" still held.
+    bench, out = finished
+    full = market()
+    stored = out["holdout"]["parts"]["market"]["seeds"][0]["baselines"]["momentum_12_1"]
+    for bps in (0.0, 5.0, 10.0):
+        costs = CostModel(commission_bps=0.0, slippage_bps=bps)
+        for period, rows in (
+            (RESEARCH, SPLITS.research),
+            (VALIDATION, SPLITS.validation),
+            (HOLDOUT, SPLITS.holdout),
+        ):
+            evaluator = PeriodEvaluator(
+                truncate(full, rows.end), rows, costs, bench.rule.eligibility
+            )
+            expected = evaluator.baseline("momentum_12_1").period.score
+            assert stored["metrics"][f"{bps:g}"][period]["metrics"]["cagr"] == expected.cagr
+    # A strategy that trades earns strictly less at a higher cost.
+    assert stored["metrics"]["5"][HOLDOUT]["metrics"]["turnover"] > 0.0
+    cagr = [stored["metrics"][cost][HOLDOUT]["metrics"]["cagr"] for cost in ("0", "5", "10")]
+    assert cagr[0] > cagr[1] > cagr[2]
+
+
+def test_the_stage_selects_from_the_shortlist_and_from_nowhere_else(tmp_path: Path) -> None:
+    # Added after a planted bug survived: the stage selected among all
+    # evaluated strategies, and on the shared run the answer was the same.
+    # With a shortlist of one, a run can only select its best research
+    # strategy or nothing, and here other strategies did better on validation.
+    rule = SelectionRule("one", TEST_RULE.eligibility, 1)
+    config = make_config(selection_version="one", n_attempts=20, seeds=(0, 1, 2))
+    bench = make_bench(tmp_path, rule=rule, config=config)
+    _manifest, validation, _holdout = run_all(bench)
+    better_outside = 0
+    for entry in validation["parts"]["market"]["seeds"]:
+        for system in SYSTEMS:
+            stored = entry["systems"][system]
+            listed = stored["shortlist"]
+            assert len(listed) <= 1
+            if not listed:
+                assert stored["selected"] is None
+                continue
+            by_attempt = {c["attempt"]: c["validation"] for c in stored["candidates"]}
+            top = by_attempt[listed[0]]
+            assert stored["selected"] == (listed[0] if top["eligible"] else None)
+            bar = top["metrics"]["sharpe"] if top["eligible"] else float("-inf")
+            better_outside += any(
+                result["eligible"] and result["metrics"]["sharpe"] > bar
+                for attempt, result in by_attempt.items()
+                if attempt != listed[0]
+            )
+    assert better_outside > 0  # otherwise this test could not tell the difference
+
+
 def test_a_run_that_selects_nothing_holds_cash_and_is_reported_as_such(tmp_path: Path) -> None:
     # Limits nothing can meet: no strategy is eligible, the shortlists are empty.
     impossible = EligibilityRule(

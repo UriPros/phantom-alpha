@@ -541,3 +541,142 @@ model accepted, "localhost" accepted, the guard never raising, model text not
 cleaned, notes lost on a failed reflection, an unavailable server consuming
 attempts.
 
+**D-59 — Prompt version 2: one revision before the freeze, decided by Oriol
+(2026-11-12). It did not lower the invalid rate in its one validation run, and
+it stays.**
+*Why a revision at all.* In the 40-attempt run of the reflecting agent on
+prompt version 1, 10 attempts were lost to constants of 2.1 to 3.0 while the
+language allows -2 to 2. A specification that is communicated badly
+handicaps the agent the way a wasteful sampler handicapped random search
+(D-41). One fix before the freeze, made on demo data, is fair; tuning the
+prompt until a number looks good is not, so there is exactly one.
+*What changed, and nothing else:* (1) the system prompt lists every allowed
+value set in a block of its own after the description of the language, built
+from the validator's tables; (2) an invalid strategy is followed in the
+history by the allowed values of each field the validator objected to;
+(3) the reflection request says that notes may refer only to attempts marked
+ok. The language is untouched: removing the block gives back the text whose
+hash was pinned for version 1 (a test).
+*The validation, as it came out.* One run, as agreed: reflecting agent, 40
+attempts, seed 1, demo dataset, same model and digest as the version 1 run.
+
+| | version 1 | version 2 |
+|---|---|---|
+| invalid strategy | 10 of 40 (25%) | 12 of 40 (30%) |
+| of which a constant above 2 | 10 | 0 |
+| of which only a `signal`, no `portfolio` or `rebalance` | 0 | 7 |
+| of which a constant between two steps of the grid (0.38, 0.325) | 0 | 5 |
+| duplicates | 4 | 18 |
+| evaluated (ok) | 26 | 10 |
+| eligible | 24 | 9 |
+| best eligible research Sharpe | 0.75 | 0.61 |
+
+The invalid rate did not go down. The mistake the revision was aimed at did
+not occur again; two others took its place, and the agent repeated itself far
+more. None of this can be attributed to the prompt: it is one seed per
+version, the two runs diverge from the first attempt, and the model is known
+to repeat whatever is in its history (the seven `signal`-only replies are the
+same reply again and again). Ten against twelve of forty is no difference.
+*The decision.* Version 2 stays and is the frozen prompt. The rule "one
+revision, then freeze" was fixed before the run, and its reason is that the
+specification should be stated fairly, not that a number should improve.
+Choosing between the versions on one noisy run each would be the tuning the
+rule excludes, in either direction. Not done, deliberately: a third version
+that also explains the grid or the three required keys. Oriol can overrule
+this at the M7 stop; going back to version 1 is one constant and three hashes.
+
+**D-60 — A benchmark configuration has parts, and one freeze covers them all.**
+The plan had one configuration file per dataset (`benchmark.toml`,
+`control.toml`) and also required one freeze manifest for the real run and
+the control run. Two files cannot share a freeze. So one configuration lists
+its data as parts: a dataset shared by every seed, or control markets, one per
+seed. The research stage can be run part by part (`--part`), hours apart; the
+freeze refuses until every part is complete. The name `configs/control.toml`
+keeps its M2 meaning: the list of final control realisations.
+
+**D-61 — The order of the stages is enforced by what is on the disk; every
+stage can be run again.**
+Research refuses once `freeze_manifest.json` exists. The freeze refuses while
+a run is short of its budget. Validation and holdout rebuild the manifest from
+the files, the configuration and the code, and refuse if its hash is not the
+stored one: a log edited after the freeze, another commit, another limit.
+A stage that finds its own output returns it and computes nothing, so the
+whole command can be repeated after an interruption. Not chosen: a state file
+saying which stage was reached, which would be one more thing that can
+disagree with the facts.
+
+**D-62 — "Protected" is a property of the data: market data, and the control
+realisations listed in configs/control.toml. An exploratory run stops after
+research on protected data.**
+The loader marks a snapshot of kind "market" as protected, and a generated
+control market whose content hash is in the list of final realisations. The
+validation and holdout stages refuse a protected dataset unless the run is
+final. The check asks for the data cut at the end of research, so refusing
+loads no later row. One protected part is enough to refuse the whole
+benchmark, because the parts share a freeze.
+
+**D-63 — The ledger line is written before the holdout file; a final run
+writes to results/holdout_ledger.jsonl, an exploratory run to a ledger in its
+own directory.**
+A holdout result must never exist without its line, so the line comes first,
+with the hash of the result about to be written. If the process dies between
+the two, the freeze has a line and no file: the holdout is then refused, not
+recomputed, and a person has to look. Evaluating a freeze that has a line
+returns the stored file after checking it against the recorded hash.
+Exploratory runs on synthetic data (the demo, the tests, CI) evaluate their
+holdout too; writing those into the committed ledger would bury the lines
+that matter, so they go to a file beside the run. The committed ledger counts
+evaluations of protected holdouts, which only a final run can make.
+
+**D-64 — The validation stage scores every evaluated strategy of a run, and
+selects among the shortlist only.**
+PLAN 8.5 reports how research and validation Sharpe relate across all
+candidates, which needs the validation number of each. Those numbers are
+computed in the validation stage and stored; `select` is handed the
+shortlisted ones and ignores the rest, and a test checks that a strategy
+outside the shortlist cannot be selected however well it did.
+
+**D-65 — The holdout stage computes everything that needs a holdout price,
+once: metrics, daily returns, and the other cost levels.**
+The statistics of M8 (block bootstrap, paired differences, decay tables,
+costs of 0 and 10 basis points) are then computed from files, and no later
+code has a reason to load holdout rows. If the bootstrap recomputed the
+returns it would be a second evaluation of the holdout, identical in its
+numbers and invisible in the ledger.
+
+**D-66 — Control markets are generated when a stage needs them and checked
+against their committed hash; they are not read from stored snapshots.**
+The plan stored each realisation as a snapshot. Generating takes well under a
+second, the hash check is the same guarantee a snapshot gives, and the
+benchmark then needs no `data make-control` beforehand and no files that can
+go missing between two sessions. `data make-control` still exists and writes
+the same markets for anyone who wants to look at them.
+
+**D-67 — A final run refuses a provisional selection rule; the limits are not
+frozen yet.**
+The rule object says whether it is provisional (its own version or that of
+its limits contains the word). `benchmark --final` stops with one line while
+it is. This is the state at the M7 stop: the limits of PLAN 8.2 are still the
+provisional ones and wait for Oriol.
+
+**D-68 — What testing the M7 tests turned up.**
+The selection rule and the period evaluator had their contract and
+hand-computed tests committed before their bodies (5708b93, then ec328c1),
+and no test was changed. The stages, the freeze and the ledger were written
+together with their tests, which the commit says. Listing bugs to plant
+showed two missing tests before any was planted: nothing checked that a
+snapshot of kind "market" is protected (the case the rule exists for), and
+nothing checked a `validation.json` left over from an earlier freeze. Both
+were added. Then 57 wrong versions of the benchmark layer and of its command
+were tried one at a time. 54 made a test fail. Three did not: the stage
+selecting among all evaluated strategies and not among the shortlist (on the
+shared test run both gave the same answer); every cost level computed at the
+benchmark's own cost ("a higher cost earns no more" still held, with
+equality); and the baselines' research numbers in `validation.json` replaced
+by their validation numbers. A test was added for each, and each now fails on
+its planted bug. Among the 54 caught: research continued after the freeze, an
+incomplete run frozen, a changed log accepted, an exploratory run going on
+with protected data, market data not marked protected, the ledger not
+consulted or overwritten, a final run under a provisional rule, a stage
+handed the whole panel, every seed given the first control market.
+

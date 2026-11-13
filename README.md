@@ -25,6 +25,9 @@ See [docs/DATA.md](docs/DATA.md).
 - [docs/DECISIONS.md](docs/DECISIONS.md): why each non-obvious choice was made
 - [docs/DSL.md](docs/DSL.md): the strategy language every system must use
 - [docs/DATA.md](docs/DATA.md), [docs/METRICS.md](docs/METRICS.md): the data and the metrics
+- [docs/PROTOCOL.md](docs/PROTOCOL.md): research, freeze, validation, holdout, and what the code refuses
+- [docs/FINDINGS.md](docs/FINDINGS.md): observations made while building it (single
+  exploratory runs on synthetic data, not results)
 
 ## Setup
 
@@ -35,6 +38,7 @@ Requires [uv](https://docs.astral.sh/uv/). Everything else, including Python
 uv sync
 uv run pytest -q
 uv run phantom-alpha --version
+uv run phantom-alpha benchmark --config configs/demo.toml   # the whole protocol on synthetic data, offline
 ```
 
 No API keys, no paid services. LLM inference runs only through a local Ollama
