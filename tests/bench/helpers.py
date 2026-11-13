@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from phantom_alpha.agents.eligibility import EligibilityRule
+from phantom_alpha.agents.log import AttemptRecord, Timing
 from phantom_alpha.agents.mock_llm import DEMO_FAULTS, MockLLM
+from phantom_alpha.agents.types import OK
 from phantom_alpha.bench.config import SYSTEMS, BenchmarkConfig, PartConfig
 from phantom_alpha.bench.datasets import Dataset, cut
 from phantom_alpha.bench.protocol import EXPLORATORY, Benchmark
@@ -23,6 +25,7 @@ from phantom_alpha.data.control import generate_control
 from phantom_alpha.data.panel import PricePanel
 from phantom_alpha.data.splits import SplitLengths, make_splits_from_lengths
 from phantom_alpha.data.synthetic import GENERATOR_VERSION
+from phantom_alpha.engine.scoring import Score
 from tests.agents.helpers import PROVISIONAL_RULE, FakeClock
 from tests.dsl.helpers import dsl_panel
 
@@ -166,3 +169,48 @@ def control_toml(config: ControlConfig) -> str:
             f'content_sha256 = "{realisation.content_sha256}"',
         ]
     return "\n".join(lines) + "\n"
+
+
+# Metrics inside every limit; the tests of the summaries change the Sharpe ratio only.
+FILLER = Score(
+    cagr=0.08,
+    volatility=0.12,
+    sharpe=0.70,
+    sortino=1.0,
+    max_drawdown=0.15,
+    calmar=0.5,
+    turnover=4.0,
+    exposure=1.0,
+)
+
+
+def logged(
+    attempt: int,
+    sharpe: float | None = None,
+    status: str = OK,
+    ineligible: tuple[str, ...] = (),
+    elapsed_s: float = 0.0,
+) -> AttemptRecord:
+    """An attempt as the log stores it, written by hand.
+
+    With status ok it has the research Sharpe `sharpe`; any other status has
+    no metrics, as in a real log. `elapsed_s` is the run's running time when
+    the attempt ended.
+    """
+    evaluated = status == OK
+    assert evaluated == (sharpe is not None), "an evaluated attempt has a Sharpe ratio, no other"
+    return AttemptRecord(
+        attempt=attempt,
+        status=status,
+        errors=(),
+        proposed=None,
+        canonical={"n": attempt} if evaluated else None,
+        canonical_hash=f"c{attempt}" if evaluated else None,
+        behaviour_hash=f"b{attempt}" if evaluated else None,
+        duplicate_of=None,
+        metrics=dataclasses.replace(FILLER, sharpe=sharpe) if sharpe is not None else None,
+        ineligible=ineligible,
+        notes=None,
+        calls=(),
+        timing=Timing(utc="t", elapsed_s=elapsed_s, propose_s=0.0, evaluate_s=0.0),
+    )
