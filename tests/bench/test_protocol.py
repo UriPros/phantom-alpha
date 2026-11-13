@@ -319,6 +319,24 @@ def test_data_changed_after_the_freeze_is_noticed(tmp_path: Path) -> None:
         validation_stage(other_data)
 
 
+def test_validation_results_of_another_freeze_are_not_used(tmp_path: Path) -> None:
+    # Someone removes the manifest after validation and freezes again with
+    # other code. The validation results on the disk belong to the first
+    # freeze: they are neither returned nor used for the holdout.
+    bench = make_bench(tmp_path)
+    research_stage(bench, mock_llm())
+    freeze_stage(bench)
+    validation_stage(bench)
+    (bench.directory / FREEZE_FILE).unlink()
+    refrozen = dataclasses.replace(bench, git_commit="fffffff")
+    freeze_stage(refrozen)
+    with pytest.raises(FreezeMismatchError, match="belongs to another freeze"):
+        validation_stage(refrozen)
+    with pytest.raises(FreezeMismatchError, match="belongs to another freeze"):
+        holdout_stage(refrozen)
+    assert read_ledger(bench.ledger) == []
+
+
 def test_the_freeze_manifest_itself_cannot_be_edited(tmp_path: Path) -> None:
     bench = make_bench(tmp_path)
     research_stage(bench, mock_llm())

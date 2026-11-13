@@ -9,7 +9,7 @@
 # Seed number i of every system in the demo runs on realisation number i. The
 # markets are generated when they are needed and checked against these hashes.
 
-dataset_id = "control-demo"
+dataset_id = "control_demo"
 generator_version = 1
 n_assets = 8
 

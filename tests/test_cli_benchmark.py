@@ -139,7 +139,7 @@ def test_an_exploratory_run_stops_after_research_on_protected_control_markets(
     assert main(arguments) == 0
     output = capsys.readouterr().out
     assert "stopped after research" in output and "protected data" in output
-    assert "control-dev-g1s51" in output and "control-dev-g1s52" in output
+    assert "control_dev-g1s51" in output and "control_dev-g1s52" in output
     run = tmp_path / "run"
     assert (run / "market" / "random" / "seed-1" / "attempts.jsonl").exists()
     for name in ("freeze_manifest.json", "validation.json", "holdout.json", "holdout_ledger.jsonl"):

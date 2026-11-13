@@ -132,7 +132,7 @@ def mock_llm(client: Any = None) -> LLMSettings:
 
 def dev_control(seeds: tuple[int, ...], n_assets: int = 5) -> ControlConfig:
     """A control configuration with development seeds and the small shape of these tests."""
-    blank = ControlConfig("control-dev", GENERATOR_VERSION, n_assets, LENGTHS, ())
+    blank = ControlConfig("control_dev", GENERATOR_VERSION, n_assets, LENGTHS, ())
     realisations = tuple(
         ControlRealisation(seed, generate_control(blank, seed)[1]) for seed in seeds
     )

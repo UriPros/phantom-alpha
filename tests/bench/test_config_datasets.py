@@ -28,15 +28,18 @@ from phantom_alpha.bench.protocol import (
     research_stage,
     validation_stage,
 )
-from phantom_alpha.data.config import ConfigError, load_control
+from phantom_alpha.data.config import ConfigError, UniverseConfig, load_control
 from phantom_alpha.data.control import ControlMismatchError, generate_control
 from phantom_alpha.data.demo import DEMO_SPLIT_LENGTHS, load_demo
+from phantom_alpha.data.snapshot import SnapshotMeta, panel_to_table, write_snapshot
+from phantom_alpha.data.splits import make_splits_from_lengths
 from tests.bench.helpers import (
     LENGTHS,
     control_toml,
     dev_control,
     make_bench,
     make_config,
+    market,
     mock_llm,
 )
 
@@ -205,7 +208,7 @@ def test_seed_number_i_gets_control_realisation_number_i(tmp_path: Path) -> None
         expected, content = generate_control(config, realisation.seed)
         assert content == realisation.content_sha256 == dataset.content_sha256
         assert np.array_equal(dataset.panel.adj_close, expected.adj_close)
-        assert dataset.version == f"control-dev-g1s{realisation.seed}-{content[:8]}"
+        assert dataset.version == f"control_dev-g1s{realisation.seed}-{content[:8]}"
         assert (dataset.file_sha256, dataset.kind, dataset.protected) == (
             GENERATED,
             "synthetic",
@@ -234,11 +237,11 @@ def test_a_benchmark_gives_seed_i_of_every_system_control_realisation_i(tmp_path
             header, _records = read_log(bench.log_path("control", system, seed))
             assert header.seed == seed
             assert header.dataset_content_sha256 == realisation.content_sha256
-            assert header.dataset_version.startswith(f"control-dev-g1s{realisation.seed}-")
+            assert header.dataset_version.startswith(f"control_dev-g1s{realisation.seed}-")
             hashes.add(header.dataset_content_sha256)
         assert len(hashes) == 1
     manifest = freeze_stage(bench)
-    assert [run["dataset_version"].split("-")[2] for run in manifest["runs"]] == (
+    assert [run["dataset_version"].split("-")[1] for run in manifest["runs"]] == (
         ["g1s41"] * 3 + ["g1s42"] * 3 + ["g1s43"] * 3
     )
     assert validation_stage(bench)["parts"]["control"]["seeds"][1]["seed"] == 3
@@ -275,12 +278,12 @@ def test_the_final_control_realisations_are_protected_like_real_data(tmp_path: P
     )
     research_stage(bench, mock_llm())
     freeze_stage(bench)
-    with pytest.raises(ProtectedDataError, match="control-dev-g1s41"):
+    with pytest.raises(ProtectedDataError, match="control_dev-g1s41"):
         validation_stage(bench)
     # One protected realisation among open ones is enough.
     only_second = DataSource(tmp_path, None, final_hashes[1:])
     assert not only_second.load(part, 0, RESEARCH).protected
-    with pytest.raises(ProtectedDataError, match="control-dev-g1s42"):
+    with pytest.raises(ProtectedDataError, match="control_dev-g1s42"):
         validation_stage(dataclasses.replace(bench, source=only_second))
 
 
@@ -294,3 +297,76 @@ def test_a_snapshot_that_does_not_exist_is_an_error(tmp_path: Path) -> None:
     part = PartConfig(name="market", dataset="etf10-00000000-deadbeef", control=None)
     with pytest.raises(Exception, match="etf10-00000000-deadbeef"):
         DataSource(tmp_path, None, ()).load(part, 0, RESEARCH)
+
+
+# --- real data ---------------------------------------------------------------------------------
+
+
+def stored_market(tmp_path: Path, kind: str) -> tuple[PartConfig, UniverseConfig]:
+    """A small snapshot stored the way a download is, and a universe file's content for it."""
+    panel = market()
+    meta = SnapshotMeta(
+        dataset_id="etf_test",
+        label="20260101",
+        kind=kind,
+        source="test",
+        assets=panel.assets,
+        parameters={},
+        created_utc="2026-01-01T00:00:00+00:00",
+        library_versions={},
+    )
+    manifest = write_snapshot(panel_to_table(panel), meta, tmp_path / "data")
+
+    def day(row: int) -> Any:
+        return panel.dates[row].astype("datetime64[D]").astype(object)  # a datetime.date
+
+    universe = UniverseConfig(
+        dataset_id="etf_test",
+        source="test",
+        tickers=panel.assets,
+        asset_classes=("x",) * panel.n_assets,
+        start=day(0),
+        end=day(-1),
+        research_end=day(LENGTHS.research_days - 1),
+        validation_end=day(LENGTHS.research_days + LENGTHS.validation_days - 1),
+        holdout_end=day(-1),
+        warmup_days=LENGTHS.warmup_days,
+    )
+    return PartConfig(name="market", dataset=manifest.dataset_version, control=None), universe
+
+
+def test_real_market_data_is_protected(tmp_path: Path) -> None:
+    # The rule the whole protocol leans on (PLAN.md section 8.3): a snapshot of
+    # kind "market" is protected whatever else is configured, and an
+    # exploratory run on it stops after research.
+    part, universe = stored_market(tmp_path, "market")
+    source = DataSource(tmp_path / "data", universe, ())
+    dataset = source.load(part, 0, RESEARCH)
+    assert dataset.kind == "market" and dataset.protected
+    assert dataset.version == part.dataset and len(dataset.file_sha256) == 64
+    # The periods come from the dates of the universe configuration.
+    assert dataset.splits == make_splits_from_lengths(LENGTHS.total_days, LENGTHS)
+    assert dataset.panel.n_days == LENGTHS.research_days
+    assert source.load(part, 3, HOLDOUT).panel.n_days == LENGTHS.total_days
+
+    config = make_config(parts=(part,), n_attempts=3, seeds=(0,))
+    bench = make_bench(tmp_path / "run", source=source, config=config)
+    research_stage(bench, mock_llm())
+    freeze_stage(bench)
+    with pytest.raises(ProtectedDataError, match="etf_test-20260101"):
+        validation_stage(bench)
+    assert not (tmp_path / "run" / "validation.json").exists()
+
+
+def test_market_data_needs_the_universe_configuration(tmp_path: Path) -> None:
+    part, _universe = stored_market(tmp_path, "market")
+    with pytest.raises(ConfigError, match="needs the universe configuration"):
+        DataSource(tmp_path / "data", None, ()).load(part, 0, RESEARCH)
+
+
+def test_a_synthetic_snapshot_cannot_be_passed_off_as_the_dataset(tmp_path: Path) -> None:
+    # Only market data and the bundled demo are named with `dataset`. A stored
+    # control snapshot would get its periods from the wrong place.
+    part, universe = stored_market(tmp_path, "synthetic")
+    with pytest.raises(ConfigError, match="is not market data"):
+        DataSource(tmp_path / "data", universe, ()).load(part, 0, RESEARCH)
