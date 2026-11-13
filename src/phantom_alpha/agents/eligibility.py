@@ -17,9 +17,14 @@ told them, the research loop reports for every attempt whether it meets them,
 and the log records it. The benchmark layer later applies the very same rule
 object to the validation period.
 
-The numbers below are PROVISIONAL. They are fixed, together with the rest of
-the selection rule, in milestone M7, and may be tuned before that on
-research-period data only. After the freeze a change means a new version.
+The limits are FROZEN as version 1 (Oriol, 2026-11-13, decision D-69):
+drawdown 40%, turnover 24, exposure 20%. Until then they were provisional
+(30 / 24 / 20). The drawdown limit was raised because the passive baseline
+itself lost 37.1% in the research period of the real data: a limit that buy
+and hold fails would select for having avoided one crisis, not for prudence.
+The decision used research-period information only, and no search had been
+run on the real data. A change from here on is a new version and a new
+experiment.
 
 Time: a pure function of metrics that were already computed.
 """
@@ -46,8 +51,8 @@ class EligibilityRule:
             raise ValueError("min_exposure must be in [0, 1]")
 
 
-PROVISIONAL_RULE = EligibilityRule(
-    version="1-provisional", max_drawdown=0.30, max_turnover=24.0, min_exposure=0.20
+ELIGIBILITY_V1 = EligibilityRule(
+    version="1", max_drawdown=0.40, max_turnover=24.0, min_exposure=0.20
 )
 
 

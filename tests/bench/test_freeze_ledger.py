@@ -18,9 +18,9 @@ from phantom_alpha.bench.freeze import (
     write_manifest,
 )
 from phantom_alpha.bench.ledger import LedgerError, append_entry, find_entry, read_ledger
-from phantom_alpha.bench.selection import PROVISIONAL_SELECTION, SelectionRule
+from phantom_alpha.bench.selection import SelectionRule
 from tests.agents.helpers import FakeClock
-from tests.bench.helpers import make_config
+from tests.bench.helpers import PROVISIONAL_SELECTION, make_config
 
 RUN = FrozenRun(
     part="market",

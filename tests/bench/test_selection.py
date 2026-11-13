@@ -5,17 +5,19 @@ import math
 
 import pytest
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE, EligibilityRule
+from phantom_alpha.agents.eligibility import ELIGIBILITY_V1, EligibilityRule
 from phantom_alpha.agents.log import AttemptRecord, Timing
 from phantom_alpha.agents.types import DUPLICATE_BEHAVIOUR, INVALID_STRATEGY, OK
 from phantom_alpha.bench.selection import (
-    PROVISIONAL_SELECTION,
+    SELECTION_V1,
     PeriodScore,
     SelectionRule,
     select,
     shortlist,
 )
 from phantom_alpha.engine.scoring import Score
+from tests.agents.helpers import PROVISIONAL_RULE
+from tests.bench.helpers import PROVISIONAL_SELECTION
 
 BASE = Score(
     cagr=0.08,
@@ -59,12 +61,15 @@ def on_validation(sharpe: float, eligible: bool = True) -> PeriodScore:
 # --- the rule object ---------------------------------------------------------------------
 
 
-def test_the_provisional_rule_is_the_one_of_the_plan() -> None:
-    # PLAN.md section 8.2: drawdown 30%, turnover 24, exposure 20%, shortlist of 5.
-    rule = PROVISIONAL_SELECTION
+def test_the_frozen_rule_is_the_one_oriol_decided() -> None:
+    # PLAN.md section 8.2, frozen on 2026-11-13 (D-69): drawdown 40%, turnover
+    # 24, exposure 20%, shortlist of 5. Before the freeze this test pinned the
+    # provisional rule (30 / 24 / 20 / 5).
+    rule = SELECTION_V1
+    assert rule.version == "1" and not rule.provisional
     assert rule.shortlist_size == 5
-    assert rule.eligibility is PROVISIONAL_RULE
-    assert (rule.eligibility.max_drawdown, rule.eligibility.max_turnover) == (0.30, 24.0)
+    assert rule.eligibility is ELIGIBILITY_V1
+    assert (rule.eligibility.max_drawdown, rule.eligibility.max_turnover) == (0.40, 24.0)
     assert rule.eligibility.min_exposure == 0.20
 
 

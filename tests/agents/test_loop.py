@@ -15,7 +15,6 @@ from typing import Any
 
 import pytest
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE
 from phantom_alpha.agents.evaluator import Evaluation, ResearchEvaluator, SeenStrategies
 from phantom_alpha.agents.log import open_log, read_log, without_timing
 from phantom_alpha.agents.loop import feedback_from, run_research
@@ -37,6 +36,7 @@ from tests.agents.helpers import (
     MOMENTUM,
     MOMENTUM_RANKED,
     MOMENTUM_RESPELLED,
+    PROVISIONAL_RULE,
     SHORT_TREND,
     SMALL_RESEARCH,
     FakeClock,
@@ -154,7 +154,9 @@ def test_the_log_does_not_depend_on_anything_after_the_research_period(tmp_path:
     other = garbage_after(full, SMALL_RESEARCH.end - 1, seed=3)
     logs = []
     for name, panel in (("a", full), ("b", other)):
-        evaluator = ResearchEvaluator(truncate(panel, SMALL_RESEARCH.end), SMALL_RESEARCH)
+        evaluator = ResearchEvaluator(
+            truncate(panel, SMALL_RESEARCH.end), SMALL_RESEARCH, rule=PROVISIONAL_RULE
+        )
         path = tmp_path / name / "attempts.jsonl"
         run(path, RandomProposer(4), n_attempts=15, evaluator=evaluator, seed=4)
         logs.append(path.read_bytes())
@@ -316,7 +318,9 @@ def test_a_failed_evaluation_is_logged_and_the_run_goes_on(tmp_path: Path) -> No
             )
 
     path = tmp_path / "attempts.jsonl"
-    evaluator = FailsOnTheSecond(truncate(dsl_panel(), SMALL_RESEARCH.end), SMALL_RESEARCH)
+    evaluator = FailsOnTheSecond(
+        truncate(dsl_panel(), SMALL_RESEARCH.end), SMALL_RESEARCH, rule=PROVISIONAL_RULE
+    )
     run(path, ScriptedProposer([MOMENTUM, SHORT_TREND, SHORT_TREND]), 3, evaluator=evaluator)
     second, third = attempt_lines(path)[1:]
     assert second["status"] == "eval_error"
@@ -527,7 +531,10 @@ def test_the_loop_refuses_an_evaluator_the_header_does_not_describe(
 def test_the_header_may_describe_another_evaluator_if_it_is_the_one_used(tmp_path: Path) -> None:
     path = tmp_path / "attempts.jsonl"
     evaluator = ResearchEvaluator(
-        truncate(dsl_panel(), SMALL_RESEARCH.end), SMALL_RESEARCH, costs=NO_COSTS
+        truncate(dsl_panel(), SMALL_RESEARCH.end),
+        SMALL_RESEARCH,
+        costs=NO_COSTS,
+        rule=PROVISIONAL_RULE,
     )
     run(path, RandomProposer(0), n_attempts=3, evaluator=evaluator, slippage_bps=0.0)
     assert len(attempt_lines(path)) == 3

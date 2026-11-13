@@ -14,7 +14,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE
+from phantom_alpha.agents.eligibility import EligibilityRule
 from phantom_alpha.agents.evaluator import ResearchEvaluator
 from phantom_alpha.agents.llm import LLMClient, LLMResponse, Message
 from phantom_alpha.agents.log import RunHeader
@@ -25,6 +25,14 @@ from phantom_alpha.data.panel import PricePanel, truncate
 from phantom_alpha.data.splits import IndexRange, Splits, make_splits_from_lengths
 from phantom_alpha.dsl.validate import JsonObject
 from tests.dsl.helpers import MOMENTUM, dsl_panel
+
+# The limits as they were before the freeze of 2026-11-13 (D-69), kept as a
+# fixture. The hand-computed examples and the pinned prompt hashes of these
+# tests were made with them; keeping them shows that the freeze changed two
+# numbers of the rule and not one character of the prompt text.
+PROVISIONAL_RULE = EligibilityRule(
+    version="1-provisional", max_drawdown=0.30, max_turnover=24.0, min_exposure=0.20
+)
 
 # The small market most loop tests run on: 330 days, 5 assets, of which the
 # last 57 are scored. One attempt takes a few milliseconds on it.
@@ -74,7 +82,7 @@ class FakeClock:
 
 def small_evaluator() -> ResearchEvaluator:
     """A fresh evaluator on the small market, cut at the end of its research period."""
-    return ResearchEvaluator(dsl_panel(), SMALL_RESEARCH)
+    return ResearchEvaluator(dsl_panel(), SMALL_RESEARCH, rule=PROVISIONAL_RULE)
 
 
 @cache

@@ -584,6 +584,7 @@ Choosing between the versions on one noisy run each would be the tuning the
 rule excludes, in either direction. Not done, deliberately: a third version
 that also explains the grid or the three required keys. Oriol can overrule
 this at the M7 stop; going back to version 1 is one constant and three hashes.
+*2026-11-13: Oriol confirmed it at the M7 stop (D-70).*
 
 **D-60 — A benchmark configuration has parts, and one freeze covers them all.**
 The plan had one configuration file per dataset (`benchmark.toml`,
@@ -658,6 +659,8 @@ The rule object says whether it is provisional (its own version or that of
 its limits contains the word). `benchmark --final` stops with one line while
 it is. This is the state at the M7 stop: the limits of PLAN 8.2 are still the
 provisional ones and wait for Oriol.
+*2026-11-13: the rule was frozen (D-69). The refusal stays in the code for any
+later version that is being worked on.*
 
 **D-68 — What testing the M7 tests turned up.**
 The selection rule and the period evaluator had their contract and
@@ -680,3 +683,38 @@ with protected data, market data not marked protected, the ledger not
 consulted or overwritten, a final run under a provisional rule, a stage
 handed the whole panel, every seed given the first control market.
 
+
+**D-69 — Selection rule version 1, frozen by Oriol on 2026-11-13: drawdown at
+most 40%, turnover at most 24, exposure at least 20%, shortlist of 5.**
+The provisional drawdown limit was 30%. Buy and hold lost 37.1% in the
+research period of the real data (the 2008 crisis; known from the `baseline`
+command of M3, no search involved). A limit the passive baseline fails does
+not separate reckless strategies from acceptable ones: on that data it would
+select for having been out of equities in 2008, not for prudence. 40% is the
+next round number above 37.1%. Turnover, exposure and the shortlist stay as
+written before any data existed. The decision used research-period
+information only, which PLAN 8.2 allows, and was taken before any search was
+run on the real dataset (D-71). Not chosen: keeping 30% (defensible as "never
+adjusted", at the price above), and a limit defined relative to buy and hold
+(a change of the rule's definition, not of a number). The agents are told the
+limits, so their prompt now says 40% where it said 30%: a number of the task,
+not a sentence of the prompt, whose text and version are unchanged (the tests
+that pin the prompt hashes still run on the old numbers and still pass). The
+control analysis keeps 200 fresh paths and 200 reference realisations
+(PLAN 8.6), frozen with the rule. From here on a change of any of these is a
+new version and a new experiment.
+
+**D-70 — Prompt version 2 stays frozen (Oriol, 2026-11-13).**
+Its one validation run was no better than version 1 (12 invalid of 40 against
+10, more duplicates, a lower best Sharpe). Going back to version 1 for that
+reason would be choosing the prompt by its outcome on one seed, which is the
+tuning the rule "one revision, then freeze" exists to prevent, in either
+direction (D-59). Both runs stay documented in docs/FINDINGS.md.
+
+**D-71 — No random search on the real research period before the limits were
+frozen (Oriol, 2026-11-13).**
+It was offered as evidence for D-69 (how many of 500 random strategies are
+eligible at 30% and at 40%) and would have been allowed by PLAN 8.2. Oriol
+declined: the decision rests on the baseline's drawdown and does not depend on
+that count, and declining keeps the statement "no search of any kind was run
+on the real dataset before the final run" true without a footnote.

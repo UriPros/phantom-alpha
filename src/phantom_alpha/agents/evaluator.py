@@ -23,7 +23,7 @@ rows [research.start, research.end): the warm-up is never scored.
 
 from dataclasses import dataclass
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE, EligibilityRule, ineligible_reasons
+from phantom_alpha.agents.eligibility import ELIGIBILITY_V1, EligibilityRule, ineligible_reasons
 from phantom_alpha.agents.types import (
     DUPLICATE_BEHAVIOUR,
     DUPLICATE_CANONICAL,
@@ -97,7 +97,7 @@ class ResearchEvaluator:
         panel: PricePanel,
         research: IndexRange,
         costs: CostModel = DEFAULT_COSTS,
-        rule: EligibilityRule = PROVISIONAL_RULE,
+        rule: EligibilityRule = ELIGIBILITY_V1,
     ) -> None:
         """`panel` must end exactly where `research` ends, or ValueError is raised."""
         if panel.n_days != research.end:

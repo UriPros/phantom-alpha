@@ -32,7 +32,7 @@ from phantom_alpha.bench.protocol import (
     research_stage,
     validation_stage,
 )
-from phantom_alpha.bench.selection import PROVISIONAL_SELECTION, SelectionRule, select, shortlist
+from phantom_alpha.bench.selection import SelectionRule, select, shortlist
 from phantom_alpha.data.panel import truncate
 from phantom_alpha.data.splits import make_splits_from_lengths
 from phantom_alpha.engine.costs import DEFAULT_COSTS, CostModel
@@ -40,6 +40,7 @@ from tests.agents.helpers import RecordingLLM, log_lines
 from tests.bench.helpers import (
     LENGTHS,
     MARKET,
+    PROVISIONAL_SELECTION,
     TEST_RULE,
     FakeSource,
     make_bench,

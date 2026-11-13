@@ -16,20 +16,27 @@ from phantom_alpha.agents.mock_llm import DEMO_FAULTS, MockLLM
 from phantom_alpha.bench.config import SYSTEMS, BenchmarkConfig, PartConfig
 from phantom_alpha.bench.datasets import Dataset, cut
 from phantom_alpha.bench.protocol import EXPLORATORY, Benchmark
-from phantom_alpha.bench.selection import PROVISIONAL_SELECTION, SelectionRule
+from phantom_alpha.bench.selection import SelectionRule
 from phantom_alpha.bench.systems import LLMSettings
 from phantom_alpha.data.config import ControlConfig, ControlRealisation
 from phantom_alpha.data.control import generate_control
 from phantom_alpha.data.panel import PricePanel
 from phantom_alpha.data.splits import SplitLengths, make_splits_from_lengths
 from phantom_alpha.data.synthetic import GENERATOR_VERSION
-from tests.agents.helpers import FakeClock
+from tests.agents.helpers import PROVISIONAL_RULE, FakeClock
 from tests.dsl.helpers import dsl_panel
 
 # 273 days of warm-up, 87 scored research days, 60 of validation, 60 of holdout.
 LENGTHS = SplitLengths(research_days=360, validation_days=60, holdout_days=60, warmup_days=273)
 N_DAYS = LENGTHS.total_days
 MARKET = PartConfig(name="market", dataset="test-market", control=None)
+
+# The selection rule as it was before the freeze of 2026-11-13 (D-69), kept as
+# a fixture: these tests were written with it, and a provisional rule is still
+# what a final run must refuse.
+PROVISIONAL_SELECTION = SelectionRule(
+    version="1-provisional", eligibility=PROVISIONAL_RULE, shortlist_size=5
+)
 
 # A selection rule that is not provisional, for the tests of final runs. The
 # limits are the provisional ones under another name; nothing is decided here.

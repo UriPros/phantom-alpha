@@ -4,8 +4,8 @@ How a benchmark is run, in the order it is run, and what the code refuses.
 The design and its reasons are in [PLAN.md](../PLAN.md) section 8; this file
 describes what is implemented (`src/phantom_alpha/bench/`).
 
-**Status: the selection rule's limits are provisional.** They are frozen by
-Oriol after milestone M7. Until then a final run is refused.
+**Status: the selection rule is frozen as version 1** (Oriol, 2026-11-13,
+D-69). A rule that calls itself provisional is still refused by a final run.
 
 ## 1. The four stages
 
@@ -51,11 +51,11 @@ The time of the freeze is stored and is not part of the hash. Changing any of
 the above gives another hash: another experiment, and another line in the
 holdout ledger.
 
-## 3. The selection rule (version 1-provisional)
+## 3. The selection rule (version 1)
 
 Applied to each run separately, identically for every system.
 
-1. **Eligible** on a period: maximum drawdown at most **30%**, turnover at
+1. **Eligible** on a period: maximum drawdown at most **40%**, turnover at
    most **24** per year (purchases plus sales as a multiple of the portfolio
    value: replacing the whole portfolio once a month), mean exposure at least
    **20%**, and all eight metrics defined.
@@ -66,7 +66,9 @@ Applied to each run separately, identically for every system.
    the earlier attempt. If none is eligible on validation the run selects
    nothing and holds cash in the holdout.
 
-The numbers in bold are the ones that wait for Oriol's decision. The agents
+The numbers in bold were frozen on 2026-11-13. The drawdown limit was 30%
+while the rule was provisional; it is 40% because the passive baseline itself
+lost 37.1% in the research period of the real data. The agents
 are told the three limits in their prompt; they are never told a validation
 or holdout number, and the shortlist is built from research numbers only.
 

@@ -57,7 +57,7 @@ from phantom_alpha.bench.protocol import (
     research_stage,
     validation_stage,
 )
-from phantom_alpha.bench.selection import PROVISIONAL_SELECTION
+from phantom_alpha.bench.selection import SELECTION_V1
 from phantom_alpha.bench.systems import LLMSettings
 from phantom_alpha.data.config import ConfigError, load_control, load_universe
 from phantom_alpha.data.control import ControlMismatchError, build_control
@@ -762,7 +762,7 @@ def _benchmark(args: argparse.Namespace) -> int:
         directory=directory,
         kind=kind,
         config=config,
-        rule=PROVISIONAL_SELECTION,
+        rule=SELECTION_V1,
         source=DataSource(args.root, universe, protected),
         clock=SystemClock(),
         code_version=__version__,

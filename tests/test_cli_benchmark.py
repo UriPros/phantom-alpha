@@ -16,7 +16,7 @@ name = "small"
 systems = ["random", "llm_reflect"]
 seeds = [0, 1]
 n_attempts = 6
-selection_version = "1-provisional"
+selection_version = "1"
 llm = "mock"
 
 [costs]
@@ -56,7 +56,7 @@ def test_the_whole_protocol_runs_offline(
     assert benchmark(tmp_path) == 0
     output = capsys.readouterr().out
     run = tmp_path / "run"
-    assert "benchmark small (exploratory), selection rule 1-provisional" in output
+    assert "benchmark small (exploratory), selection rule 1" in output
     assert "research   4 runs of 6 attempts are complete" in output
     for system in ("random", "llm_reflect"):
         for seed in (0, 1):
@@ -110,13 +110,35 @@ def test_the_stages_can_be_run_one_at_a_time_and_only_in_order(
     assert "part market" in capsys.readouterr().out
 
 
-def test_a_final_run_is_refused_while_the_selection_rule_is_provisional(
+def test_a_configuration_written_for_the_provisional_rule_is_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # Until 2026-11-13 the command ran under the provisional rule and this
+    # test checked that --final was refused. The rule is frozen as version 1
+    # now (D-69); that a final run refuses a provisional rule is still tested
+    # where a provisional rule can be built (tests/bench/test_protocol.py).
+    # What the command can still be asked for is the old version, by name.
     ledger = tmp_path / "ledger.jsonl"
-    assert benchmark(tmp_path, "--final", "--ledger", str(ledger)) == 1
-    assert "provisional" in capsys.readouterr().err
+    old = write(
+        tmp_path, CONFIG.replace('selection_version = "1"', 'selection_version = "1-provisional"')
+    )
+    for extra in ((), ("--final", "--ledger", str(ledger))):
+        assert benchmark(tmp_path, *extra, config=old) == 1
+        assert "this code implements '1'" in capsys.readouterr().err
     assert not (tmp_path / "run").exists() and not ledger.exists()
+
+
+def test_a_final_run_on_unprotected_data_writes_to_the_ledger_it_is_given(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The frozen rule lets a final run start. On the demo market it is still a
+    # run on synthetic data; the test names its own ledger so that the
+    # committed one (results/holdout_ledger.jsonl) is never touched by a test.
+    ledger = tmp_path / "ledger.jsonl"
+    assert benchmark(tmp_path, "--final", "--ledger", str(ledger)) == 0
+    assert "benchmark small (final), selection rule 1" in capsys.readouterr().out
+    lines = ledger.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1 and json.loads(lines[0])["kind"] == "final"
 
 
 def test_an_exploratory_run_stops_after_research_on_protected_control_markets(

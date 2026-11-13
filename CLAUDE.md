@@ -139,10 +139,12 @@ complete one; a directory that holds another run is refused (D-46). Tests pass
 seed, then `freeze_manifest.json`, `validation.json`, `holdout.json`
 (docs/PROTOCOL.md). The same command again continues or shows what is stored.
 Without `--final` a benchmark stops after research on protected data (real
-data, the control markets of `configs/control.toml`). `--final` is refused
-while the selection rule is provisional, which it is until Oriol freezes the
-limits (D-67). A final run appends to `results/holdout_ledger.jsonl`, which is
-committed; never edit or delete a line of it.
+data, the control markets of `configs/control.toml`). The selection rule is
+frozen as version 1 since 2026-11-13 (D-69: drawdown 40%, turnover 24,
+exposure 20%, shortlist 5), so `--final` is no longer refused by the code:
+**the final run is started by Oriol's explicit OK and by nothing else.** A
+final run appends to `results/holdout_ledger.jsonl`, which is committed; never
+edit or delete a line of it. Tests that make a final run pass `--ledger`.
 
 `docs/DSL.md` is generated; a test fails if it is edited by hand. The language
 (`src/phantom_alpha/dsl/spec.py`) and the sampler (`sample.py`) are frozen at

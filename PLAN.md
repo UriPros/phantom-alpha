@@ -601,9 +601,9 @@ text.
    the stored result. A different freeze hash is a new experiment and a new
    ledger line, so the number of times the holdout has been looked at is public.
 
-### 8.2 Selection rule v1 (provisional thresholds; frozen in M7)
+### 8.2 Selection rule v1 (frozen on 2026-11-13, D-69)
 
-- **Eligible** on a period: max drawdown ≤ 30%, annual turnover ≤ 24, mean
+- **Eligible** on a period: max drawdown ≤ 40%, annual turnover ≤ 24, mean
   exposure ≥ 20%, all metrics finite. Turnover is in the engine's unit (D-34):
   purchases plus sales per year, as a multiple of the portfolio value. 24 is
   replacing the whole portfolio once a month, which is what the earlier
@@ -617,6 +617,12 @@ text.
 
 Thresholds may be tuned during exploratory work using research-period data only.
 Any change bumps the version. After the freeze they do not change.
+
+*Frozen by Oriol on 2026-11-13 as version 1.* The drawdown limit was 30% until
+then and was raised to 40% because buy and hold itself lost 37.1% in the real
+research period: a limit the passive baseline fails would select for having
+avoided 2008, not for prudence. Nothing else was changed, and no search had
+been run on the real data (D-69, D-71).
 
 ### 8.3 Exploratory versus final runs
 
@@ -709,8 +715,8 @@ difference in phantom-alpha rate between systems and not a small one. A system
 that does well on real data and no worse than random search here has not been
 shown to be skilled; it has only not been shown to be fooled more easily.
 
-The definitions above are fixed now. The numbers 200 and 200 are provisional
-and frozen with the selection rule in M7.
+The definitions above are fixed now. The numbers 200 and 200 were frozen with
+the selection rule on 2026-11-13 (D-69).
 
 **If time runs short, in this order:** drop the 200-realisation reference; run
 the control with 4 seeds instead of 8; run it for random search only and say
@@ -1018,8 +1024,8 @@ holdout stage and ledger, exploratory/final separation.
   control realisations are refused in an exploratory run exactly as real data
   is (test).
 - **Demo:** `uv run phantom-alpha benchmark --config configs/demo.toml`
-- **Outcome (2026-11-13):** done except the freeze of the selection rule's
-  limits, which waits for Oriol (the stop point he set). The contract and the
+- **Outcome (2026-11-13):** done; the selection rule's limits were frozen by
+  Oriol at the stop point he set (D-69). The contract and the
   hand-computed tests of the selection rule and of the period evaluator were
   committed before their bodies. The demo configuration runs the four stages
   on two parts in about twelve seconds. Planted bugs: PROGRESS.md.

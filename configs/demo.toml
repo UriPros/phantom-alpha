@@ -14,7 +14,7 @@ name = "demo"
 systems = ["random", "llm", "llm_reflect"]
 seeds = [0, 1, 2]
 n_attempts = 20
-selection_version = "1-provisional"   # must be the version the code implements
+selection_version = "1"   # must be the version the code implements
 llm = "mock"                          # or the path of a model configuration
 
 [costs]

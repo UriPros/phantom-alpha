@@ -21,7 +21,7 @@ import json
 import random
 import sys
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE, EligibilityRule, ineligible_reasons
+from phantom_alpha.agents.eligibility import EligibilityRule, ineligible_reasons
 from phantom_alpha.agents.evaluator import ResearchEvaluator, SeenStrategies
 from phantom_alpha.agents.types import OK
 from phantom_alpha.data.demo import DEMO_SPLIT_LENGTHS, load_demo
@@ -40,6 +40,14 @@ DEVELOPMENT_SEEDS = (4242, 4243, 4244, 4245)  # not the seeds of configs/control
 # The shape of the real dataset (configs/control.toml): 10 assets, 5,283 days,
 # research = the first 3,021 days, of which 273 are warm-up.
 REAL_ASSETS, REAL_DAYS, REAL_RESEARCH_END, WARMUP = 10, 5283, 3021, 273
+# The limits as they were when this measurement was made (2026-11-13, before
+# the freeze of the same day, D-69). The script is kept as the record of how
+# docs/measurements/eligibility_limits_2026-11-13.json was produced, so it
+# measures against these and not against the rule that was frozen afterwards.
+PROVISIONAL_RULE = EligibilityRule(
+    version="1-provisional", max_drawdown=0.30, max_turnover=24.0, min_exposure=0.20
+)
+
 DRAWDOWN_LIMITS = (0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 1.0)
 TURNOVER_LIMITS = (6.0, 12.0, 24.0, 48.0, 1e9)  # 1e9 stands for "no limit"
 EXPOSURE_MINIMA = (0.0, 0.10, 0.20, 0.30, 0.50)

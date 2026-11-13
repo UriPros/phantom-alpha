@@ -10,7 +10,7 @@ import math
 import pytest
 
 from phantom_alpha.agents.eligibility import (
-    PROVISIONAL_RULE,
+    ELIGIBILITY_V1,
     EligibilityRule,
     ineligible_reasons,
 )
@@ -36,10 +36,12 @@ def changed(**fields: float) -> Score:
     return dataclasses.replace(GOOD, **fields)
 
 
-def test_the_provisional_limits_are_the_ones_of_the_plan() -> None:
-    # PLAN.md section 8.2. Provisional until the freeze in milestone M7.
-    assert PROVISIONAL_RULE == EligibilityRule(
-        version="1-provisional", max_drawdown=0.30, max_turnover=24.0, min_exposure=0.20
+def test_the_frozen_limits_are_the_ones_oriol_decided() -> None:
+    # PLAN.md section 8.2, frozen on 2026-11-13 (D-69): drawdown at most 40%,
+    # turnover at most 24, exposure at least 20%. Before the freeze this test
+    # pinned the provisional limits, 30 / 24 / 20.
+    assert ELIGIBILITY_V1 == EligibilityRule(
+        version="1", max_drawdown=0.40, max_turnover=24.0, min_exposure=0.20
     )
 
 

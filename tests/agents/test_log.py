@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE
 from phantom_alpha.agents.log import (
     LOG_VERSION,
     AttemptRecord,
@@ -31,7 +30,7 @@ from phantom_alpha.agents.types import (
 )
 from phantom_alpha.dsl.canonical import canonicalize
 from phantom_alpha.engine.scoring import Score
-from tests.agents.helpers import MOMENTUM, FakeClock, log_lines, make_header
+from tests.agents.helpers import MOMENTUM, PROVISIONAL_RULE, FakeClock, log_lines, make_header
 
 SCORE = Score(
     cagr=0.08,

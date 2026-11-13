@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE, ineligible_reasons
+from phantom_alpha.agents.eligibility import ineligible_reasons
 from phantom_alpha.agents.evaluator import ResearchEvaluator, SeenStrategies
 from phantom_alpha.bench.evaluate import BASELINES, BUY_AND_HOLD, MOMENTUM, PeriodEvaluator
 from phantom_alpha.data.panel import truncate
@@ -14,6 +14,7 @@ from phantom_alpha.engine.backtest import run_backtest
 from phantom_alpha.engine.baselines import buy_and_hold, xs_momentum
 from phantom_alpha.engine.costs import DEFAULT_COSTS, CostModel
 from phantom_alpha.engine.scoring import score
+from tests.agents.helpers import PROVISIONAL_RULE
 from tests.dsl.helpers import MOMENTUM as MOMENTUM_STRATEGY
 from tests.dsl.helpers import dsl_panel, sampled_strategies
 from tests.engine.helpers import garbage_after

@@ -96,4 +96,6 @@ reflections contained a JSON strategy although the request says not to write
 one. This too is one run.
 
 **What was done with it.** Nothing was tuned further. Version 2 is the frozen
-prompt, for the reason given in D-59.
+prompt, for the reason given in D-59. Oriol confirmed this on 2026-11-13
+(D-70): reverting to version 1 because this one run looked worse would be
+choosing the prompt by its outcome. Both runs stay written up here.

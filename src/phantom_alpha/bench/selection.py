@@ -24,14 +24,16 @@ The functions here are pure: they receive numbers that were computed elsewhere
 and return attempt numbers. The shortlist is built from research results only;
 `shortlist` has no parameter through which a validation number could reach it.
 
-The limits are PROVISIONAL until Oriol freezes them (the stop after milestone
-M7). A final run refuses a provisional rule (bench/protocol.py).
+The rule is FROZEN as version 1 (Oriol, 2026-11-13, decision D-69): the
+limits of agents/eligibility.py and a shortlist of 5. A rule whose version
+says "provisional" is still refused by a final run (bench/protocol.py); the
+check stays, for any later version that is being worked on.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE, EligibilityRule
+from phantom_alpha.agents.eligibility import ELIGIBILITY_V1, EligibilityRule
 from phantom_alpha.agents.log import AttemptRecord
 from phantom_alpha.engine.scoring import Score
 
@@ -54,9 +56,7 @@ class SelectionRule:
         return "provisional" in self.version or "provisional" in self.eligibility.version
 
 
-PROVISIONAL_SELECTION = SelectionRule(
-    version="1-provisional", eligibility=PROVISIONAL_RULE, shortlist_size=5
-)
+SELECTION_V1 = SelectionRule(version="1", eligibility=ELIGIBILITY_V1, shortlist_size=5)
 
 
 @dataclass(frozen=True)

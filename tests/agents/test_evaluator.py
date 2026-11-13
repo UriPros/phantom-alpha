@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from phantom_alpha.agents.eligibility import PROVISIONAL_RULE, EligibilityRule
+from phantom_alpha.agents.eligibility import EligibilityRule
 from phantom_alpha.agents.evaluator import Evaluation, ResearchEvaluator, SeenStrategies
 from phantom_alpha.agents.types import (
     DUPLICATE_BEHAVIOUR,
@@ -28,6 +28,7 @@ from tests.agents.helpers import (
     MOMENTUM,
     MOMENTUM_RANKED,
     MOMENTUM_RESPELLED,
+    PROVISIONAL_RULE,
     SHORT_TREND,
     SMALL_RESEARCH,
     demo_research,
