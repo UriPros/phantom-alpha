@@ -27,6 +27,7 @@ import hashlib
 import json
 import re
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -258,6 +259,43 @@ class BenchmarkConfig:
         """SHA-256 of to_json() written as compact JSON with sorted keys."""
         text = json.dumps(self.to_json(), sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def config_from_json(obj: Mapping[str, Any]) -> BenchmarkConfig:
+    """The inverse of BenchmarkConfig.to_json: the configuration a freeze manifest stores.
+
+    Used by the report, which works from a run directory and must use the
+    configuration that was frozen, not whatever file is lying around now.
+    ConfigError if `obj` is not a stored configuration.
+    """
+    try:
+        analysis = obj.get("control_analysis")
+        return BenchmarkConfig(
+            name=obj["name"],
+            systems=tuple(obj["systems"]),
+            seeds=tuple(obj["seeds"]),
+            n_attempts=obj["n_attempts"],
+            commission_bps=float(obj["commission_bps"]),
+            slippage_bps=float(obj["slippage_bps"]),
+            sensitivity_bps=tuple(float(value) for value in obj["sensitivity_bps"]),
+            selection_version=obj["selection_version"],
+            llm=obj["llm"],
+            parts=tuple(
+                PartConfig(part["name"], part["dataset"], part["control"]) for part in obj["parts"]
+            ),
+            time_matched_attempts=obj.get("time_matched_attempts"),
+            control_analysis=None
+            if analysis is None
+            else ControlAnalysis(
+                analysis["part"],
+                analysis["true_sharpe_paths"],
+                analysis["true_sharpe_first_seed"],
+                analysis["reference_realisations"],
+                analysis["reference_first_seed"],
+            ),
+        )
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ConfigError(f"not a stored benchmark configuration: {error!r}") from error
 
 
 def _typed(table: dict[str, Any], key: str, kind: type, where: str) -> Any:

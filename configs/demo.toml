@@ -6,6 +6,10 @@
 # parts: the bundled demo market, and three small no-alpha control markets,
 # one per seed. No model server and no network are needed.
 #
+#   uv run phantom-alpha report runs/exploratory/demo
+#
+# then computes the control analysis and writes the report.
+#
 # The mock model's strategies are draws of the random sampler (D-57): the
 # numbers of this demo show that the plumbing works and say nothing about any
 # model.
@@ -29,3 +33,21 @@ dataset = "demo"
 [[parts]]
 name = "control"
 control = "configs/control_demo.toml"   # seed number i runs on realisation number i
+
+# The secondary analysis: one long random-search run per seed and part, cut at
+# the median running time of each LLM system (bench/timematch.py). With the
+# mock model an "agent" takes milliseconds, so the cut is short and differs
+# from machine to machine; in the demo it shows the plumbing and nothing else.
+[time_matched]
+attempts = 100
+
+# The analysis of the no-alpha control (bench/control.py). The seeds are
+# written here so that the fresh markets are fixed with the freeze. The real
+# benchmark uses 200 and 200 (PLAN.md section 8.6); the demo uses fewer to
+# stay fast.
+[control_analysis]
+part = "control"
+true_sharpe_paths = 20
+true_sharpe_first_seed = 880001
+reference_realisations = 24      # eight groups of three, the demo's number of seeds
+reference_first_seed = 890001

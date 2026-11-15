@@ -1,0 +1,138 @@
+{
+ "what": "running time of random search (the full research loop) by number of attempts",
+ "market": "no-alpha, real shape (10 assets, 3021 research days), development seed 4242",
+ "search_seed": 0,
+ "machine": "macOS-27.0.1-arm64-arm-64bit",
+ "python": "3.12.13",
+ "measured_utc": "2026-11-13T11:39:18.480+00:00",
+ "points": [
+  {
+   "attempts": 2500,
+   "elapsed_s": 70.29,
+   "ok": 1895,
+   "duplicate_canonical": 124,
+   "duplicate_behaviour": 481,
+   "eligible": 726
+  },
+  {
+   "attempts": 5000,
+   "elapsed_s": 130.94,
+   "ok": 3403,
+   "duplicate_canonical": 397,
+   "duplicate_behaviour": 1200,
+   "eligible": 1332
+  },
+  {
+   "attempts": 7500,
+   "elapsed_s": 188.01,
+   "ok": 4769,
+   "duplicate_canonical": 765,
+   "duplicate_behaviour": 1966,
+   "eligible": 1863
+  },
+  {
+   "attempts": 10000,
+   "elapsed_s": 241.6,
+   "ok": 6037,
+   "duplicate_canonical": 1137,
+   "duplicate_behaviour": 2826,
+   "eligible": 2364
+  },
+  {
+   "attempts": 12500,
+   "elapsed_s": 293.71,
+   "ok": 7295,
+   "duplicate_canonical": 1509,
+   "duplicate_behaviour": 3696,
+   "eligible": 2853
+  },
+  {
+   "attempts": 15000,
+   "elapsed_s": 350.93,
+   "ok": 8547,
+   "duplicate_canonical": 1917,
+   "duplicate_behaviour": 4536,
+   "eligible": 3302
+  },
+  {
+   "attempts": 17500,
+   "elapsed_s": 403.4,
+   "ok": 9706,
+   "duplicate_canonical": 2359,
+   "duplicate_behaviour": 5435,
+   "eligible": 3755
+  },
+  {
+   "attempts": 20000,
+   "elapsed_s": 454.15,
+   "ok": 10865,
+   "duplicate_canonical": 2753,
+   "duplicate_behaviour": 6382,
+   "eligible": 4222
+  },
+  {
+   "attempts": 22500,
+   "elapsed_s": 502.16,
+   "ok": 11974,
+   "duplicate_canonical": 3163,
+   "duplicate_behaviour": 7363,
+   "eligible": 4656
+  },
+  {
+   "attempts": 25000,
+   "elapsed_s": 548.12,
+   "ok": 13054,
+   "duplicate_canonical": 3613,
+   "duplicate_behaviour": 8333,
+   "eligible": 5083
+  },
+  {
+   "attempts": 27500,
+   "elapsed_s": 593.95,
+   "ok": 14112,
+   "duplicate_canonical": 4059,
+   "duplicate_behaviour": 9329,
+   "eligible": 5504
+  },
+  {
+   "attempts": 30000,
+   "elapsed_s": 639.28,
+   "ok": 15170,
+   "duplicate_canonical": 4507,
+   "duplicate_behaviour": 10323,
+   "eligible": 5887
+  },
+  {
+   "attempts": 32500,
+   "elapsed_s": 686.31,
+   "ok": 16239,
+   "duplicate_canonical": 4941,
+   "duplicate_behaviour": 11320,
+   "eligible": 6292
+  },
+  {
+   "attempts": 35000,
+   "elapsed_s": 733.93,
+   "ok": 17312,
+   "duplicate_canonical": 5395,
+   "duplicate_behaviour": 12293,
+   "eligible": 6704
+  },
+  {
+   "attempts": 37500,
+   "elapsed_s": 778.28,
+   "ok": 18321,
+   "duplicate_canonical": 5852,
+   "duplicate_behaviour": 13327,
+   "eligible": 7097
+  },
+  {
+   "attempts": 40000,
+   "elapsed_s": 822.1,
+   "ok": 19326,
+   "duplicate_canonical": 6309,
+   "duplicate_behaviour": 14365,
+   "eligible": 7487
+  }
+ ]
+}
