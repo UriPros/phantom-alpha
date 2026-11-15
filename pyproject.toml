@@ -54,6 +54,9 @@ select = ["E", "F", "W", "I", "B", "UP", "S102", "S301", "S307"]
 # The latency script must also run on the system Python 3.9, so it keeps older
 # syntax, and its prompt-building lines are long on purpose.
 "scripts/*" = ["E501", "UP"]
+# The report module holds the page's style sheet and its HTML and SVG as
+# strings. Breaking those at 100 characters makes them harder to read, not easier.
+"src/phantom_alpha/bench/report.py" = ["E501"]
 
 # --- mypy: static type checker ----------------------------------------------
 [tool.mypy]

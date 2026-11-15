@@ -24,6 +24,7 @@ from phantom_alpha.bench.config import (
     BenchmarkConfig,
     ControlAnalysis,
     PartConfig,
+    config_from_json,
     load_benchmark_config,
 )
 from phantom_alpha.bench.datasets import HOLDOUT, VALIDATION
@@ -210,6 +211,21 @@ def test_the_control_analysis_must_name_a_part_of_this_benchmark() -> None:
         make_config(control_analysis=ControlAnalysis("control", 5, 100, 5, 200))
     two = (MARKET, PartConfig("control", None, "some/control.toml"))
     make_config(parts=two, control_analysis=ControlAnalysis("control", 5, 100, 5, 200))
+
+
+def test_a_stored_configuration_is_read_back_as_it_was(tmp_path: Path) -> None:
+    # The report rebuilds the configuration from the freeze manifest.
+    for text in (GOOD, GOOD + TIME_MATCHED, GOOD + ANALYSIS, GOOD + TIME_MATCHED + ANALYSIS):
+        config = load(tmp_path, text)
+        stored = json.loads(json.dumps(config.to_json()))  # as it comes back from a file
+        assert config_from_json(stored) == config
+        assert config_from_json(stored).sha256() == config.sha256()
+
+
+def test_what_is_not_a_stored_configuration_is_refused() -> None:
+    for wrong in ({}, {"name": "x"}, {"name": "x", "systems": 3}):
+        with pytest.raises(ConfigError):
+            config_from_json(wrong)
 
 
 # --- research and freeze -----------------------------------------------------------------

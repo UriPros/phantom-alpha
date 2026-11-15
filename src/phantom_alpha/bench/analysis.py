@@ -56,7 +56,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from phantom_alpha.agents.log import LOG_FILE, AttemptRecord, RunHeader, read_log
-from phantom_alpha.bench.config import LLM_SYSTEMS, SYSTEM_RANDOM
+from phantom_alpha.bench.config import LLM_SYSTEMS, SYSTEM_RANDOM, SYSTEM_RANDOM_LONG
 from phantom_alpha.bench.control import CONTROL_FILE
 from phantom_alpha.bench.datasets import HOLDOUT, PERIODS, RESEARCH, VALIDATION
 from phantom_alpha.bench.evaluate import BASELINES, BUY_AND_HOLD
@@ -124,6 +124,33 @@ def _median(values: Sequence[float | None]) -> float | None:
     return float(statistics.median(present)) if present else None
 
 
+def _median_never_falling(values: Sequence[float | None]) -> float | None:
+    """The median of best-so-far values over the seeds, where a seed that has
+    no eligible strategy yet counts as lower than every value.
+
+    None while the middle seed (or one of the two middle seeds) has no value.
+    Defined this way the median of curves that never fall never falls either.
+    Taking the median of only the seeds that have a value would not do: the
+    curve would drop whenever a seed found its first, modest strategy.
+
+    Worked example: [0.5, None, 0.3] -> ordered None, 0.3, 0.5 -> 0.3;
+    [0.5, None] -> None (one of the two middle values is missing).
+    """
+    if not values:
+        return None
+    present = sorted(value for value in values if value is not None)
+    ordered: list[float | None] = [None] * (len(values) - len(present)) + list(present)
+    lower, upper = ordered[(len(ordered) - 1) // 2], ordered[len(ordered) // 2]
+    if lower is None or upper is None:
+        return None
+    return (lower + upper) / 2.0
+
+
+# The order in which systems are listed when nothing else says: the common
+# budget first, the long run last.
+SYSTEM_ORDER = (SYSTEM_RANDOM, *LLM_SYSTEMS, SYSTEM_RANDOM_LONG)
+
+
 # --- the research part: attempts and curves ------------------------------------------------------
 
 
@@ -139,12 +166,19 @@ def attempts_summary(runs: Sequence[Sequence[AttemptRecord]]) -> dict[str, Any]:
     }
 
 
-def curves_summary(runs: Sequence[Sequence[AttemptRecord]]) -> dict[str, Any]:
+def curves_summary(
+    runs: Sequence[Sequence[AttemptRecord]], by_attempt: bool = True
+) -> dict[str, Any]:
     """The best-so-far curves of one system: by attempt and by running time.
 
-    by attempt   entry k - 1 is the median, over the seeds whose curve has a
-                 value there, of the best eligible research Sharpe after k
-                 attempts; None while no seed has one.
+    With `by_attempt` False the curve by attempt is left empty. That is for
+    the long random run: it has tens of thousands of attempts, its attempt
+    axis is not the one the systems share, and it belongs on the time axis.
+
+    by attempt   entry k - 1 is the median over the seeds of the best eligible
+                 research Sharpe after k attempts. A seed without an eligible
+                 strategy yet counts as the lowest; the entry is None while
+                 the middle seed has none (_median_never_falling).
     by time      the same, read at the moments of a grid that runs from the
                  first finished attempt of any seed to the end of the longest
                  run, evenly spaced on a logarithmic scale (random search
@@ -153,9 +187,11 @@ def curves_summary(runs: Sequence[Sequence[AttemptRecord]]) -> dict[str, Any]:
     curves = [best_so_far(records) for records in runs]
     times = [[record.timing.elapsed_s for record in records] for records in runs]
     longest = max(len(curve) for curve in curves)
-    by_attempt = [
-        _median([curve[k] if k < len(curve) else curve[-1] for curve in curves if curve])
-        for k in range(longest)
+    medians = [
+        _median_never_falling(
+            [curve[k] if k < len(curve) else curve[-1] for curve in curves if curve]
+        )
+        for k in range(longest if by_attempt else 0)
     ]
     seconds = [run[-1] for run in times if run]
     first = min((run[0] for run in times if run), default=0.0)
@@ -167,11 +203,13 @@ def curves_summary(runs: Sequence[Sequence[AttemptRecord]]) -> dict[str, Any]:
         grid = [low * ratio ** (k / (TIME_GRID_POINTS - 1)) for k in range(TIME_GRID_POINTS)]
         grid[-1] = last  # exactly the end of the longest run, whatever the rounding
     by_time = [
-        _median([value_at(run, curve, at) for run, curve in zip(times, curves, strict=True)])
+        _median_never_falling(
+            [value_at(run, curve, at) for run, curve in zip(times, curves, strict=True)]
+        )
         for at in grid
     ]
     return {
-        "by_attempt": {"median": by_attempt, "seeds": curves},
+        "by_attempt": {"median": medians, "seeds": curves if by_attempt else []},
         "by_time": {"grid": grid, "median": by_time},
         "run_seconds": seconds,
         "median_run_seconds": _median(seconds),
@@ -560,7 +598,11 @@ def _model_facts(headers: Sequence[RunHeader]) -> dict[str, Any] | None:
         sources = [client if isinstance(client, Mapping) else {}, header.proposer]
         for source in sources:
             for name, value in source.items():
-                if name != "system_prompt" and isinstance(value, str | int | float | bool):
+                # Left out: the long prompt text, and what belongs to one
+                # system and not to the model (whether it reflects).
+                if name in ("system_prompt", "reflect", "notes_limit"):
+                    continue
+                if isinstance(value, str | int | float | bool):
                     facts[name] = value
         return facts
     return None
@@ -588,7 +630,11 @@ def analyse(directory: Path, settings: BootstrapSettings = BOOTSTRAP) -> dict[st
     research: dict[str, dict[str, Any]] = {}
     for part in part_names:
         research[part] = {"attempts": {}, "curves": {}, "seeds": [], "datasets": []}
-        for system, paths in logs.get(part, {}).items():
+        found = logs.get(part, {})
+        ordered = [system for system in SYSTEM_ORDER if system in found]
+        ordered += [system for system in found if system not in SYSTEM_ORDER]
+        for system in ordered:
+            paths = found[system]
             runs = []
             for path in paths:
                 header, records = read_log(path)
@@ -603,7 +649,9 @@ def analyse(directory: Path, settings: BootstrapSettings = BOOTSTRAP) -> dict[st
             research[part]["seeds"] = [_seed_number(path) for path in paths]
             if any(runs):
                 research[part]["attempts"][system] = attempts_summary(runs)
-                research[part]["curves"][system] = curves_summary(runs)
+                research[part]["curves"][system] = curves_summary(
+                    runs, by_attempt=system != SYSTEM_RANDOM_LONG
+                )
 
     first = headers[0]
     report: dict[str, Any] = {

@@ -78,4 +78,5 @@ coverage.xml
 
 # --- Claude Code local state -------------------------------------------------
 .claude/settings.local.json
+.claude/launch.json
 .claude/.cc-writes/

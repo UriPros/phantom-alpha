@@ -42,13 +42,27 @@ from phantom_alpha.agents.prompts import TaskFacts
 from phantom_alpha.agents.random_search import SYSTEM_NAME as RANDOM_SYSTEM
 from phantom_alpha.agents.random_search import RandomProposer, random_settings
 from phantom_alpha.agents.types import STATUSES, Proposer
-from phantom_alpha.bench.config import MOCK_LLM, BenchmarkConfig, load_benchmark_config
+from phantom_alpha.bench.analysis import analyse
+from phantom_alpha.bench.config import (
+    MOCK_LLM,
+    BenchmarkConfig,
+    config_from_json,
+    load_benchmark_config,
+)
+from phantom_alpha.bench.control import CONTROL_FILE, control_analysis
 from phantom_alpha.bench.datasets import HOLDOUT, RESEARCH, VALIDATION, DataSource
-from phantom_alpha.bench.freeze import FREEZE_FILE, HASH_KEY, FreezeError
+from phantom_alpha.bench.freeze import (
+    FREEZE_FILE,
+    HASH_KEY,
+    FreezeError,
+    read_manifest,
+    write_atomically,
+)
 from phantom_alpha.bench.ledger import LedgerError
 from phantom_alpha.bench.protocol import (
     EXPLORATORY,
     FINAL,
+    HOLDOUT_FILE,
     Benchmark,
     ProtocolError,
     freeze_stage,
@@ -57,6 +71,7 @@ from phantom_alpha.bench.protocol import (
     research_stage,
     validation_stage,
 )
+from phantom_alpha.bench.report import render
 from phantom_alpha.bench.selection import SELECTION_V1
 from phantom_alpha.bench.systems import LLMSettings
 from phantom_alpha.data.config import ConfigError, load_control, load_universe
@@ -840,6 +855,57 @@ def _benchmark(args: argparse.Namespace) -> int:
     return 0
 
 
+REPORT_HTML = "report.html"
+REPORT_JSON = "report.json"
+
+
+def _report(args: argparse.Namespace) -> int:
+    """Write the report of a benchmark run: report.json (every number) and report.html.
+
+    Reads the files of the run and nothing else. For a run whose configuration
+    asks for the control analysis and whose holdout has been evaluated, that
+    analysis is computed first (once; it is stored in the run's directory).
+    """
+    directory: Path = args.run
+    if not directory.is_dir():
+        raise ProtocolError(f"{directory} is not a directory")
+    manifest_path = directory / FREEZE_FILE
+    if manifest_path.exists() and (directory / HOLDOUT_FILE).exists():
+        manifest = read_manifest(manifest_path)
+        config = config_from_json(manifest["config"])
+        commit = _git_commit()
+        if config.control_analysis is not None:
+            if not (directory / CONTROL_FILE).exists() and commit != manifest["git_commit"]:
+                print(
+                    f"note: the run was frozen at commit {manifest['git_commit']}; the control "
+                    f"analysis is computed by the code at {commit}"
+                )
+            bench = Benchmark(
+                directory=directory,
+                kind=manifest["kind"],
+                config=config,
+                rule=SELECTION_V1,  # refused if the run was made under another rule
+                source=DataSource(args.root, None, ()),  # not used: the analysis makes its own data
+                clock=SystemClock(),
+                code_version=__version__,
+                git_commit=commit,
+                ledger=directory / RUN_LEDGER,
+            )
+            control_analysis(bench, print)
+    report = analyse(directory)
+    out: Path = args.out if args.out is not None else directory
+    out.mkdir(parents=True, exist_ok=True)
+    # allow_nan=False: a NaN in the report would be a bug, and is not valid JSON.
+    write_atomically(out / REPORT_JSON, json.dumps(report, indent=1, allow_nan=False) + "\n")
+    write_atomically(out / REPORT_HTML, render(report))
+    run = report["run"]
+    state = "evaluated" if run["evaluated"] else "research only"
+    print(f"report     {run['name']} ({run['kind']}, {state})")
+    print(f"numbers    {out / REPORT_JSON}")
+    print(f"page       {out / REPORT_HTML}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser. Kept separate from main() so tests can inspect it."""
     parser = argparse.ArgumentParser(
@@ -1010,6 +1076,20 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--universe-config", type=Path, default=Path("configs/universe.toml"))
     benchmark.add_argument("--control-config", type=Path, default=Path("configs/control.toml"))
     benchmark.set_defaults(handler=_benchmark)
+
+    report = commands.add_parser(
+        "report",
+        help="write the report of a benchmark run (report.html and report.json)",
+        description="Build the report of a benchmark run from the files in its directory. "
+        "The page is self-contained: it needs no network and no other file. A run that "
+        "stopped after research gets the research part only.",
+    )
+    report.add_argument("run", type=Path, help="the directory of a benchmark run")
+    report.add_argument(
+        "--out", type=Path, default=None, help="where to write the two files; default: the run"
+    )
+    report.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
+    report.set_defaults(handler=_report)
 
     return parser
 

@@ -540,15 +540,15 @@ def test_the_attempts_of_a_system_are_counted_per_seed_and_in_total() -> None:
     assert summary["total"]["eligible"] == 5
 
 
-def test_the_curve_by_attempt_is_the_median_of_the_seeds_that_have_a_value() -> None:
+def test_the_curve_by_attempt_is_the_median_over_the_seeds_and_never_falls() -> None:
     curves = curves_summary([RUN_A, RUN_B])
-    # After attempt 1: A has nothing, B has 0.20 -> 0.20. After 2: 0.40 and 0.20 -> 0.30.
-    # After 3: 0.60 and 0.90 -> 0.75.
-    assert curves["by_attempt"]["median"] == [
-        pytest.approx(0.20),
-        pytest.approx(0.30),
-        pytest.approx(0.75),
-    ]
+    # After attempt 1: A has nothing yet, B has 0.20. A seed without a value
+    # counts as the lowest, and with two seeds both middle values are needed:
+    # no median yet. After 2: 0.40 and 0.20 -> 0.30. After 3: 0.60 and 0.90 -> 0.75.
+    # (As first written this test expected 0.20 after attempt 1, the median of
+    # the seeds that have a value. Drawn, that definition gave a best-so-far
+    # curve that fell when a seed found its first strategy, so it was changed.)
+    assert curves["by_attempt"]["median"] == [None, pytest.approx(0.30), pytest.approx(0.75)]
     assert curves["by_attempt"]["seeds"] == [[None, 0.40, 0.60], [0.20, 0.20, 0.90]]
     assert curves["run_seconds"] == [4.0, 8.0] and curves["median_run_seconds"] == 6.0
 
@@ -561,13 +561,35 @@ def test_the_curve_by_time_runs_from_the_first_finished_attempt_to_the_end_of_th
     assert grid[0] == pytest.approx(0.5) and grid[-1] == 8.0
     assert all(earlier < later for earlier, later in zip(grid, grid[1:], strict=False))
     assert len(grid) == len(median)
-    # At 0.5 s only B has finished an attempt (0.20). At the end both have: 0.60 and 0.90.
-    assert median[0] == pytest.approx(0.20) and median[-1] == pytest.approx(0.75)
-    # The curve of a median of curves that never fall never falls ... only
-    # while the same seeds have a value; here A joins at 2 s with 0.40 and the
-    # median rises from 0.20 to 0.30.
+    # At 0.5 s only B has finished an attempt: one of two seeds, no median yet.
+    # At the end both have a value: 0.60 and 0.90.
+    assert median[0] is None and median[-1] == pytest.approx(0.75)
+    # From 2 s on A has 0.40 and B 0.20: the median is 0.30.
     at_two = next(value for at, value in zip(grid, median, strict=True) if at >= 2.0)
     assert at_two == pytest.approx(0.30)
+    # A median of curves that never fall never falls.
+    drawn = [value for value in median if value is not None]
+    assert all(earlier <= later for earlier, later in zip(drawn, drawn[1:], strict=False))
+
+
+def test_with_three_seeds_the_median_is_the_middle_seed_once_it_has_a_value() -> None:
+    # Best so far after each attempt:   attempt 1   2      3
+    #   seed a                          0.50        0.50   0.50
+    #   seed b                          None        None   0.10
+    #   seed c                          None        0.30   0.30
+    # Ordered with "no value" lowest, the middle of three is: None, 0.30, 0.30.
+    # (The median of only the seeds that have a value would be 0.50, 0.40, 0.30:
+    # a best-so-far curve that falls.)
+    runs = [
+        [logged(1, 0.50), logged(2, 0.10), logged(3, 0.20)],
+        [logged(1, status=INVALID_STRATEGY), logged(2, status=INVALID_STRATEGY), logged(3, 0.10)],
+        [logged(1, status=INVALID_STRATEGY), logged(2, 0.30), logged(3, 0.05)],
+    ]
+    assert curves_summary(runs)["by_attempt"]["median"] == [
+        None,
+        pytest.approx(0.30),
+        pytest.approx(0.30),
+    ]
 
 
 def test_a_system_whose_runs_found_nothing_has_an_empty_curve() -> None:
@@ -626,7 +648,11 @@ def test_the_report_counts_the_attempts_that_are_in_the_logs(finished: Benchmark
         records = [read_log(finished.log_path("market", system, number))[1] for number in (0, 1)]
         assert part["attempts"][system]["attempts"] == 2 * budget
         assert part["attempts"][system]["per_seed"] == [status_counts(run) for run in records]
-        assert len(part["curves"][system]["by_attempt"]["median"]) == budget
+        # The long run is drawn against time only: its attempts are not the
+        # attempts the systems share, and there are tens of thousands of them.
+        by_attempt = 0 if system == "random_long" else budget
+        assert len(part["curves"][system]["by_attempt"]["median"]) == by_attempt
+        assert len(part["curves"][system]["by_time"]["median"]) == 60
     # The mock model produces invalid replies and duplicates: the report lists them.
     total = part["attempts"]["llm"]["total"]
     assert total["invalid_json"] + total["invalid_strategy"] + total["llm_error"] > 0
