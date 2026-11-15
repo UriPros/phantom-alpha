@@ -149,7 +149,8 @@ phantom-alpha/
 │   ├── metrics/              # eight pure functions; contract in conventions.py
 │   ├── dsl/                  # spec, validate, canonical, interpret, sample
 │   ├── agents/               # llm client, mock, prompts, proposers, loop
-│   ├── bench/                # protocol, freeze, selection, ledger, stats, report
+│   ├── bench/                # protocol, freeze, selection, ledger, timematch, stats,
+│   │                         #   summary, control, analysis, report
 │   ├── demo_data/            # small bundled synthetic dataset
 │   └── cli.py
 ├── tests/                    # mirrors src/ one to one
@@ -563,6 +564,15 @@ search gets as many attempts as fit in the LLM agent's median wall-clock time.
 It answers "does the LLM beat brute force given the same time?" and is labelled
 as secondary everywhere.
 
+*As built in M8 (D-72):* random search makes one long run per seed and part
+with the same seed and its own budget. The validation stage cuts it at the
+median running time of each LLM system and applies the same selection rule to
+the cut; the holdout stage evaluates what was selected. The cut comes from the
+frozen logs. Measured speed of random search on a market of the real shape:
+40,000 attempts in 822 s, about 17,000 in the 400 s the plain agent takes and
+32,000 in the 673 s of the reflecting agent
+([docs/measurements/random_search_speed_2026-11-13.json](docs/measurements/random_search_speed_2026-11-13.json)).
+
 ### 7.5 Anonymization (D-10)
 
 The agent sees: a task statement, the DSL specification, "N liquid assets
@@ -685,6 +695,12 @@ counts of invalid, failed and duplicate attempts. No claim of superiority unless
 the interval for the difference excludes zero, and the report states the number
 of comparisons made.
 
+*As built in M8 (D-73, D-76):* 95% percentile intervals from 2,000 resamples
+with one fixed seed. A difference needs both of its intervals to exclude zero.
+A run that selected nothing counts as a Sharpe ratio of 0. The comparisons are
+fixed in the code: 11 per part. The numbers are computed from the stored
+results (`bench/analysis.py`); the page is `bench/report.py`.
+
 ### 8.6 The no-alpha control run (D-18)
 
 The whole protocol is run a second time, unchanged, on the control datasets of
@@ -717,6 +733,12 @@ shown to be skilled; it has only not been shown to be fooled more easily.
 
 The definitions above are fixed now. The numbers 200 and 200 were frozen with
 the selection rule on 2026-11-13 (D-69).
+
+*As built in M8 (D-74):* the true Sharpe is the mean over the research rows of
+the fresh markets; the reference is a benchmark of its own, run through the
+same four stages; the seeds of all fresh markets are in the configuration and
+so in the freeze. The report also gives the inflation of a strategy's edge
+over buy and hold, which leaves out the luck of the one market it was found on.
 
 **If time runs short, in this order:** drop the 200-realisation reference; run
 the control with 4 seeds instead of 8; run it for random search only and say
@@ -1045,6 +1067,12 @@ report.
   its interval and the number of seeds behind it, and the three quantities are
   checked against a small hand-built run in a test.
 - **Demo:** `uv run phantom-alpha report runs/exploratory/<run_id>`
+- **Outcome (2026-11-15):** done, with the time-matched random search (D-72).
+  The statistics, the cut of the long run and the summaries had their contract
+  and hand-computed tests committed before their bodies (fe1f0fc, then
+  cf8a49f), and none of those tests was changed. The page was looked at in a
+  browser, which found three faults that are fixed. No package was installed
+  (D-75). Planted bugs: PROGRESS.md.
 
 ### M9 — Commands, CI demo, README, the final run
 `demo` and `benchmark` polished; CI runs the demo; README with architecture
@@ -1073,8 +1101,10 @@ are reported before anything is changed.
 | GitHub Actions | CI | the Free plan's included allowance (about 2,000 Linux minutes a month) covers a private repo; with no payment method, jobs stop rather than bill |
 
 Runtime dependencies, all free and open source: numpy, pandas, pyarrow,
-yfinance, httpx, jinja2, matplotlib. Each is added, and its exact version pinned
-in `uv.lock`, in the milestone that first uses it (D-21). The command line uses
+yfinance, httpx. Each is added, and its exact version pinned
+in `uv.lock`, in the milestone that first uses it (D-21). The plan also listed
+jinja2 and matplotlib for the report; they were not needed and are not
+installed (D-75). The command line uses
 the standard library's `argparse` (D-20).
 
 ## 12. Risks

@@ -120,3 +120,79 @@ eight metrics on research, validation and holdout at the benchmark's cost and
 at each other cost level (no re-selection), and the daily holdout returns at
 the benchmark's cost. The statistics and the report are computed from this
 file and from `validation.json`; no later code loads holdout prices.
+
+## 8. The time-matched random search (secondary analysis)
+
+The main comparison gives every system the same number of attempts. An attempt
+costs an LLM agent seconds and random search milliseconds, so a second
+question was fixed in advance: does the agent beat random search given the
+same *time*? (PLAN.md section 7.4, decision D-72.)
+
+    [time_matched]
+    attempts = <budget of the long run>
+
+With this table in the configuration, random search makes one more run per
+seed and part, `random_long`, with the same seed and the larger budget. Its
+first attempts are therefore the attempts of the run with the common budget.
+It goes through the same stages:
+
+| Stage | What happens to the long run |
+|---|---|
+| research | it is run like any other run; nothing is stopped by a clock |
+| freeze | its log and its candidates are frozen with the others |
+| validation | it is cut, once per LLM system, at the median running time of that system's runs on the same part; the selection rule is applied to the attempts finished by then; only the shortlisted strategies are scored |
+| holdout | what each cut selected is evaluated like any selection, and named in the ledger with `matched_to` |
+
+The results are stored apart from the systems, under `time_matched`, in
+`validation.json` and `holdout.json`. If the long run ended before the limit,
+random search had less time than the agent: the cut is the whole run and is
+flagged `exhausted`. The running times come from the frozen attempt logs, so
+the cut cannot move after the freeze.
+
+## 9. The analysis of the no-alpha control
+
+    [control_analysis]
+    part = "<the control part>"
+    true_sharpe_paths = 200
+    true_sharpe_first_seed = <seed>
+    reference_realisations = 200
+    reference_first_seed = <seed>
+
+Computed after the holdout, once, into `control_analysis.json` (decision D-74):
+
+- **True Sharpe.** Every strategy the control part selected is scored on the
+  research rows of `true_sharpe_paths` fresh markets from the same generator;
+  the mean is its true Sharpe. Buy and hold is measured the same way.
+- **Reference.** Random search, with the benchmark's budget and selection
+  rule, on `reference_realisations` further markets. It is a benchmark of its
+  own in `control_reference/`, run through the same four stages, with its own
+  freeze and its own ledger.
+
+The seeds are part of the configuration and therefore of the freeze. A seed
+that is one of the control part's own realisations is refused. Everything
+here is synthetic data made for the purpose; none of it is protected.
+
+## 10. The report
+
+    uv run phantom-alpha report <run directory>
+
+writes `report.json` (every number) and `report.html` (one self-contained
+page: no script, no network, the charts inside the file). It reads the files
+of the run and nothing else; no price is loaded. The log hashes are checked
+against the freeze, and results of another freeze are refused. If the
+configuration asks for the control analysis and the holdout has been
+evaluated, that analysis is computed first.
+
+What the page shows, per part: how the attempts ended (invalid, duplicate,
+failed); the best eligible research Sharpe by attempt and by running time;
+what each run selected and its Sharpe ratio on research, validation and
+holdout; the spread across seeds; the differences between systems, each with
+an interval from resampling seeds and one from resampling days; the rank
+correlation of research and validation results; other cost levels; the
+time-matched cuts. For the control part: the phantom-alpha rate, the
+false-pass rate and the Sharpe inflation, each with the number of seeds
+behind it, and the reference.
+
+A run that stopped after research (an exploratory run on protected data) gets
+the research part only. A run that selected nothing counts as a Sharpe ratio
+of 0 in every comparison (D-73). How the intervals are computed: D-76.

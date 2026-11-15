@@ -5,6 +5,89 @@ Words used precisely: **implemented** = the code exists; **tested** = automated
 tests pass and their output was shown; **verified** = run end to end and the
 result inspected.
 
+## State when the session of 2026-11-15 was cut off (read this first)
+
+The session ran out of usage in the middle of closing M8. Everything below
+this section is the state of 2026-11-13 and is stale where the two disagree.
+
+**Done and committed (1,433 tests pass at 3f269b5; ruff and mypy clean):**
+
+- 7e5e1a6: Oriol's decisions at the M7 stop. Selection rule frozen as
+  version 1 (drawdown 40%, turnover 24, exposure 20%, shortlist 5); prompt
+  version 2 stays; no random search on real data (D-69 to D-71). The rule
+  objects are `ELIGIBILITY_V1` and `SELECTION_V1`.
+- fe1f0fc, then cf8a49f: `bench/stats.py`, `timematch.py`, `summary.py`.
+  Contract and 84 hand-computed tests first, bodies after; no test changed.
+- 51ca431: the time-matched random search through the four stages
+  (`[time_matched]`, system `random_long`), and `[control_analysis]`.
+- 1f02bc7: `bench/control.py` (true Sharpe, reference) and
+  `bench/analysis.py` (every number of the report).
+- 3f269b5: `bench/report.py` and `phantom-alpha report <run>`. No package was
+  installed: no jinja2, no matplotlib (D-75).
+
+*Verified:* the demo benchmark and its report were run end to end and the
+page was looked at in a browser (three faults found and fixed, each with a
+test). *Decisions:* D-72 to D-76 in docs/DECISIONS.md.
+
+**Not finished: the planted-bug check of M8.** A script was planting 71 bugs
+one at a time when the session ended (`runs/_handover/plant.py`; partial
+results beside it). Of the first 47, 44 were caught and 3 were not:
+
+1. the zero tolerance dropped in `stats.sharpe_rows`;
+2. the long run cut at the slowest LLM run instead of the median;
+3. a cut's selection evaluated from the short random run.
+
+The three missing tests are written and NOT applied:
+`runs/_handover/apply_tests.py` (run from the repository root, then run the
+tests). Bugs 48 to 71 (analysis, control, report, command) have no recorded
+result: run the script again. Then write D-77.
+
+**Warning.** The script changes one file under `src/phantom_alpha/` at a time
+and restores it. If `git status` shows a modified file under `src/`, it was
+killed mid-way: `git checkout -- src/` is safe, no source change is
+uncommitted.
+
+**In the working tree, deliberately not committed:**
+
+- `README.md` (rewritten for M9) and `CLAUDE.md` (command list): both mention
+  `phantom-alpha demo`, which does not exist yet.
+- `configs/benchmark.toml`: the PROPOSED final configuration, not approved.
+- `configs/pilot.toml`, `configs/control_pilot.toml`: a dress rehearsal with
+  the real model on development markets. Never run.
+
+**Next, in order:**
+
+1. Finish the planted-bug check as above.
+2. The `demo` command: `runs/_handover/apply_demo.py` holds the change
+   (simulated clock, so the demo gives the same files twice). It was never
+   applied or tested. Add tests and a CI step, then commit README and CLAUDE.md.
+3. The pilot: start `ollama serve` (it is not running), then
+   `benchmark --config configs/pilot.toml` and `report`. Measure times.
+4. Update PLAN 9.2 and 9.3 (the long random run adds hours; see below).
+5. **Stop before the final run** and show Oriol the configuration and the
+   freeze checklist. He asked for exactly that.
+
+**The proposed final configuration** (`configs/benchmark.toml`): model
+`qwen3.5:9b-q4_K_M`, prompt 2, rule 1; systems random, llm, llm_reflect;
+seeds 101 to 108; 40 attempts; costs 5 bp (also 0 and 10); parts: the real
+dataset `etf10-20261111-a0f9ff85` and the eight control markets; long random
+run of 40,000 attempts; control analysis 200 + 200 fresh markets. Expected
+research time per seed and part: about 400 s + 673 s + 822 s, so about 4.2
+hours per part and 8.5 to 10 hours in all, in two sessions; everything after
+the freeze takes minutes. Measured: 40,000 attempts of random search in 822 s
+(docs/measurements/random_search_speed_2026-11-13.json, taken while tests
+were running, so on the slow side).
+
+**Open questions for Oriol:**
+
+1. The time-matched search uses the same shortlist of 5 (D-72). Agreed?
+2. The long run's budget, 40,000, adds about 3.7 hours. Keep it, or smaller?
+3. Seeds 101 to 108, never used in development, instead of 0 to 7?
+4. The report without jinja2 and matplotlib (D-75)?
+5. With a long run the freeze manifest lists 640,000 candidate hashes (about
+   43 MB). Accept, or store one hash per long run? It must be decided before
+   the final freeze.
+
 ## Current state (2026-11-13)
 
 **M0 to M7 are done, except one step of M7 that is Oriol's: freezing the

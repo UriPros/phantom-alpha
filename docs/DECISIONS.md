@@ -718,3 +718,93 @@ eligible at 30% and at 40%) and would have been allowed by PLAN 8.2. Oriol
 declined: the decision rests on the baseline's drawdown and does not depend on
 that count, and declining keeps the statement "no search of any kind was run
 on the real dataset before the final run" true without a footnote.
+
+**D-72 — Time-matched random search: one long run per seed with the same seed,
+cut afterwards at the median running time of each LLM system; the same
+selection rule (M8).**
+PLAN 7.4 pre-registered the question "does the agent beat brute force given
+the same time?". As built: random search makes a second run per seed and part
+(system `random_long`) with its own, larger budget, written in the
+configuration (`[time_matched] attempts`). Nothing is stopped by a clock: a
+run's budget is fixed in its header before it starts (D-46), so the log stays
+a function of the settings. The cut is made in the validation stage, from the
+frozen logs: for each LLM system the limit is the median, over the seeds of a
+part, of the running time of its runs; the cut keeps the attempts of the long
+run finished within that time. The frozen selection rule, with the same
+shortlist of 5, is applied to the cut; the holdout stage evaluates what it
+selected and the ledger names it. Why the same seed: the long run then begins
+with exactly the attempts of the equal-budget run, so "time-matched random
+search" is the same search, continued. Why the same shortlist: a larger one
+for the longer search would add a second difference between the two sides of
+the comparison. Why the median: one run that hit a timeout should not set the
+limit. If the long run ends before the limit, random search had less time
+than the agent; the cut is flagged `exhausted` and the report says so. Only
+the shortlisted strategies of a cut are scored on validation (a long run has
+tens of thousands of candidates). The running time is this machine's: model
+calls on the GPU against single-threaded Python. *Chosen as the default
+because Oriol asked for the analysis without deciding the shortlist question
+left open at the M7 stop; he can overrule it before the final freeze.*
+
+**D-73 — A run that selected nothing is compared with a Sharpe ratio of 0, not
+left out.**
+Such a run holds cash on the holdout: it earns exactly nothing with no risk,
+and its Sharpe ratio is 0/0. Leaving these runs out of the comparisons and of
+the spread across seeds would reward a system for failing to select. Counting
+them as 0 says "it earned nothing": a positive Sharpe beats it, a negative one
+loses to it. The same holds inside the bootstrap (a resample of zeros is 0).
+Every comparison states how many runs on each side selected nothing. In the
+control's two rates such a run counts as "no discovery".
+
+**D-74 — The control analysis as built: true Sharpe on the research rows of
+fresh markets, the reference as a benchmark of its own, and one number more
+than the plan.**
+*True Sharpe.* Each fresh market is cut at the end of its research period and
+the strategy is scored on its research rows: the same number of days as the
+research Sharpe it is compared with, and no later row is ever held. The mean
+is reported with its standard error. *Seeds.* The fresh markets' generator
+seeds are in the benchmark configuration (`[control_analysis]`), so they are
+part of the freeze; a seed that is one of the control part's own realisations
+is refused. *Reference.* Random search on 200 further control markets is run
+as a small benchmark through the same four stages, in a subdirectory with its
+own freeze and ledger. So its validation and holdout numbers are computed by
+the validation and holdout stages and by nothing else, which is what the rule
+"only those stages compute a number from a later price" asks. Its rates are
+given over all markets and as their range across disjoint groups of as many
+markets as the benchmark has seeds. *One number more.* The plan's Sharpe
+inflation (research minus true) also contains the luck of the one market a
+search ran on, which lifts or lowers every strategy and the baseline alike.
+The report gives it as defined and, beside it, the inflation of the edge over
+buy and hold: (research - buy and hold's research) minus (true - buy and
+hold's true). The definition of the plan is unchanged.
+
+**D-75 — The report is built without jinja2 and matplotlib; nothing was
+installed (changes PLAN section 11).**
+The approved plan listed both, and CLAUDE.md says to ask before installing.
+The page is one HTML file made with string formatting and `html.escape`; its
+four kinds of chart are SVG written element by element, about three hundred
+lines. What that buys: no new dependency, a page with no script and no
+external address, and the same bytes for the same numbers on any machine (a
+plotting library's output changes with its version and its fonts). What it
+costs: the charts are plain, and their code is ours to maintain. Looking at
+the first rendered page found three faults (axes that did not cover the data,
+a median curve that could fall, systems in alphabetical order); each is fixed
+and has a test. Oriol can overrule this: the numbers are in report.json, so
+another renderer needs no change to the analysis.
+
+**D-76 — The statistics of the report, fixed in the code before any result.**
+Percentile intervals at 95% from 2,000 resamples; stationary block bootstrap
+with a mean block of 21 days, also shown at 10 and 42; one fixed bootstrap
+seed, so a run directory always gives the same report. A comparison resamples
+the same days for both sides and for every seed (one index matrix per series
+length). A difference is called distinguishable only if the seeds interval
+and the days interval both exclude zero. The comparisons are listed by a
+function, not chosen after the fact: each LLM system against random search,
+the reflecting agent against the plain one, every system against each
+baseline, and the two secondary time-matched ones: 11 per part, 22 with the
+control part, and the page says so. The median best-so-far curve counts a
+seed without an eligible strategy as the lowest value, so it never falls.
+Stated limitation: with 8 seeds a bootstrap over seeds is somewhat too narrow
+(it can never reach beyond the smallest and the largest seed); the plan asked
+for this interval, and the page says what it cannot do. Measured once, for
+the record: on 300 simulated series with a known Sharpe ratio the 90% block
+interval covered it 267 times (0.89).
