@@ -99,3 +99,37 @@ one. This too is one run.
 prompt, for the reason given in D-59. Oriol confirmed this on 2026-11-13
 (D-70): reverting to version 1 because this one run looked worse would be
 choosing the prompt by its outcome. Both runs stay written up here.
+
+## 3. The pilot: the whole pipeline with the real model, once (prompt version 2, selection rule 1)
+
+On 2026-11-16 the configuration `configs/pilot.toml` was run: the frozen
+prompt and selection rule, both agents, random search, the long random run
+and the control analysis, with 2 seeds and 10 attempts, on the demo market
+and on two development control markets of the real shape. No real data and
+none of the final control markets was involved. It was a dress rehearsal of
+the final run; its numbers are not results. Logs:
+`runs/exploratory/pilot/` (local).
+
+**What it showed about the pipeline.** All 16 research runs, the freeze, the
+validation and holdout stages, the control analysis and the report completed
+in 24 minutes plus 45 seconds. 116 model calls, no attempt lost to a model
+failure. The system prompt the model was sent states the frozen 40% drawdown
+limit. The long random run was cut where the agents' running times say
+(about 2,700 attempts for the agent's 76 s, about 6,300 for the reflecting
+agent's 158 s on the real shape), and where it ended before the limit (the
+smaller demo market) the report says that random search had less time.
+
+**What the model did, for the record.** Of the 40 attempts of each variant
+(4 runs of 10): the agent had 6 invalid strategies and 6 duplicates, the
+reflecting agent 8 invalid and 12 duplicates. As in sections 1 and 2, the
+reflecting variant repeated itself more. Four runs of ten attempts cannot
+say whether that is typical; the final run counts it over 16 runs of 40.
+
+**What random search did with the same time.** On the two control markets
+the median best eligible research Sharpe after ten attempts was 0.62 for the
+agent and 0.47 for the reflecting agent (0.54 for random search with ten
+attempts). The long random run passed 0.62 after 0.7 s of running time and
+stood at 0.96 after 197 s. That is a research
+score in a market with nothing to find: it shows how fast a search
+manufactures a good-looking number, which is what the control is for, and it
+says nothing about which system finds strategies that last.

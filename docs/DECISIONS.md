@@ -837,3 +837,32 @@ rows (raw prices are scaled to the panel's last day, so they do not) and now
 uses the garbage-after-the-period check; one counted chart titles as page
 text. Two definitions were changed after the page was looked at, with their
 tests: the median best-so-far curve (D-76) and the axis ticks.
+
+**D-78 — The demo runs on a simulated clock with a made-up model latency.**
+M9 asks that the demo "produces the same numbers twice". One part of the
+benchmark depends on running times, the time-matched random search, so with
+the real clock its cut differs from run to run. `phantom-alpha demo` therefore
+hands the stages a clock that moves one millisecond per reading (the stages
+already take their clock as a parameter; only `cli.py` owns clocks), and
+wraps the mock model so that each call moves that clock 5 ms: without a
+latency a mock "agent" is as fast as random search and the cut would show
+nothing. Two demo runs then give the same files byte for byte, timestamps
+included, which a test checks. The demo also records no git commit, so its
+files do not depend on what is checked out. Its times are counts of clock
+readings and its dates start on 2000-01-01: obviously not real, on purpose.
+`benchmark --config configs/demo.toml` still uses the real clock.
+
+**D-79 — The proposed final configuration (configs/benchmark.toml). Not
+approved: it waits for Oriol at the stop before the final run.**
+As planned: the 9B model, both LLM systems and random search, 40 attempts,
+8 seeds, 5 basis points, selection rule 1, the real dataset and the eight
+control markets as two parts of one freeze. Three things are proposals of
+this milestone. *Seeds 101 to 108,* not 0 to 7: development runs used 0, 1,
+2, 11 and 12, and random search with a given seed proposes the same
+strategies on any data, so with fresh seeds no final run repeats a search
+anyone has looked at. *A long random run of 40,000 attempts:* measured at
+822 s on a market of the real shape, against 673 s for the reflecting agent,
+so about a fifth of margin; it adds about 3.7 hours to the whole run.
+*Fresh markets from seeds 5,000,001 and 6,000,001 on,* far from the final
+control seeds (9101 to 9108) and from every development seed. A test file
+checks the configuration against the plan without running it.

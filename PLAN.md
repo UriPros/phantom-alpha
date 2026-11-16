@@ -864,6 +864,17 @@ Total LLM time for the finished benchmark is therefore about 6 to 9 hours by
 the first estimate, about 5 to 6 hours by the measurement, over two sessions. The real run and the control run use the
 same seeds and attempts; if one is resized, both are.
 
+*The time-matched random search changes this budget (M8, D-72).* By its
+definition the long random run takes about as long as the slower agent: 822 s
+for 40,000 attempts on a market of the real shape, per seed and part. That is
+8 x 822 s = 1.8 hours per part, where the first plan expected the whole
+non-LLM part to take minutes. Per part the research stage is therefore about
+8 x (400 + 673 + 822) s = 4.2 hours, and about 8.5 hours for both parts; with
+the same 20% margin, 10 hours, in two unattended sessions of about 5 hours.
+The knob, if that is too much, is the budget of the long run
+(`[time_matched] attempts`): a smaller one saves time and makes the report
+say, where it ended early, that random search had less time than the agent.
+
 Not measured yet, so stated as expectations rather than facts:
 
 - Random search, backtests, the time-matched random baseline, the bootstrap and
@@ -886,10 +897,11 @@ Not measured yet, so stated as expectations rather than facts:
 
 | Command | Data | LLM | Hardware | Expected runtime |
 |---|---|---|---|---|
-| `phantom-alpha demo` | bundled synthetic file | mock | any laptop or the CI runner, offline | target: under 1 minute (to be measured in M9) |
-| `phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part market` | real snapshot | local Ollama, 9B | this Mac: M2 Pro, 16 GB, plugged in | 3 to 5.5 hours (estimate above) |
-| the same with `--part control` | no-alpha control markets | local Ollama, 9B | same | 3 to 5.5 hours (same call count) |
+| `phantom-alpha demo` | bundled synthetic file | mock | any laptop or the CI runner, offline | 30 s, measured on this Mac in M9 |
+| `phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part market` | real snapshot | local Ollama, 9B | this Mac: M2 Pro, 16 GB, plugged in | about 4.2 hours, 5 with margin (LLM runs and the long random run) |
+| the same with `--part control` | no-alpha control markets | local Ollama, 9B | same | the same again |
 | `phantom-alpha benchmark --config configs/benchmark.toml --final` | both | none | same | minutes: freeze, validation, holdout |
+| `phantom-alpha report runs/final/benchmark-v1` | 400 fresh synthetic markets | none | same | about 15 minutes the first time (the control analysis), a few minutes afterwards |
 
 (The second and third row replace the plan's `--config configs/control.toml`:
 one configuration, two parts, one freeze. D-60.)
@@ -1085,6 +1097,12 @@ and one control run, both under the same freeze.
 - **Demo:** `uv run phantom-alpha demo`,
   `uv run phantom-alpha benchmark --config configs/benchmark.toml --final` and
   `uv run phantom-alpha benchmark --config configs/control.toml --final`
+- **State (2026-11-16):** everything up to the final run is done: the `demo`
+  command (30 s, the same files twice, run by CI), the README without results,
+  the proposed final configuration with its own tests, and a pilot of the
+  whole pipeline with the real model on development markets. **Stop point
+  (set by Oriol on 2026-11-13): the final run is not started until he has
+  seen the configuration and the freeze checklist** (PROGRESS.md).
 
 ### M10 — Independent review
 A fresh read of the whole repository against this plan and CLAUDE.md. Problems
