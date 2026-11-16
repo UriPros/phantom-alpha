@@ -30,6 +30,7 @@ from phantom_alpha.bench.config import (
 )
 from phantom_alpha.bench.datasets import HOLDOUT, VALIDATION
 from phantom_alpha.bench.evaluate import PeriodEvaluator
+from phantom_alpha.bench.ledger import read_ledger
 from phantom_alpha.bench.protocol import (
     Benchmark,
     StageOrderError,
@@ -529,8 +530,8 @@ def test_what_a_cut_selected_is_evaluated_on_the_holdout_like_any_selection(
 def test_the_ledger_names_what_the_cuts_selected(tmp_path: Path) -> None:
     bench = timed_bench(tmp_path)
     _validation, holdout = run_all(bench)
-    (line,) = bench.ledger.read_text(encoding="utf-8").splitlines()
-    evaluated = json.loads(line)["evaluated"]
+    (line,) = read_ledger(bench.ledger, "holdout")  # the other line is the validation's (D-82)
+    evaluated = line["evaluated"]
     matched = [item for item in evaluated if item.get("system") == SYSTEM_RANDOM_LONG]
     # 2 seeds x 2 LLM systems.
     assert sorted((item["seed"], item["matched_to"]) for item in matched) == [

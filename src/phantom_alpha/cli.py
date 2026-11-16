@@ -118,7 +118,9 @@ from phantom_alpha.engine.scoring import Score, score
 
 DEFAULT_ROOT = Path("data")
 DEFAULT_RUNS = Path("runs")
-# The ledger of the final runs. It is committed: one line per holdout evaluation.
+# The ledger of the final runs. It is committed: one line when a final run
+# begins a search on protected data, one when validation results are written,
+# one per holdout evaluation (bench/ledger.py).
 DEFAULT_LEDGER = Path("results") / "holdout_ledger.jsonl"
 RUN_LEDGER = "holdout_ledger.jsonl"  # an exploratory run keeps its ledger in its own directory
 STAGES = ("research", "freeze", "validation", "holdout")
@@ -892,6 +894,18 @@ def _benchmark(args: argparse.Namespace) -> int:
         ledger=ledger,
         tickers=() if universe is None else universe.tickers,
     )
+    if kind == FINAL and (args.out is not None or args.ledger is not None):
+        # A final run on protected data has one place and one ledger, the
+        # committed one. Elsewhere it would be a search and a look at the
+        # holdout that the committed ledger never hears of (D-82).
+        reserved = protected_datasets(bench)
+        if reserved:
+            names = ", ".join(sorted({version for _part, version in reserved}))
+            raise ProtocolError(
+                f"{names} is protected data: a final run on it is stored in "
+                f"{DEFAULT_RUNS / FINAL / config.name} and recorded in {DEFAULT_LEDGER}. "
+                "--out and --ledger are refused."
+            )
     stages = STAGES if args.stage == "all" else (args.stage,)
     print(f"benchmark {config.name} ({kind}), selection rule {bench.rule.version}")
     print(f"directory {directory}")
@@ -1019,7 +1033,7 @@ def _demo(args: argparse.Namespace) -> int:
     print(f"freeze     {manifest[HASH_KEY]}")
     validation_stage(bench)
     holdout = holdout_stage(bench)
-    print("validation and holdout: done (the holdout has one line in the run's own ledger)")
+    print("validation and holdout: done (each has one line in the run's own ledger)")
     control_analysis(bench, print)
     _print_benchmark(config, holdout)
     # No commit here either, for the same reason as above.
@@ -1250,8 +1264,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--ledger",
         type=Path,
         default=None,
-        help=f"the holdout ledger; default {DEFAULT_LEDGER} for a final run, "
-        "a file in the run's directory otherwise",
+        help=f"the ledger; default {DEFAULT_LEDGER} for a final run, a file in the run's "
+        "directory otherwise. Refused, like --out, for a final run on protected data",
     )
     benchmark.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
     benchmark.add_argument("--universe-config", type=Path, default=Path("configs/universe.toml"))

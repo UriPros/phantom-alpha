@@ -206,3 +206,60 @@ def test_a_damaged_ledger_is_an_error_not_an_empty_ledger(tmp_path: Path) -> Non
     path.write_text('{"record": "holdout"}\n', encoding="utf-8")
     with pytest.raises(LedgerError, match="not a ledger entry"):
         read_ledger(path)
+
+
+def test_the_ledger_holds_three_kinds_of_line_and_a_freeze_is_found_by_kind(
+    tmp_path: Path,
+) -> None:
+    # D-82: besides the holdout, a final run's search on protected data and
+    # every validation are recorded.
+    path = tmp_path / "ledger.jsonl"
+    search = {"record": "research", "config_sha256": "c" * 64, "run_id": "t", "part": "market"}
+    validated = {"record": "validation", "freeze_sha256": "a" * 64, "results_sha256": "v" * 64}
+    append_entry(path, search)
+    assert find_entry(path, "a" * 64) is None
+    append_entry(path, validated)
+    # A validation line is not a holdout line: the holdout was not evaluated.
+    assert find_entry(path, "a" * 64) is None
+    assert find_entry(path, "a" * 64, "validation") == validated
+    append_entry(path, entry("a" * 64))
+    assert find_entry(path, "a" * 64) == entry("a" * 64)
+    assert [item["record"] for item in read_ledger(path)] == ["research", "validation", "holdout"]
+    assert read_ledger(path, "research") == [search]
+    assert read_ledger(path, "holdout") == [entry("a" * 64)]
+    with pytest.raises(ValueError, match="a freeze has a line of the kinds"):
+        find_entry(path, "a" * 64, "research")
+
+
+def test_a_search_may_be_recorded_twice_a_validation_once(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.jsonl"
+    search = {"record": "research", "config_sha256": "c" * 64}
+    append_entry(path, search)
+    append_entry(path, search)  # started again: that is what the second line says
+    validated = {"record": "validation", "freeze_sha256": "a" * 64, "results_sha256": "v" * 64}
+    append_entry(path, validated)
+    with pytest.raises(LedgerError, match="already has an entry"):
+        append_entry(path, validated)
+    assert [item["record"] for item in read_ledger(path)] == ["research", "research", "validation"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        {"freeze_sha256": "a" * 64},  # no kind
+        {"record": "peek", "freeze_sha256": "a" * 64},  # an unknown kind
+        {"record": "research", "freeze_sha256": "a" * 64},  # a search is of a configuration
+        {"record": "validation", "config_sha256": "c" * 64},  # a validation is of a freeze
+        {"record": "holdout", "freeze_sha256": 7},
+    ],
+)
+def test_a_line_that_is_not_one_of_the_three_kinds_is_neither_written_nor_read(
+    tmp_path: Path, line: dict[str, Any]
+) -> None:
+    path = tmp_path / "ledger.jsonl"
+    with pytest.raises(LedgerError, match="not a ledger entry"):
+        append_entry(path, line)
+    assert not path.exists()
+    path.write_text(json.dumps(line) + "\n", encoding="utf-8")
+    with pytest.raises(LedgerError, match="not a ledger entry"):
+        read_ledger(path)

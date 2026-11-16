@@ -19,6 +19,12 @@ attempt, and nothing can be changed between seeing validation and evaluating
 the holdout. Each stage can be run again: it then finds its own output and
 returns it without computing anything.
 
+What the ledger records (bench/ledger.py, D-82): a final run that begins the
+research of a part on protected data; every validation.json that is written;
+every holdout that is evaluated. The validation and holdout lines carry the
+hash of their result file, and a result file is used only if it is the file
+its line recorded.
+
 Two more refusals (PLAN.md section 8.3):
 
     an EXPLORATORY run does not compute a validation or holdout number of
@@ -77,7 +83,13 @@ from phantom_alpha.bench.freeze import (
     write_atomically,
     write_manifest,
 )
-from phantom_alpha.bench.ledger import HOLDOUT_RECORD, append_entry, find_entry
+from phantom_alpha.bench.ledger import (
+    HOLDOUT_RECORD,
+    RESEARCH_RECORD,
+    VALIDATION_RECORD,
+    append_entry,
+    find_entry,
+)
 from phantom_alpha.bench.selection import PeriodScore, SelectionRule, select, shortlist
 from phantom_alpha.bench.systems import LLMSettings, build_proposer
 from phantom_alpha.bench.timematch import cut_at, median_seconds, run_seconds
@@ -259,6 +271,7 @@ def research_stage(
     for part in config.parts:
         if part.name not in wanted:
             continue
+        _record_research_start(bench, part)
         for index, seed in enumerate(config.seeds):
             dataset = bench.source.load(part, index, RESEARCH)
             research = dataset.splits.research
@@ -304,6 +317,52 @@ def research_stage(
                 # `with` closes the log when the block ends, also if the run is interrupted.
                 with open_log(path, header, bench.clock) as log:
                     run_research(proposer, evaluator, log, bench.clock)
+
+
+def _record_research_start(bench: Benchmark, part: PartConfig) -> None:
+    """A final run that begins its research on protected data says so in the ledger.
+
+    The line is written when the research of `part` starts from nothing: no
+    attempt log of the part is on the disk yet. Continuing an interrupted
+    research writes no line. Starting again after the run's directory was
+    removed writes a second one, which is the point: a search on protected
+    data that was abandoned and repeated is then visible (D-82). The line is
+    written before the first log is created, so a search never exists
+    without it.
+
+    Nothing is written for an exploratory run, or for a part without
+    protected data.
+    """
+    if bench.kind != FINAL:
+        return
+    config = bench.config
+    if any(
+        bench.log_path(part.name, system, seed).exists()
+        for seed in config.seeds
+        for system in config.run_systems
+    ):
+        return
+    versions: list[str] = []
+    for index in range(len(config.seeds)):
+        dataset = bench.source.load(part, index, RESEARCH)
+        if dataset.protected and dataset.version not in versions:
+            versions.append(dataset.version)
+    if not versions:
+        return
+    append_entry(
+        bench.ledger,
+        {
+            "record": RESEARCH_RECORD,
+            "run_id": config.name,
+            "kind": bench.kind,
+            "part": part.name,
+            "datasets": versions,
+            "config_sha256": config.sha256(),
+            "code_version": bench.code_version,
+            "git_commit": bench.git_commit,
+            "timing": {"utc": bench.clock.utc_now()},
+        },
+    )
 
 
 # --- stage 2: freeze -----------------------------------------------------------------------------
@@ -510,6 +569,28 @@ def _time_limits(bench: Benchmark, part: PartConfig) -> dict[str, float]:
     return limits
 
 
+def _recorded_validation(bench: Benchmark, manifest: dict[str, Any]) -> dict[str, Any]:
+    """The stored validation results of this freeze, if they are the recorded ones.
+
+    FreezeMismatchError if validation.json belongs to another freeze.
+    ProtocolError if the ledger has no validation line for this freeze, or
+    the file is not the one that line recorded: a selection that was edited
+    after it was made must not decide what the holdout evaluates.
+    """
+    path = bench.directory / VALIDATION_FILE
+    stored: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    if stored.get(HASH_KEY) != manifest[HASH_KEY]:
+        raise FreezeMismatchError(f"{path} belongs to another freeze")
+    recorded = find_entry(bench.ledger, manifest[HASH_KEY], VALIDATION_RECORD)
+    if recorded is None or recorded["results_sha256"] != file_sha256(path):
+        raise ProtocolError(
+            f"{path} is not the validation result recorded in the ledger {bench.ledger} "
+            "(no line for this freeze, or the file was changed after it was written). "
+            "Validation results are used only as they were recorded."
+        )
+    return stored
+
+
 # --- stage 3: validation -------------------------------------------------------------------------
 
 
@@ -529,16 +610,18 @@ def validation_stage(bench: Benchmark) -> dict[str, Any]:
     run has thousands of candidates, and the comparison of research and
     validation results is reported for the systems with the common budget).
 
+    The ledger gets one line for the validation results of a freeze, with
+    the hash of validation.json, before the file is written. Stored results
+    are returned only if they are the file that line recorded.
+
     Time: the stage holds panels cut at the end of the validation period.
     """
     manifest = _frozen(bench, "validation")
     _refuse_protected(bench, "validation")
     path = bench.directory / VALIDATION_FILE
     if path.exists():
-        stored: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-        if stored.get(HASH_KEY) != manifest[HASH_KEY]:
-            raise FreezeMismatchError(f"{path} belongs to another freeze")
-        return stored
+        return _recorded_validation(bench, manifest)
+    recorded = find_entry(bench.ledger, manifest[HASH_KEY], VALIDATION_RECORD)
 
     config, rule = bench.config, bench.rule
     parts: dict[str, Any] = {}
@@ -616,7 +699,30 @@ def validation_stage(bench: Benchmark) -> dict[str, Any]:
         "selection_rule": manifest["selection_rule"],
         "parts": parts,
     }
-    write_atomically(path, json.dumps(content, indent=1) + "\n")
+    text = json.dumps(content, indent=1) + "\n"
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    # The line first, then the file, as for the holdout: validation numbers
+    # never exist without their line. If the process died between the two,
+    # the line is there and the file is not; the file is then written again,
+    # and it has to be the file the line recorded.
+    if recorded is None:
+        append_entry(
+            bench.ledger,
+            {
+                "record": VALIDATION_RECORD,
+                HASH_KEY: manifest[HASH_KEY],
+                "run_id": config.name,
+                "kind": bench.kind,
+                "results_sha256": digest,
+                "timing": {"utc": bench.clock.utc_now()},
+            },
+        )
+    elif recorded["results_sha256"] != digest:
+        raise ProtocolError(
+            f"the ledger {bench.ledger} records other validation results for this freeze than "
+            "the ones computed now. Nothing was written."
+        )
+    write_atomically(path, text)
     return content
 
 
@@ -691,6 +797,10 @@ def holdout_stage(bench: Benchmark) -> dict[str, Any]:
     periods, without any re-selection. What the cuts of the long random run
     selected is evaluated in the same way and stored under "time_matched".
 
+    What each run selected is read from validation.json, and only if that
+    file is the one its ledger line recorded: a selection edited by hand
+    after validation is refused, not evaluated.
+
     Time: this is the only stage that holds holdout prices.
     """
     manifest = _frozen(bench, "holdout")
@@ -699,10 +809,10 @@ def holdout_stage(bench: Benchmark) -> dict[str, Any]:
         raise StageOrderError(
             f"holdout comes after validation, and {validation_path} does not exist"
         )
-    validation = json.loads(validation_path.read_text(encoding="utf-8"))
-    if validation.get(HASH_KEY) != manifest[HASH_KEY]:
+    if json.loads(validation_path.read_text(encoding="utf-8")).get(HASH_KEY) != manifest[HASH_KEY]:
         raise FreezeMismatchError(f"{validation_path} belongs to another freeze")
     _refuse_protected(bench, "holdout")
+    validation = _recorded_validation(bench, manifest)
 
     path = bench.directory / HOLDOUT_FILE
     entry = find_entry(bench.ledger, manifest[HASH_KEY])

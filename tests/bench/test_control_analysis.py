@@ -29,6 +29,7 @@ from phantom_alpha.bench.control import (
     true_sharpes,
 )
 from phantom_alpha.bench.datasets import HOLDOUT, RESEARCH
+from phantom_alpha.bench.ledger import read_ledger
 from phantom_alpha.bench.protocol import (
     Benchmark,
     ProtocolError,
@@ -294,8 +295,11 @@ def test_the_reference_is_a_benchmark_of_its_own_run_through_the_same_stages(
         ]
     )
     # Its holdout has its own line in its own ledger, not in the benchmark's.
-    assert len((directory / "holdout_ledger.jsonl").read_text("utf-8").splitlines()) == 1
-    assert len(bench.ledger.read_text("utf-8").splitlines()) == 1
+    # (Each ledger also holds the line of its validation results, D-82.)
+    assert len(read_ledger(directory / "holdout_ledger.jsonl", "holdout")) == 1
+    assert len(read_ledger(bench.ledger, "holdout")) == 1
+    for ledger in (directory / "holdout_ledger.jsonl", bench.ledger):
+        assert [line["record"] for line in read_ledger(ledger)] == ["validation", "holdout"]
     # One market per position, generated from seed 950 + position.
     markets = reference["markets"]
     assert [m["position"] for m in markets] == [0, 1, 2, 3, 4, 5]

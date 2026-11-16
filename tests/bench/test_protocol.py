@@ -1,8 +1,10 @@
 """The four stages: their order, what they refuse, and what never reaches the research loop."""
 
 import dataclasses
+import hashlib
 import json
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -10,13 +12,19 @@ import numpy as np
 import pytest
 
 from phantom_alpha.agents.eligibility import EligibilityRule
+from phantom_alpha.agents.llm import LLMUnavailableError
 from phantom_alpha.agents.log import read_log, without_timing
 from phantom_alpha.agents.mock_llm import DEMO_FAULTS, MockLLM
 from phantom_alpha.bench.config import SYSTEM_RANDOM, SYSTEMS, PartConfig
 from phantom_alpha.bench.datasets import HOLDOUT, RESEARCH, VALIDATION
 from phantom_alpha.bench.evaluate import BASELINES, BUY_AND_HOLD, PeriodEvaluator
 from phantom_alpha.bench.freeze import FREEZE_FILE, HASH_KEY
-from phantom_alpha.bench.ledger import read_ledger
+from phantom_alpha.bench.ledger import (
+    HOLDOUT_RECORD,
+    RESEARCH_RECORD,
+    VALIDATION_RECORD,
+    read_ledger,
+)
 from phantom_alpha.bench.protocol import (
     FINAL,
     HOLDOUT_FILE,
@@ -34,6 +42,7 @@ from phantom_alpha.bench.protocol import (
     validation_stage,
 )
 from phantom_alpha.bench.selection import SelectionRule, select, shortlist
+from phantom_alpha.bench.systems import LLMSettings
 from phantom_alpha.data.panel import truncate
 from phantom_alpha.data.splits import make_splits_from_lengths
 from phantom_alpha.engine.costs import DEFAULT_COSTS, CostModel
@@ -354,7 +363,7 @@ def test_a_log_changed_after_the_freeze_stops_the_later_stages(tmp_path: Path) -
     path.write_bytes(edited)
     with pytest.raises(FreezeMismatchError, match="market/random/seed-0"):
         holdout_stage(bench)
-    assert read_ledger(bench.ledger) == []
+    assert read_ledger(bench.ledger, HOLDOUT_RECORD) == []
 
 
 @pytest.mark.parametrize(
@@ -420,7 +429,7 @@ def test_validation_results_of_another_freeze_are_not_used(tmp_path: Path) -> No
         validation_stage(refrozen)
     with pytest.raises(FreezeMismatchError, match="belongs to another freeze"):
         holdout_stage(refrozen)
-    assert read_ledger(bench.ledger) == []
+    assert read_ledger(bench.ledger, HOLDOUT_RECORD) == []
 
 
 @pytest.mark.parametrize(
@@ -491,7 +500,7 @@ def test_running_a_stage_again_returns_what_is_stored(tmp_path: Path) -> None:
 def test_the_holdout_is_evaluated_once_and_the_ledger_says_so(tmp_path: Path) -> None:
     bench = make_bench(tmp_path)
     manifest, _validation, holdout = run_all(bench)
-    (entry,) = read_ledger(bench.ledger)
+    (entry,) = read_ledger(bench.ledger, HOLDOUT_RECORD)
     assert entry["record"] == "holdout"
     assert entry[HASH_KEY] == manifest[HASH_KEY]
     assert (entry["run_id"], entry["kind"]) == ("t", "exploratory")
@@ -504,7 +513,7 @@ def test_the_holdout_is_evaluated_once_and_the_ledger_says_so(tmp_path: Path) ->
     assert "utc" in entry["timing"]
     assert holdout_stage(bench) == holdout
     assert holdout_stage(bench) == holdout
-    assert len(read_ledger(bench.ledger)) == 1
+    assert len(read_ledger(bench.ledger, HOLDOUT_RECORD)) == 1
 
 
 def test_a_second_experiment_is_a_second_line_in_the_same_ledger(tmp_path: Path) -> None:
@@ -513,7 +522,7 @@ def test_a_second_experiment_is_a_second_line_in_the_same_ledger(tmp_path: Path)
     second = make_bench(tmp_path / "b", ledger=ledger, config=make_config(n_attempts=11))
     run_all(first)
     run_all(second)
-    hashes = [entry[HASH_KEY] for entry in read_ledger(ledger)]
+    hashes = [entry[HASH_KEY] for entry in read_ledger(ledger, HOLDOUT_RECORD)]
     assert len(hashes) == 2 and hashes[0] != hashes[1]
 
 
@@ -528,9 +537,180 @@ def test_a_holdout_result_that_was_lost_or_altered_is_not_computed_again(tmp_pat
     path.unlink()
     with pytest.raises(ProtocolError, match="not evaluated a second time"):
         holdout_stage(bench)
-    assert len(read_ledger(bench.ledger)) == 1
+    assert len(read_ledger(bench.ledger, HOLDOUT_RECORD)) == 1
     path.write_bytes(stored)
     holdout_stage(bench)
+
+
+# --- the ledger also records validations and searches on protected data (D-82) ---------------
+
+
+def test_validation_results_are_a_line_in_the_ledger_with_the_hash_of_their_file(
+    tmp_path: Path,
+) -> None:
+    bench = make_bench(tmp_path)
+    research_stage(bench, mock_llm())
+    manifest = freeze_stage(bench)
+    assert read_ledger(bench.ledger) == []
+    validation_stage(bench)
+    (line,) = read_ledger(bench.ledger)
+    assert line["record"] == "validation" and line[HASH_KEY] == manifest[HASH_KEY]
+    assert (line["run_id"], line["kind"]) == ("t", "exploratory") and "utc" in line["timing"]
+    stored = (bench.directory / VALIDATION_FILE).read_bytes()
+    assert line["results_sha256"] == hashlib.sha256(stored).hexdigest()
+    validation_stage(bench)  # asking again is not a second validation
+    assert len(read_ledger(bench.ledger)) == 1
+    holdout_stage(bench)
+    assert [entry["record"] for entry in read_ledger(bench.ledger)] == ["validation", "holdout"]
+    assert len(read_ledger(bench.ledger, VALIDATION_RECORD)) == 1
+
+
+def test_a_selection_edited_after_validation_is_not_evaluated(tmp_path: Path) -> None:
+    # The holdout stage reads what each run selected from validation.json.
+    # Someone who edits that file after seeing the validation numbers would
+    # choose what the holdout evaluates. The ledger line holds the hash of
+    # the file as it was written.
+    bench = make_bench(tmp_path)
+    research_stage(bench, mock_llm())
+    freeze_stage(bench)
+    validation = validation_stage(bench)
+    path = bench.directory / VALIDATION_FILE
+    original = path.read_bytes()
+    chosen = validation["parts"]["market"]["seeds"][0]["systems"][SYSTEM_RANDOM]
+    other = next(attempt for attempt in chosen["shortlist"] if attempt != chosen["selected"])
+    chosen["selected"] = other
+    path.write_text(json.dumps(validation, indent=1) + "\n", encoding="utf-8")
+    assert path.read_bytes() != original
+    with pytest.raises(ProtocolError, match="not the validation result recorded"):
+        holdout_stage(bench)
+    with pytest.raises(ProtocolError, match="not the validation result recorded"):
+        validation_stage(bench)
+    assert not (bench.directory / HOLDOUT_FILE).exists()
+    assert read_ledger(bench.ledger, HOLDOUT_RECORD) == []
+    path.write_bytes(original)
+    holdout_stage(bench)
+
+
+def test_validation_results_without_their_line_are_not_used(tmp_path: Path) -> None:
+    bench = make_bench(tmp_path)
+    research_stage(bench, mock_llm())
+    freeze_stage(bench)
+    validation_stage(bench)
+    bench.ledger.unlink()
+    with pytest.raises(ProtocolError, match="no line for this freeze"):
+        validation_stage(bench)
+    with pytest.raises(ProtocolError, match="no line for this freeze"):
+        holdout_stage(bench)
+    assert not bench.ledger.exists() and not (bench.directory / HOLDOUT_FILE).exists()
+
+
+def test_a_validation_interrupted_after_its_line_writes_the_recorded_file_or_nothing(
+    tmp_path: Path,
+) -> None:
+    # The line is written before the file. A process that dies in between
+    # leaves a line without a file: the file is then computed again, and it
+    # must be the file the line recorded.
+    bench = make_bench(tmp_path)
+    research_stage(bench, mock_llm())
+    freeze_stage(bench)
+    validation_stage(bench)
+    path = bench.directory / VALIDATION_FILE
+    original = path.read_bytes()
+    path.unlink()
+    validation_stage(bench)
+    assert path.read_bytes() == original and len(read_ledger(bench.ledger)) == 1
+    path.unlink()
+    line = bench.ledger.read_text(encoding="utf-8")
+    recorded = hashlib.sha256(original).hexdigest()
+    bench.ledger.write_text(line.replace(recorded, "0" * 64), encoding="utf-8")
+    with pytest.raises(ProtocolError, match="records other validation results"):
+        validation_stage(bench)
+    assert not path.exists()
+
+
+def final_bench(directory: Path, **changes: Any) -> Benchmark:
+    """A final run on a market that counts as protected."""
+    settings: dict[str, Any] = {
+        "kind": FINAL,
+        "rule": TEST_RULE,
+        "config": make_config(selection_version="test"),
+        "source": FakeSource(protected=("market",)),
+    }
+    settings.update(changes)
+    return make_bench(directory, **settings)
+
+
+class ServerDown:
+    """A model client whose server is not running."""
+
+    def settings(self) -> dict[str, object]:
+        raise LLMUnavailableError("the server cannot be reached")
+
+
+def test_a_final_run_says_in_the_ledger_that_it_begins_a_search_on_protected_data(
+    tmp_path: Path,
+) -> None:
+    bench = final_bench(tmp_path)
+    # The server is down: the research stops at the first LLM run. The line
+    # is there all the same, because it is written before the first log.
+    down = LLMSettings(ServerDown(), 0.7, 400, 300)  # type: ignore[arg-type]
+    with pytest.raises(LLMUnavailableError):
+        research_stage(bench, down)
+    (line,) = read_ledger(bench.ledger)
+    assert line["record"] == "research"
+    assert (line["run_id"], line["kind"], line["part"]) == ("t", "final", "market")
+    assert [version[:10] for version in line["datasets"]] == ["market-t0-", "market-t1-"]
+    assert line["config_sha256"] == bench.config.sha256()
+    assert (line["code_version"], line["git_commit"]) == ("0.1.0", "0123abc")
+    assert "utc" in line["timing"]
+    # Continuing the interrupted research is the same search: no second line.
+    research_stage(bench, mock_llm())
+    research_stage(bench, mock_llm())
+    assert len(read_ledger(bench.ledger)) == 1
+    freeze_stage(bench)
+    validation_stage(bench)
+    holdout_stage(bench)
+    records = [entry["record"] for entry in read_ledger(bench.ledger)]
+    assert records == ["research", "validation", "holdout"]
+
+
+def test_a_search_that_is_thrown_away_and_started_again_is_a_second_line(tmp_path: Path) -> None:
+    # What the line is for: a search on protected data that was looked at,
+    # removed and repeated must not look like one search.
+    bench = final_bench(tmp_path / "run", ledger=tmp_path / "ledger.jsonl")
+    research_stage(bench, mock_llm())
+    shutil.rmtree(bench.directory)
+    research_stage(bench, mock_llm())
+    renamed = final_bench(
+        tmp_path / "other",
+        ledger=tmp_path / "ledger.jsonl",
+        config=make_config(selection_version="test", name="again"),
+    )
+    research_stage(renamed, mock_llm())
+    lines = read_ledger(tmp_path / "ledger.jsonl", RESEARCH_RECORD)
+    assert [line["run_id"] for line in lines] == ["t", "t", "again"]
+
+
+def test_only_a_final_run_on_protected_data_records_its_search(tmp_path: Path) -> None:
+    protected = FakeSource(protected=("market",))
+    exploratory = make_bench(tmp_path / "exploratory", source=protected)
+    research_stage(exploratory, mock_llm())
+    assert not exploratory.ledger.exists()
+    unprotected = final_bench(tmp_path / "open", source=FakeSource())
+    research_stage(unprotected, mock_llm())
+    assert not unprotected.ledger.exists()
+    # Two parts, one of them protected, run part by part: one line, for that part.
+    other = PartConfig(name="control", dataset="test-market", control=None)
+    source = FakeSource({"market": market(), "control": market(seed=4)}, protected=("control",))
+    config = make_config(selection_version="test", parts=(MARKET, other))
+    bench = final_bench(tmp_path / "two", source=source, config=config)
+    research_stage(bench, mock_llm(), ["market"])
+    assert not bench.ledger.exists()
+    research_stage(bench, mock_llm(), ["control"])
+    (line,) = read_ledger(bench.ledger)
+    assert (line["record"], line["part"]) == ("research", "control")
+    # The line was written without loading a row after the research period.
+    assert {upto for _part, _index, upto in source.loads} == {RESEARCH}
 
 
 # --- exploratory and final ---------------------------------------------------------------------
@@ -566,7 +746,7 @@ def test_the_holdout_of_protected_data_is_refused_even_with_validation_results(
     protected = dataclasses.replace(bench, source=FakeSource(protected=("market",)))
     with pytest.raises(ProtectedDataError, match="holdout numbers may only be computed"):
         holdout_stage(protected)
-    assert read_ledger(bench.ledger) == []
+    assert read_ledger(bench.ledger, HOLDOUT_RECORD) == []
 
 
 def test_one_protected_part_is_enough_to_refuse(tmp_path: Path) -> None:
@@ -590,7 +770,7 @@ def test_a_final_run_may_evaluate_protected_data(tmp_path: Path) -> None:
     )
     manifest, _validation, holdout = run_all(bench)
     assert manifest["kind"] == "final"
-    (entry,) = read_ledger(bench.ledger)
+    (entry,) = read_ledger(bench.ledger, HOLDOUT_RECORD)
     assert entry["kind"] == "final" and holdout[HASH_KEY] == entry[HASH_KEY]
     header, _records = read_log(bench.log_path("market", "random", 0))
     assert header.kind == "final"

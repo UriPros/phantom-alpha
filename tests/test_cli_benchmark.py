@@ -65,9 +65,14 @@ def test_the_whole_protocol_runs_offline(
     assert f"freeze     {manifest['freeze_sha256']}" in output
     assert manifest["kind"] == "exploratory" and len(manifest["runs"]) == 4
     assert json.loads((run / "validation.json").read_text(encoding="utf-8"))["parts"]["market"]
-    # An exploratory run keeps its ledger in its own directory, not in results/.
-    ledger = (run / "holdout_ledger.jsonl").read_text(encoding="utf-8").splitlines()
-    assert len(ledger) == 1 and json.loads(ledger[0])["freeze_sha256"] == manifest["freeze_sha256"]
+    # An exploratory run keeps its ledger in its own directory, not in results/:
+    # one line for the validation results, one for the holdout (D-82).
+    ledger = [
+        json.loads(line)
+        for line in (run / "holdout_ledger.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [line["record"] for line in ledger] == ["validation", "holdout"]
+    assert all(line["freeze_sha256"] == manifest["freeze_sha256"] for line in ledger)
     assert "part market: Sharpe ratio at 5 bp, by period" in output
     # Both baselines and both systems, for both seeds.
     for label in ("buy_and_hold", "momentum_12_1", "random", "llm_reflect"):
@@ -148,8 +153,10 @@ def test_a_final_run_on_unprotected_data_writes_to_the_ledger_it_is_given(
     ledger = tmp_path / "ledger.jsonl"
     assert benchmark(tmp_path, "--final", "--ledger", str(ledger)) == 0
     assert "benchmark small (final), selection rule 1" in capsys.readouterr().out
-    lines = ledger.read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 1 and json.loads(lines[0])["kind"] == "final"
+    lines = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+    # No "research" line: the demo market is not protected data.
+    assert [line["record"] for line in lines] == ["validation", "holdout"]
+    assert all(line["kind"] == "final" for line in lines)
 
 
 @pytest.mark.parametrize("commit", [None, "0123abc-dirty"])
@@ -168,6 +175,59 @@ def test_a_final_run_does_not_start_on_code_that_is_not_committed(
     assert benchmark(tmp_path, "--stage", "research") == 0
     log = tmp_path / "run" / "market" / "random" / "seed-0" / "attempts.jsonl"
     assert json.loads(log.read_text(encoding="utf-8").splitlines()[0])["git_commit"] == commit
+
+
+def protected_benchmark(tmp_path: Path) -> list[str]:
+    """The arguments of a benchmark on two development markets declared as protected."""
+    control = tmp_path / "control.toml"
+    control.write_text(control_toml(dev_control((51, 52))), encoding="utf-8")
+    text = CONFIG.replace('dataset = "demo"', f'control = "{control}"')
+    return ["benchmark", "--config", str(write(tmp_path, text)), "--control-config", str(control)]
+
+
+def test_a_final_run_on_protected_data_has_one_place_and_one_ledger(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Elsewhere it would be a search, and a look at the holdout, that the
+    # committed ledger never hears of (D-82).
+    committed_code(monkeypatch)
+    monkeypatch.chdir(tmp_path)  # the default places are relative to the working directory
+    arguments = [*protected_benchmark(tmp_path), "--final"]
+    elsewhere = ["--out", str(tmp_path / "run")]
+    other_ledger = ["--ledger", str(tmp_path / "ledger.jsonl")]
+    for extra in (elsewhere, other_ledger, [*elsewhere, *other_ledger]):
+        assert main([*arguments, *extra]) == 1
+        error = capsys.readouterr().err
+        assert "is protected data" in error and "--out and --ledger are refused" in error
+        assert "control_dev-g1s51" in error
+    for name in ("run", "ledger.jsonl", "runs", "results"):
+        assert not (tmp_path / name).exists()
+    # An exploratory run may still be put anywhere: it stops after research.
+    assert main([*arguments[:-1], *elsewhere]) == 0
+    assert "stopped after research" in capsys.readouterr().out
+
+
+def test_a_final_run_on_protected_data_is_in_the_committed_ledger_from_its_first_command(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    committed_code(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    arguments = [*protected_benchmark(tmp_path), "--final"]
+    ledger = tmp_path / "results" / "holdout_ledger.jsonl"
+
+    def lines() -> list[dict[str, object]]:
+        return [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+
+    assert main([*arguments, "--stage", "research"]) == 0
+    (started,) = lines()
+    assert (started["record"], started["run_id"]) == ("research", "small")
+    assert started["part"] == "market" and len(started["datasets"]) == 2
+    assert started["git_commit"] == "0123abc"
+    assert (tmp_path / "runs" / "final" / "small" / "market").is_dir()
+    assert main(arguments) == 0  # freeze, validation, holdout
+    assert [line["record"] for line in lines()] == ["research", "validation", "holdout"]
+    assert main(arguments) == 0  # again: what is stored, and no new line
+    assert len(lines()) == 3
 
 
 def test_an_exploratory_run_stops_after_research_on_protected_control_markets(
