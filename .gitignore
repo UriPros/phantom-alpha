@@ -35,6 +35,10 @@ credentials.*
 # hand, in their own commit, once the run is complete.
 /runs/
 *.log
+# The freeze manifest of a run lists every candidate strategy (about 46 MB for
+# the final run) and is never committed, wherever a copy lies. Its hash is in
+# the holdout ledger and is what goes into results/ (decision D-80).
+freeze_manifest.json
 
 # --- Model files (Ollama keeps weights in ~/.ollama, outside the repo) -------
 *.gguf

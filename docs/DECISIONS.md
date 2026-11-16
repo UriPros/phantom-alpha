@@ -744,6 +744,7 @@ tens of thousands of candidates). The running time is this machine's: model
 calls on the GPU against single-threaded Python. *Chosen as the default
 because Oriol asked for the analysis without deciding the shortlist question
 left open at the M7 stop; he can overrule it before the final freeze.*
+*2026-11-16: Oriol approved the same shortlist (D-80).*
 
 **D-73 — A run that selected nothing is compared with a Sharpe ratio of 0, not
 left out.**
@@ -790,6 +791,7 @@ the first rendered page found three faults (axes that did not cover the data,
 a median curve that could fall, systems in alphabetical order); each is fixed
 and has a test. Oriol can overrule this: the numbers are in report.json, so
 another renderer needs no change to the analysis.
+*2026-11-16: Oriol approved it (D-80).*
 
 **D-76 — The statistics of the report, fixed in the code before any result.**
 Percentile intervals at 95% from 2,000 resamples; stationary block bootstrap
@@ -866,3 +868,32 @@ so about a fifth of margin; it adds about 3.7 hours to the whole run.
 *Fresh markets from seeds 5,000,001 and 6,000,001 on,* far from the final
 control seeds (9101 to 9108) and from every development seed. A test file
 checks the configuration against the plan without running it.
+*2026-11-16: Oriol approved the configuration as proposed (D-80). The run
+itself is not started: it waits for his audit and his go.*
+
+**D-80 — The final configuration is approved (Oriol, 2026-11-16); the freeze
+manifest keeps its full listing because it is never committed; the final run
+waits for an independent audit.**
+*Approved as proposed:* the time-matched search with the same shortlist of 5
+(D-72); the long run's budget of 40,000 attempts and seeds 101 to 108 (D-79);
+a run that selected nothing counted as a Sharpe ratio of 0 (D-73); the report
+without jinja2 and matplotlib (D-75); the inflation of the edge over buy and
+hold beside the plan's Sharpe inflation (D-74); the demo's simulated clock
+(D-78).
+*The freeze manifest.* It lists the canonical hash of every candidate of
+every run, which with the sixteen long runs is 640,000 hashes and about
+46 MB. Oriol's rule: one hash per long run if the manifest is committed to
+git, the full listing if it stays under the git-ignored `runs/`. It stays
+there: `/runs/` is ignored, no manifest was ever tracked, and what goes into
+`results/` after the final run is the manifest's hash (it is also in the
+holdout ledger), not the file. So the full listing is kept and no code
+changes. To keep the condition true, `.gitignore` now ignores
+`freeze_manifest.json` wherever it lies. Whoever wants the manifest in git
+later needs the other format, and that is a change of the freeze format: a
+new experiment, not an edit.
+*Not started.* The final run waits for Oriol's independent, read-only audit
+of the repository and for his explicit go after it. That moves the review of
+M10 in front of the final run, which is where it can still change something:
+after the holdout is seen nothing may change. Findings are reported before
+anything is changed, and any change is committed before the first research
+command.

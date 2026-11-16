@@ -1,4 +1,6 @@
-# THE FINAL BENCHMARK. One run, started by Oriol's explicit OK and by nothing else.
+# THE FINAL BENCHMARK. One run, started by Oriol's explicit go and by nothing else.
+# Approved by Oriol on 2026-11-16 (docs/DECISIONS.md, D-80). An approved
+# configuration is not a go: the run waits for his audit.
 #
 #   OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 ollama serve      (in another terminal)
 #   caffeinate -i uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part market

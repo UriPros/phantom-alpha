@@ -8,10 +8,11 @@ result inspected.
 ## Current state (2026-11-16)
 
 **M0 to M8 are done. M9 is done up to the final run, which has NOT been made.
-Work is stopped at the stop point Oriol set on 2026-11-13: he sees the final
-configuration and the freeze checklist first (below, "For Oriol before the
-final run"). After his OK the only things left are the final run itself, its
-results in the README, and M10 (the independent review).**
+On 2026-11-16 Oriol approved the final configuration as proposed (D-80). The
+run is still not to be started: he is running an independent, read-only audit
+of the repository first, and the run waits for his explicit go after it.
+What is left then: whatever the audit finds, the final run itself, and its
+results in the README.**
 
 Frozen, and not to be changed without a new version and Oriol's decision: the
 strategy language and the sampler (version 1), the prompt (version 2, D-59,
@@ -42,7 +43,8 @@ D-70), the selection rule (version 1: drawdown 40%, turnover 24, exposure
 | Freeze of the selection rule (D-69) | yes: `ELIGIBILITY_V1`, `SELECTION_V1` | the limits as they were stay in the tests as a fixture, so the hand-computed examples and the pinned prompt hashes are unchanged | demo benchmark run under version 1 |
 | M8 statistics and report | yes: `bench/stats.py`, `timematch.py`, `summary.py`, `control.py`, `analysis.py`, `report.py`; the long random run through the four stages; `report` command | 199 more tests in `tests/bench` (334 in all) and 5 for the command. Statistics, cut and summaries: contract and 84 hand-computed tests committed first (fe1f0fc), bodies after (cf8a49f), no test changed. The two acceptance tests pass: coverage of a known Sharpe at the nominal rate (267 of 300 for a 90% interval), block bootstrap equal to the plain one on independent days | demo benchmark and its report run end to end; the page looked at in a browser (three faults found, fixed, each with a test). 71 planted bugs: 66 caught, 5 after a test was added for each (D-77) |
 | M9 up to the final run | yes: `demo` command, CI step, README without results, `configs/benchmark.toml` (proposed), `configs/pilot.toml` | 6 tests for the demo, 8 for the two configurations (1,452 in total: 127 metrics, 149 data, 130 engine, 143 DSL, 442 agents, 334 bench, 58 architecture, 69 command line and configuration) | `demo` run twice: 30 s, 47 files identical byte for byte. The pilot (`configs/pilot.toml`: the real model, both agents, the long random run, the control analysis; the demo market and two development control markets of the real shape) ran end to end in 24 minutes, 116 model calls, none failed; its logs, its cuts and its report page were inspected |
-| The final run, README results, M10 | no | | |
+| Independent audit (Oriol, before the final run) | in progress, by Oriol | | |
+| The final run, README results | no: waits for the audit and Oriol's go | | |
 
 No package was installed in M8 or M9. The report is built without jinja2 and
 matplotlib (D-75); the dependency list is unchanged since M6.
@@ -144,8 +146,9 @@ seeds 51, 52, 900.., 950.., 4242 to 4247, 7101 to 7103, 880001.., 890001..,
 - `configs/`: `universe.toml`, `control.toml` (the eight final control
   markets), `llm.toml`, `demo.toml` and `control_demo.toml` (the offline
   demo), `pilot.toml` and `control_pilot.toml` (the dress rehearsal),
-  **`benchmark.toml` (the proposed final run; not approved, not to be run)**.
-- `docs/`: `DECISIONS.md` (D-1 to D-79), `PROTOCOL.md`, `DATA.md`,
+  **`benchmark.toml` (the final run; approved on 2026-11-16, not to be run
+  before Oriol's go)**.
+- `docs/`: `DECISIONS.md` (D-1 to D-80), `PROTOCOL.md`, `DATA.md`,
   `METRICS.md`, `DSL.md` (generated), `FINDINGS.md`, `measurements/`,
   `datasets/`.
 - `scripts/`: latency and speed measurements, the demo data's origin, the
@@ -162,8 +165,8 @@ seeds 51, 52, 900.., 950.., 4242 to 4247, 7101 to 7103, 880001.., 890001..,
 ## For Oriol before the final run
 
 Nothing below has been started. The final run is one command sequence, made
-once, and after it nothing may change. Read this section, answer the
-questions at its end, and say go.
+once, and after it nothing may change. **Oriol approved this configuration on
+2026-11-16 (D-80). He has not said go: his audit comes first.**
 
 ### 1. The final configuration (`configs/benchmark.toml`)
 
@@ -272,11 +275,13 @@ committed by hand with the results.
 - Do not run `configs/benchmark.toml` without `--final`. It would stop after
   research, but it would be the first search on the real data.
 
-### 5. Decisions made on the way, for you to confirm or overrule
+### 5. Decisions made on the way: all confirmed by Oriol on 2026-11-16 (D-80)
 
-All have a default that is in the code now and an entry in `docs/DECISIONS.md`.
-The first five must be settled before the final run, because they cannot be
-changed after it.
+Points 1 to 4 and 6 to 8 were approved as proposed. Point 5 was decided by a
+condition: one hash per long run if the freeze manifest is committed to git,
+the full listing if it stays under the git-ignored `runs/`. It stays there
+(`.gitignore` ignores `freeze_manifest.json` everywhere; only its hash goes
+into `results/`), so the full listing is kept and no code changed.
 
 1. **The time-matched search uses the same shortlist of 5** (D-72). You left
    this open at the M7 stop. Reason for the default: a larger shortlist for
@@ -301,21 +306,24 @@ changed after it.
 
 ## Next
 
-1. **Oriol:** read the section above, answer its questions, say go.
-2. Apply what he changes (a change of the configuration is one file; the tests
-   in `tests/test_final_config.py` name the planned values and are to be
-   updated with it, saying why).
+1. **Oriol's independent, read-only audit** of the repository (it takes the
+   place of M10 and comes before the final run, where it can still change
+   something). Nothing is changed while it runs.
+2. Its findings are reported before anything is changed. Whatever is then
+   changed is committed before the first research command; a change of
+   `configs/benchmark.toml` also means updating `tests/test_final_config.py`,
+   which names the planned values, and saying why.
 3. Commit, push, check that CI is green and that `git status` is clean.
-4. The final run, exactly the commands of section 2. Then commit
-   `results/holdout_ledger.jsonl` and a copy of `report.html`, `report.json`
-   and the freeze manifest's hash under `results/`.
+4. **Oriol's explicit go.** Then the final run, exactly the commands of
+   section 2. Afterwards commit `results/holdout_ledger.jsonl` and, under
+   `results/`, a copy of `report.html` and `report.json` and the freeze
+   manifest's hash. Not the manifest itself: it stays in `runs/` (D-80).
 5. The results into the README, exactly as produced, favourable or not.
-6. M10: an independent review of the whole repository, problems reported
-   before anything is changed.
 
 ## Open questions for Oriol
 
-The eight points of "Decisions made on the way" above. Nothing else is open.
+None. The eight points of "Decisions made on the way" were settled on
+2026-11-16 (D-80). The final run waits for the audit and for Oriol's go.
 
 ## Known issues and things to remember
 

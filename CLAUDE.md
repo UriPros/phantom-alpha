@@ -180,8 +180,9 @@ with a specific `filterwarnings` line in `pyproject.toml`, never a blanket one.
 ruff is configured not to format Markdown (it would reflow the hand-aligned
 code sketches in `PLAN.md`).
 
-**The final run. Not to be started without Oriol's explicit OK** (he asked to
-see the configuration and the freeze checklist first; PROGRESS.md):
+**The final run. Not to be started without Oriol's explicit go.** He approved
+the configuration on 2026-11-16 (D-80) and is auditing the repository first;
+an approved configuration is not a go. The commands, for when he gives it:
 
 ```bash
 uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part market
@@ -192,6 +193,8 @@ uv run phantom-alpha report runs/final/benchmark-v1
 
 Do not run `configs/benchmark.toml` without `--final` either: an exploratory
 run would still be a search on the real dataset, and none has ever been made.
+The freeze manifest of a run is never committed (`.gitignore`); its hash is
+what goes into `results/` (D-80).
 
 The stand-alone latency script of the setup phase (stand-in prompts, system Python):
 
