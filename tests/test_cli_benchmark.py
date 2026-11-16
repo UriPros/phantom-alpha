@@ -128,17 +128,46 @@ def test_a_configuration_written_for_the_provisional_rule_is_refused(
     assert not (tmp_path / "run").exists() and not ledger.exists()
 
 
+def committed_code(monkeypatch: pytest.MonkeyPatch, commit: str | None = "0123abc") -> None:
+    """Make the command believe the code is at `commit`.
+
+    A final run needs committed code (D-81). What the real answer is depends
+    on whether whoever runs the tests has uncommitted changes, and a test
+    must not.
+    """
+    monkeypatch.setattr("phantom_alpha.cli._git_commit", lambda: commit)
+
+
 def test_a_final_run_on_unprotected_data_writes_to_the_ledger_it_is_given(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The frozen rule lets a final run start. On the demo market it is still a
     # run on synthetic data; the test names its own ledger so that the
     # committed one (results/holdout_ledger.jsonl) is never touched by a test.
+    committed_code(monkeypatch)
     ledger = tmp_path / "ledger.jsonl"
     assert benchmark(tmp_path, "--final", "--ledger", str(ledger)) == 0
     assert "benchmark small (final), selection rule 1" in capsys.readouterr().out
     lines = ledger.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1 and json.loads(lines[0])["kind"] == "final"
+
+
+@pytest.mark.parametrize("commit", [None, "0123abc-dirty"])
+def test_a_final_run_does_not_start_on_code_that_is_not_committed(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    commit: str | None,
+) -> None:
+    committed_code(monkeypatch, commit)
+    ledger = tmp_path / "ledger.jsonl"
+    assert benchmark(tmp_path, "--final", "--ledger", str(ledger)) == 1
+    assert "a final run is made by committed code" in capsys.readouterr().err
+    assert not (tmp_path / "run").exists() and not ledger.exists()
+    # The same code may make an exploratory run; its headers say what it was.
+    assert benchmark(tmp_path, "--stage", "research") == 0
+    log = tmp_path / "run" / "market" / "random" / "seed-0" / "attempts.jsonl"
+    assert json.loads(log.read_text(encoding="utf-8").splitlines()[0])["git_commit"] == commit
 
 
 def test_an_exploratory_run_stops_after_research_on_protected_control_markets(

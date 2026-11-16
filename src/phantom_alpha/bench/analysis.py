@@ -61,7 +61,12 @@ from phantom_alpha.bench.control import CONTROL_FILE
 from phantom_alpha.bench.datasets import HOLDOUT, PERIODS, RESEARCH, VALIDATION
 from phantom_alpha.bench.evaluate import BASELINES, BUY_AND_HOLD
 from phantom_alpha.bench.freeze import FREEZE_FILE, HASH_KEY, file_sha256, read_manifest
-from phantom_alpha.bench.protocol import HOLDOUT_FILE, VALIDATION_FILE, ProtocolError
+from phantom_alpha.bench.protocol import (
+    HOLDOUT_FILE,
+    VALIDATION_FILE,
+    ProtocolError,
+    same_code,
+)
 from phantom_alpha.bench.stats import (
     percentile_interval,
     quantile,
@@ -608,8 +613,18 @@ def _model_facts(headers: Sequence[RunHeader]) -> dict[str, Any] | None:
     return None
 
 
-def analyse(directory: Path, settings: BootstrapSettings = BOOTSTRAP) -> dict[str, Any]:
+def analyse(
+    directory: Path,
+    settings: BootstrapSettings = BOOTSTRAP,
+    report_commit: str | None = None,
+) -> dict[str, Any]:
     """Every number of the report for the run in `directory`.
+
+    `report_commit` is the commit of the code that is making the report (only
+    cli.py asks git). It is recorded, with whether it is the code the run was
+    made with: the statistics are frozen with the run's commit, and a report
+    made by other code has to say so. None means "not recorded" (the demo,
+    whose files must not depend on what is checked out).
 
     ProtocolError if the directory holds no attempt log, or if a file does
     not belong to the freeze that is stored there.
@@ -679,6 +694,14 @@ def analyse(directory: Path, settings: BootstrapSettings = BOOTSTRAP) -> dict[st
         report["run"]["prompt_version"] = manifest["prompt_version"]
         report["run"]["sampler_version"] = manifest["sampler_version"]
         report["run"]["frozen_utc"] = manifest.get("timing", {}).get("frozen_utc")
+    # The code the run names: the commit of the freeze, or of the first run
+    # while nothing is frozen. `same_code` is None when there is nothing to
+    # compare: the run names no commit, or the report's was not recorded.
+    run_commit = first.git_commit if manifest is None else manifest["git_commit"]
+    report["run"]["report_commit"] = report_commit
+    report["run"]["same_code"] = (
+        None if report_commit is None else same_code(run_commit, report_commit)
+    )
 
     validation = holdout = None
     if manifest is not None and (directory / HOLDOUT_FILE).exists():

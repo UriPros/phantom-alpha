@@ -461,6 +461,12 @@ def _facts(report: Mapping[str, Any]) -> str:
             f"language {esc(run['dsl_version'])}, prompt {esc(run.get('prompt_version', '–'))}, "
             f"sampler {esc(run.get('sampler_version', '–'))}",
         ),
+        (
+            "report made by",
+            f"the code at commit <code>{esc(run['report_commit'])}</code>"
+            if run.get("report_commit")
+            else "code whose commit was not recorded",
+        ),
     ]
     return '<dl class="facts">' + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows) + "</dl>"
 
@@ -827,6 +833,14 @@ def render(report: Mapping[str, Any]) -> str:
             '<p class="warn"><strong>This run used the mock model.</strong> Its "agents" return '
             "draws of the same random sampler that random search uses. The page shows that the "
             "pipeline works. Its numbers say nothing about any language model.</p>"
+        )
+    if run.get("same_code") is False:
+        body.append(
+            '<p class="warn"><strong>This report was not made by the code of the run.</strong> '
+            f"The run names the code at commit <code>{esc(run['git_commit'])}</code>; the report "
+            f"was made by the code at <code>{esc(run.get('report_commit'))}</code>. The "
+            "statistics of a report are fixed with the run's commit, so the intervals and "
+            "comparisons below may not be the ones that were fixed.</p>"
         )
     if run["kind"] != "final":
         body.append(

@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from phantom_alpha import __version__
-from phantom_alpha.cli import main
+from phantom_alpha.cli import CODE_PATHS, code_commit, main
 
 
 def test_version_flag_prints_version_and_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
@@ -553,3 +553,95 @@ def test_the_guard_is_given_the_universes_tickers_and_the_panels_own_asset_names
     # With a real model it is an error: the tickers must be known.
     with pytest.raises(ConfigError, match="not found"):
         _guard_names(argparse.Namespace(universe_config=missing, mock=False), panel)
+
+
+# --- which commit is "the code" (D-81) ---------------------------------------------------
+
+
+def git(repo: Path, *arguments: str) -> str:
+    """Run git in a repository made by a test, with an identity of its own."""
+    settings = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    completed = subprocess.run(
+        ["git", "-C", str(repo), *settings, "-c", "commit.gpgsign=false", *arguments],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return completed.stdout.strip()
+
+
+@pytest.fixture
+def repository(tmp_path: Path) -> Path:
+    """A small repository with the layout of this one: code, and things that are not code."""
+    repo = tmp_path / "repo"
+    files = {
+        "src/pkg/module.py": "x = 1\n",
+        "configs/benchmark.toml": 'name = "b"\n',
+        "pyproject.toml": "[project]\n",
+        "uv.lock": "version = 1\n",
+        "docs/NOTES.md": "notes\n",
+        "tests/test_x.py": "\n",
+    }
+    for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text, encoding="utf-8")
+    git(repo, "init", "-q")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "first")
+    return repo
+
+
+def test_the_code_paths_are_the_source_the_configurations_and_the_pinned_dependencies() -> None:
+    assert CODE_PATHS == ("src", "configs", "pyproject.toml", "uv.lock")
+
+
+def test_the_code_commit_is_the_newest_commit_that_changed_the_code(repository: Path) -> None:
+    inside = repository / "src" / "pkg"  # asked from inside the package, as cli.py does
+    first = git(repository, "rev-parse", "HEAD")
+    assert code_commit(inside) == first
+    # Commits that change no code: a ledger line in results/, a document, a test.
+    (repository / "results").mkdir()
+    (repository / "results" / "holdout_ledger.jsonl").write_text("{}\n", encoding="utf-8")
+    (repository / "docs" / "NOTES.md").write_text("more notes\n", encoding="utf-8")
+    (repository / "tests" / "test_x.py").write_text("# changed\n", encoding="utf-8")
+    git(repository, "add", "-A")
+    git(repository, "commit", "-q", "-m", "results and notes")
+    assert git(repository, "rev-parse", "HEAD") != first
+    assert code_commit(inside) == first
+    # A commit that changes code is the new code commit.
+    (repository / "uv.lock").write_text("version = 2\n", encoding="utf-8")
+    git(repository, "add", "-A")
+    git(repository, "commit", "-q", "-m", "another dependency")
+    assert code_commit(inside) == git(repository, "rev-parse", "HEAD") != first
+
+
+def test_only_uncommitted_changes_to_the_code_make_it_dirty(repository: Path) -> None:
+    inside = repository / "src" / "pkg"
+    first = git(repository, "rev-parse", "HEAD")
+    # What a final run itself leaves behind, and work on the documents: not dirty.
+    (repository / "results").mkdir()
+    (repository / "results" / "holdout_ledger.jsonl").write_text("{}\n", encoding="utf-8")
+    (repository / "docs" / "NOTES.md").write_text("edited\n", encoding="utf-8")
+    assert code_commit(inside) == first
+    # Each of these is a change to the code.
+    changes = {
+        "src/pkg/module.py": "x = 2\n",  # an edited source file
+        "src/pkg/new.py": "y = 1\n",  # a new file nobody has added yet
+        "configs/benchmark.toml": 'name = "c"\n',
+        "pyproject.toml": "[project]\nname = 'p'\n",
+        "uv.lock": "version = 3\n",
+    }
+    for name, text in changes.items():
+        path = repository / name
+        before = path.read_text(encoding="utf-8") if path.exists() else None
+        path.write_text(text, encoding="utf-8")
+        assert code_commit(inside) == f"{first}-dirty", name
+        if before is None:
+            path.unlink()
+        else:
+            path.write_text(before, encoding="utf-8")
+        assert code_commit(inside) == first, name
+
+
+def test_outside_a_repository_there_is_no_code_commit(tmp_path: Path) -> None:
+    assert code_commit(tmp_path) is None

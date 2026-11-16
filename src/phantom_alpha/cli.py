@@ -50,7 +50,7 @@ from phantom_alpha.bench.config import (
     config_from_json,
     load_benchmark_config,
 )
-from phantom_alpha.bench.control import CONTROL_FILE, control_analysis
+from phantom_alpha.bench.control import control_analysis
 from phantom_alpha.bench.datasets import HOLDOUT, RESEARCH, VALIDATION, DataSource
 from phantom_alpha.bench.freeze import (
     FREEZE_FILE,
@@ -71,6 +71,7 @@ from phantom_alpha.bench.protocol import (
     holdout_stage,
     protected_datasets,
     research_stage,
+    same_code,
     validation_stage,
 )
 from phantom_alpha.bench.report import render
@@ -211,18 +212,33 @@ class SlowMock:
         return self._client.prompt_limit(max_tokens)
 
 
-def _git_commit() -> str | None:
-    """The commit the code is at, with "-dirty" if there are uncommitted changes.
+# What a result depends on: the source, the configurations and the pinned
+# dependencies. Documentation, tests and results/ are not code (D-81).
+CODE_PATHS = ("src", "configs", "pyproject.toml", "uv.lock")
 
-    None if git is not installed or the package is not inside a repository.
-    It goes into the header of every run, so a result can be traced to the
-    code that produced it.
+
+def code_commit(directory: Path) -> str | None:
+    """The commit of the code in the repository that holds `directory`.
+
+    It is the newest commit that changed one of CODE_PATHS, with "-dirty"
+    appended if one of them has a change that is not committed (an untracked
+    file counts). None if git is not installed, `directory` is not inside a
+    repository, or no commit touches those paths.
+
+    Why not simply the commit that is checked out. A final run writes its
+    ledger line into results/, and the ledger and PROGRESS.md are committed
+    while a benchmark is under way. If those counted, the "code" would change
+    between the research and the report without one line of code changing,
+    and the freeze could not hold a run to its code. Checking out the commit
+    named here gives exactly the code that ran.
+
+    (In a clone without history, as on the CI machine, the only commit there
+    is touches every path, so the answer is that commit.)
     """
-    source = str(Path(__file__).resolve().parent)
 
-    def git(*arguments: str) -> str:
+    def git(where: str, *arguments: str) -> str:
         completed = subprocess.run(
-            ["git", "-C", source, *arguments],
+            ["git", "-C", where, *arguments],
             capture_output=True,
             text=True,
             check=True,  # raise CalledProcessError on a non-zero exit status
@@ -231,11 +247,23 @@ def _git_commit() -> str | None:
         return completed.stdout.strip()
 
     try:
-        commit = git("rev-parse", "HEAD")
-        dirty = git("status", "--porcelain") != ""
+        root = git(str(directory), "rev-parse", "--show-toplevel")
+        commit = git(root, "log", "-1", "--format=%H", "--", *CODE_PATHS)
+        dirty = git(root, "status", "--porcelain", "--", *CODE_PATHS) != ""
     except (OSError, subprocess.SubprocessError):
         return None
+    if not commit:
+        return None
     return f"{commit}-dirty" if dirty else commit
+
+
+def _git_commit() -> str | None:
+    """The commit of the code that is running (code_commit of this package).
+
+    It goes into the header of every run, so a result can be traced to the
+    code that produced it.
+    """
+    return code_commit(Path(__file__).resolve().parent)
 
 
 def _dataset_dir(name: str, root: Path) -> Path:
@@ -931,9 +959,12 @@ DEMO_DIRECTORY = DEFAULT_RUNS / "demo"
 DEMO_LATENCY_MS = 5  # the made-up duration of one call of the mock model
 
 
-def _write_report(directory: Path, out: Path) -> dict[str, Any]:
-    """Analyse the run in `directory` and write report.json and report.html into `out`."""
-    report = analyse(directory)
+def _write_report(directory: Path, out: Path, commit: str | None) -> dict[str, Any]:
+    """Analyse the run in `directory` and write report.json and report.html into `out`.
+
+    `commit` is the code that makes the report; it is recorded in both files.
+    """
+    report = analyse(directory, report_commit=commit)
     out.mkdir(parents=True, exist_ok=True)
     # allow_nan=False: a NaN in the report would be a bug, and is not valid JSON.
     write_atomically(out / REPORT_JSON, json.dumps(report, indent=1, allow_nan=False) + "\n")
@@ -991,7 +1022,8 @@ def _demo(args: argparse.Namespace) -> int:
     print("validation and holdout: done (the holdout has one line in the run's own ledger)")
     control_analysis(bench, print)
     _print_benchmark(config, holdout)
-    _write_report(directory, directory)
+    # No commit here either, for the same reason as above.
+    _write_report(directory, directory, None)
     print()
     print(f"report     {directory / REPORT_HTML}")
     print("Open that file in a browser: it needs no network and no other file.")
@@ -1004,21 +1036,35 @@ def _report(args: argparse.Namespace) -> int:
     Reads the files of the run and nothing else. For a run whose configuration
     asks for the control analysis and whose holdout has been evaluated, that
     analysis is computed first (once; it is stored in the run's directory).
+
+    The statistics are part of what a freeze fixes, through its commit. So
+    the report of a FINAL run is made by the code the run was frozen with and
+    by no other: with other code, or with uncommitted changes, it is refused.
+    For an exploratory run the report is made and says, on the page and in
+    report.json, that other code made it.
     """
     directory: Path = args.run
     if not directory.is_dir():
         raise ProtocolError(f"{directory} is not a directory")
+    commit = _git_commit()
     manifest_path = directory / FREEZE_FILE
-    if manifest_path.exists() and (directory / HOLDOUT_FILE).exists():
+    if manifest_path.exists():
         manifest = read_manifest(manifest_path)
-        config = config_from_json(manifest["config"])
-        commit = _git_commit()
-        if config.control_analysis is not None:
-            if not (directory / CONTROL_FILE).exists() and commit != manifest["git_commit"]:
-                print(
-                    f"note: the run was frozen at commit {manifest['git_commit']}; the control "
-                    f"analysis is computed by the code at {commit}"
+        if same_code(manifest["git_commit"], commit) is False:
+            if manifest["kind"] == FINAL:
+                raise ProtocolError(
+                    f"{directory} was frozen with the code at commit {manifest['git_commit']}; "
+                    f"the code here is at {commit}. The report of a final run is made by the "
+                    "code that was frozen: check that commit out, without uncommitted changes."
                 )
+            print(
+                f"warning: the run was frozen with the code at commit {manifest['git_commit']}; "
+                f"this report is made by the code at {commit}, and says so.",
+                file=sys.stderr,
+            )
+    if manifest_path.exists() and (directory / HOLDOUT_FILE).exists():
+        config = config_from_json(manifest["config"])
+        if config.control_analysis is not None:
             bench = Benchmark(
                 directory=directory,
                 kind=manifest["kind"],
@@ -1032,7 +1078,7 @@ def _report(args: argparse.Namespace) -> int:
             )
             control_analysis(bench, print)
     out: Path = args.out if args.out is not None else directory
-    report = _write_report(directory, out)
+    report = _write_report(directory, out, commit)
     run = report["run"]
     state = "evaluated" if run["evaluated"] else "research only"
     print(f"report     {run['name']} ({run['kind']}, {state})")

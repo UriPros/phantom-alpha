@@ -30,6 +30,7 @@ from phantom_alpha.bench.protocol import (
     freeze_stage,
     holdout_stage,
     research_stage,
+    same_code,
     validation_stage,
 )
 from phantom_alpha.bench.selection import SelectionRule, select, shortlist
@@ -402,21 +403,57 @@ def test_data_changed_after_the_freeze_is_noticed(tmp_path: Path) -> None:
 
 
 def test_validation_results_of_another_freeze_are_not_used(tmp_path: Path) -> None:
-    # Someone removes the manifest after validation and freezes again with
-    # other code. The validation results on the disk belong to the first
-    # freeze: they are neither returned nor used for the holdout.
+    # Someone removes the manifest after validation and freezes again as
+    # another experiment. The validation results on the disk belong to the
+    # first freeze: they are neither returned nor used for the holdout.
+    # (Until D-81 the second freeze of this test was made "with other code",
+    # by another commit. That is now refused at the freeze itself, which the
+    # next test checks; another cost level still gives another freeze.)
     bench = make_bench(tmp_path)
     research_stage(bench, mock_llm())
     freeze_stage(bench)
     validation_stage(bench)
     (bench.directory / FREEZE_FILE).unlink()
-    refrozen = dataclasses.replace(bench, git_commit="fffffff")
+    refrozen = dataclasses.replace(bench, config=make_config(sensitivity_bps=(0.0, 20.0)))
     freeze_stage(refrozen)
     with pytest.raises(FreezeMismatchError, match="belongs to another freeze"):
         validation_stage(refrozen)
     with pytest.raises(FreezeMismatchError, match="belongs to another freeze"):
         holdout_stage(refrozen)
     assert read_ledger(bench.ledger) == []
+
+
+@pytest.mark.parametrize(
+    "change", [{"git_commit": "fffffff"}, {"git_commit": None}, {"code_version": "9.9.9"}]
+)
+def test_runs_are_frozen_by_the_code_that_made_them_and_by_no_other(
+    tmp_path: Path, change: dict[str, Any]
+) -> None:
+    # A freeze names one commit. If it could be another commit than the one
+    # in the headers of the runs, the code could change between the research
+    # and the freeze and the manifest would not show it (D-81).
+    bench = make_bench(tmp_path)
+    research_stage(bench, mock_llm())
+    other_code = dataclasses.replace(bench, **change)
+    with pytest.raises(FreezeMismatchError, match="by this code"):
+        freeze_stage(other_code)
+    assert not (bench.directory / FREEZE_FILE).exists()
+    freeze_stage(bench)
+
+
+def test_the_parts_of_one_freeze_were_made_by_one_commit(tmp_path: Path) -> None:
+    # The research of two parts is run in two sessions. A commit between them
+    # that changes the code gives the second part another commit, and then
+    # neither commit can freeze both.
+    other = PartConfig(name="control", dataset="test-market", control=None)
+    source = FakeSource({"market": market(), "control": market(seed=4)})
+    first = make_bench(tmp_path, source=source, config=make_config(parts=(MARKET, other)))
+    research_stage(first, mock_llm(), ["market"])
+    second = dataclasses.replace(first, git_commit="fffffff")
+    research_stage(second, mock_llm(), ["control"])
+    for bench in (first, second):
+        with pytest.raises(FreezeMismatchError, match="git_commit"):
+            freeze_stage(bench)
 
 
 def test_the_freeze_manifest_itself_cannot_be_edited(tmp_path: Path) -> None:
@@ -564,6 +601,33 @@ def test_a_final_run_refuses_a_provisional_selection_rule(tmp_path: Path) -> Non
     assert PROVISIONAL_SELECTION.provisional
     with pytest.raises(ProtocolError, match="provisional"):
         make_bench(tmp_path, kind=FINAL)
+
+
+@pytest.mark.parametrize("commit", [None, "0123abc-dirty"])
+def test_a_final_run_refuses_code_that_is_not_committed(tmp_path: Path, commit: str | None) -> None:
+    # The result of a final run has to be traceable to its code. Without a
+    # commit, or with uncommitted changes, it is not: "0123abc-dirty" names
+    # every possible set of changes on top of 0123abc (D-81).
+    settings: dict[str, Any] = {
+        "rule": TEST_RULE,
+        "config": make_config(selection_version="test"),
+        "git_commit": commit,
+    }
+    with pytest.raises(ProtocolError, match="committed code"):
+        make_bench(tmp_path, kind=FINAL, **settings)
+    make_bench(tmp_path, **settings)  # an exploratory run may: it says so in its headers
+    assert not any(tmp_path.iterdir())
+
+
+def test_same_code_means_the_same_commit_without_uncommitted_changes() -> None:
+    assert same_code("abc", "abc") is True
+    assert same_code("abc", "def") is False
+    assert same_code("abc", None) is False
+    # Two sets of uncommitted changes have one name and need not be one code.
+    assert same_code("abc-dirty", "abc-dirty") is False
+    assert same_code("abc", "abc-dirty") is False
+    # A run that recorded no commit (the demo) cannot be compared with anything.
+    assert same_code(None, "abc") is None and same_code(None, None) is None
 
 
 def test_the_rule_of_the_code_must_be_the_rule_the_configuration_names(tmp_path: Path) -> None:

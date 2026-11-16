@@ -146,3 +146,86 @@ def test_what_is_not_a_run_is_refused_with_one_line(
     assert main(["report", str(empty)]) == 1
     assert "no attempt log" in capsys.readouterr().err
     assert list(empty.iterdir()) == []  # nothing was written
+
+
+# --- the report is bound to the code of the run (D-81) -----------------------------------
+
+
+def at_commit(monkeypatch: pytest.MonkeyPatch, commit: str | None) -> None:
+    """Make the command believe the code is at `commit`."""
+    monkeypatch.setattr("phantom_alpha.cli._git_commit", lambda: commit)
+
+
+def run_benchmark(tmp_path: Path, config: Path, *extra: str) -> int:
+    arguments = ["benchmark", "--config", str(config), "--out", str(tmp_path / "run")]
+    return main([*arguments, "--control-config", FINAL_CONTROL, *extra])
+
+
+def test_the_report_records_the_code_that_made_it(
+    tmp_path: Path,
+    config: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    at_commit(monkeypatch, "aaa111")
+    assert run_benchmark(tmp_path, config) == 0
+    assert main(["report", str(tmp_path / "run")]) == 0
+    assert "warning" not in capsys.readouterr().err
+    run = json.loads((tmp_path / "run" / "report.json").read_text(encoding="utf-8"))["run"]
+    assert (run["git_commit"], run["report_commit"], run["same_code"]) == ("aaa111", "aaa111", True)
+    page = (tmp_path / "run" / "report.html").read_text(encoding="utf-8")
+    assert "report made by" in page and "not made by the code of the run" not in page
+
+
+@pytest.mark.parametrize("later", ["bbb222", "aaa111-dirty", None])
+def test_the_report_of_an_exploratory_run_by_other_code_says_so(
+    tmp_path: Path,
+    config: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    later: str | None,
+) -> None:
+    at_commit(monkeypatch, "aaa111")
+    assert run_benchmark(tmp_path, config) == 0
+    assert main(["report", str(tmp_path / "run")]) == 0  # the control analysis, by the run's code
+    capsys.readouterr()
+    at_commit(monkeypatch, later)
+    assert main(["report", str(tmp_path / "run"), "--out", str(tmp_path / "out")]) == 0
+    error = capsys.readouterr().err
+    assert "warning: the run was frozen with the code at commit aaa111" in error
+    run = json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))["run"]
+    assert run["git_commit"] == "aaa111" and run["report_commit"] == later
+    page = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+    if later is None:
+        # Nothing to name on the page; the command has said it on the terminal.
+        assert run["same_code"] is None and "commit was not recorded" in page
+    else:
+        assert run["same_code"] is False
+        assert "This report was not made by the code of the run." in page
+
+
+@pytest.mark.parametrize("later", ["bbb222", "aaa111-dirty", None])
+def test_the_report_of_a_final_run_is_made_by_the_frozen_code_or_not_at_all(
+    tmp_path: Path,
+    config: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    later: str | None,
+) -> None:
+    # The intervals and the list of comparisons are part of what a final
+    # freeze fixes. A report by other code could show other statistics of the
+    # same holdout, after it has been seen.
+    at_commit(monkeypatch, "aaa111")
+    ledger = tmp_path / "ledger.jsonl"  # the markets here are development markets
+    assert run_benchmark(tmp_path, config, "--final", "--ledger", str(ledger)) == 0
+    at_commit(monkeypatch, later)
+    assert main(["report", str(tmp_path / "run")]) == 1
+    assert "The report of a final run is made by the code that was frozen" in (
+        capsys.readouterr().err
+    )
+    for name in ("report.json", "report.html", "control_analysis.json", "control_reference"):
+        assert not (tmp_path / "run" / name).exists()
+    at_commit(monkeypatch, "aaa111")
+    assert main(["report", str(tmp_path / "run")]) == 0
+    run = json.loads((tmp_path / "run" / "report.json").read_text(encoding="utf-8"))["run"]
+    assert run["kind"] == "final" and run["same_code"] is True

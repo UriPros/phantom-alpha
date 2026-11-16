@@ -109,6 +109,30 @@ class FreezeMismatchError(ProtocolError):
     """Something that was frozen is no longer what the freeze recorded."""
 
 
+# What cli.py appends to the commit when the code has uncommitted changes.
+DIRTY = "-dirty"
+
+
+def committed(commit: str | None) -> bool:
+    """True if `commit` names code that can be found again: a commit is known
+    and the code had no uncommitted change."""
+    return commit is not None and not commit.endswith(DIRTY)
+
+
+def same_code(recorded: str | None, current: str | None) -> bool | None:
+    """Whether the code at `current` is the code a run recorded as `recorded`.
+
+    None   the run recorded no commit (the demo records none on purpose), so
+           there is nothing to compare with;
+    True   both are committed code and they are the same commit;
+    False  anything else. "abc-dirty" twice is False: two sets of uncommitted
+           changes have the same name and need not be the same code.
+    """
+    if recorded is None:
+        return None
+    return committed(recorded) and committed(current) and recorded == current
+
+
 @dataclass(frozen=True)
 class Benchmark:
     """One benchmark run: its settings and where it lives.
@@ -120,7 +144,8 @@ class Benchmark:
                   configuration names
     source        where the data comes from
     clock         for the timestamps (only cli.py reads the real clock)
-    code_version, git_commit   the code that runs the benchmark
+    code_version, git_commit   the code that runs the benchmark. A final run
+                  needs a commit without uncommitted changes (`committed`)
     ledger        the holdout ledger this run writes to
     tickers       names the guard keeps out of every prompt, besides the
                   asset names of each panel
@@ -149,6 +174,12 @@ class Benchmark:
             raise ProtocolError(
                 f"the selection rule {self.rule.version!r} is provisional: a final run needs "
                 "the frozen rule (PLAN.md section 8.2)"
+            )
+        if self.kind == FINAL and not committed(self.git_commit):
+            raise ProtocolError(
+                f"a final run is made by committed code, and the code is at {self.git_commit!r}: "
+                "commit every change to the source, the configurations and the lockfile first, "
+                "so that the result can be traced to the code that produced it"
             )
 
     @property
@@ -291,13 +322,20 @@ def _read_complete_run(bench: Benchmark, key: RunKey) -> tuple[RunHeader, list[A
     return header, records
 
 
-def _current_manifest(bench: Benchmark) -> dict[str, Any]:
-    """The manifest of what is on the disk now."""
+def _current_manifest(bench: Benchmark, check_code: bool = False) -> dict[str, Any]:
+    """The manifest of what is on the disk now.
+
+    With `check_code` every run must also have been made by the code that is
+    freezing it (same version, same commit). That is asked when the manifest
+    is first written: a freeze names one commit, and it must be the commit
+    that made every run it covers. Afterwards the stored manifest holds that
+    commit, and a stage run by other code is refused by its hash.
+    """
     config = bench.config
     runs = []
     for key in expected_runs(config):
         header, records = _read_complete_run(bench, key)
-        described = {
+        described: dict[str, tuple[object, object]] = {
             "kind": (header.kind, bench.kind),
             "system": (header.system, key.system),
             "seed": (header.seed, key.seed),
@@ -306,6 +344,9 @@ def _current_manifest(bench: Benchmark) -> dict[str, Any]:
             "commission_bps": (header.commission_bps, config.commission_bps),
             "slippage_bps": (header.slippage_bps, config.slippage_bps),
         }
+        if check_code:
+            described["code_version"] = (header.code_version, bench.code_version)
+            described["git_commit"] = (header.git_commit, bench.git_commit)
         wrong = [name for name, (found, wanted) in described.items() if found != wanted]
         if wrong:
             details = "; ".join(
@@ -313,7 +354,8 @@ def _current_manifest(bench: Benchmark) -> dict[str, Any]:
                 for name in wrong
             )
             raise FreezeMismatchError(
-                f"the run {header.run_id} was not made under this benchmark's settings ({details})"
+                f"the run {header.run_id} was not made under this benchmark's settings or by "
+                f"this code ({details})"
             )
         runs.append(
             FrozenRun(
@@ -342,10 +384,11 @@ def freeze_stage(bench: Benchmark) -> dict[str, Any]:
     """Write the freeze manifest, or confirm the one that exists. Returns it.
 
     StageOrderError while any research run is incomplete. FreezeMismatchError
-    if a manifest exists and what is on the disk no longer matches it.
+    if a run was made by other code than the code that freezes it, or if a
+    manifest exists and what is on the disk no longer matches it.
     """
-    current = _current_manifest(bench)
     path = bench.directory / FREEZE_FILE
+    current = _current_manifest(bench, check_code=not path.exists())
     if not path.exists():
         return write_manifest(path, current, bench.clock)
     return _matching(bench, path, current)
