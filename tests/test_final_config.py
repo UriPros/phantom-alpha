@@ -73,9 +73,16 @@ def test_the_fresh_markets_of_the_final_analysis_are_nobody_elses() -> None:
     assert not fresh & {realisation.seed for realisation in control.realisations}
 
 
-def test_the_long_random_run_is_long_enough_for_the_measured_running_times() -> None:
-    # 40,000 attempts took 822 s on a market of the real shape; the reflecting
-    # agent's 40 attempts took 673 s (docs/measurements/).
+def test_the_long_random_run_has_the_approved_budget() -> None:
+    # 40,000 attempts (D-79, approved in D-80). This test pins that number and
+    # nothing else. Whether it is long enough for the agents' running times is
+    # a measurement, not something a test of a file can show: the run itself
+    # says so (`exhausted` in validation.json). What was measured
+    # (docs/measurements/): 822 s for 40,000 attempts on a market of the real
+    # shape (188 s for the first 7,500: later attempts are cheaper, because
+    # more of them are duplicates), and 191 to 197 s for 8,000 attempts inside
+    # the pilot, which agrees with it. The reflecting agent's 40 attempts
+    # took 669 to 673 s.
     assert FINAL.time_matched_attempts == 40_000
     assert FINAL.budget("random_long") == 40_000 and FINAL.budget("llm") == 40
 
