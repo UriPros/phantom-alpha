@@ -9,6 +9,7 @@ the fresh markets of the analysis come from seeds 900.. and 950...
 import dataclasses
 import json
 import math
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,7 @@ from phantom_alpha.data.config import ControlConfig
 from phantom_alpha.data.control import generate_control
 from phantom_alpha.data.panel import PricePanel, truncate
 from phantom_alpha.data.splits import IndexRange
+from phantom_alpha.dsl.canonical import canonicalize
 from phantom_alpha.engine.costs import DEFAULT_COSTS
 from tests.bench.helpers import (
     LENGTHS,
@@ -396,8 +398,6 @@ def test_an_analysis_of_another_freeze_is_refused(
 ) -> None:
     bench, content = analysed
     # A copy of the finished run whose stored analysis names another freeze.
-    import shutil
-
     copy = tmp_path / "copy"
     shutil.copytree(bench.directory, copy)
     (copy / CONTROL_FILE).write_text(
@@ -408,6 +408,37 @@ def test_an_analysis_of_another_freeze_is_refused(
         control_analysis(moved)
     with pytest.raises(ProtocolError, match="another freeze"):
         analyse(copy, FAST)
+
+
+def test_a_strategy_only_a_cut_of_the_long_run_selected_is_measured_too(
+    analysed: tuple[Benchmark, dict[str, Any]], tmp_path: Path
+) -> None:
+    # (Added after a planted bug: in the run of these tests every cut selects
+    # a strategy that a system selected as well, so leaving the cuts out of
+    # the analysis changed nothing.) A copy of the finished run in which one
+    # cut is given a selection of its own: the analysis must measure it.
+    bench, _content = analysed
+    copy = tmp_path / "copy"
+    shutil.copytree(bench.directory, copy)
+    (copy / CONTROL_FILE).unlink()
+    path = copy / "holdout.json"
+    holdout = json.loads(path.read_text(encoding="utf-8"))
+    cut = holdout["parts"]["control"]["seeds"][0]["time_matched"]["llm"]
+    cut["selected"], cut["canonical_hash"] = 1, "only-the-cut-selected-this"
+    cut["canonical"] = canonicalize(MOMENTUM)
+    path.write_text(json.dumps(holdout), encoding="utf-8")
+    moved = dataclasses.replace(bench, directory=copy, ledger=copy / "holdout_ledger.jsonl")
+    content = control_analysis(moved)
+    assert content is not None
+    measured = content["true_sharpe"]["strategies"]["only-the-cut-selected-this"]
+    expected = true_sharpes(
+        dev_control(CONTROL_SEEDS),
+        ANALYSIS.true_sharpe_seeds(),
+        {"m": canonicalize(MOMENTUM)},
+        bench.costs,
+        bench.rule.eligibility,
+    )["m"]
+    assert measured == expected.to_json() and measured["defined"] == 4
 
 
 def test_the_reference_uses_the_benchmarks_budget_costs_and_rule(tmp_path: Path) -> None:

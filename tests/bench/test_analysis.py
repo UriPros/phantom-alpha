@@ -461,6 +461,33 @@ def test_unrelated_strategies_of_similar_quality_are_not_distinguishable() -> No
     assert not result["distinguishable"]
 
 
+def test_a_difference_needs_both_intervals_to_exclude_zero() -> None:
+    # (Added after a planted bug: calling a difference distinguishable on the
+    # days interval alone passed every other test.)
+    #
+    # Days say yes, seeds say no. Seed 0: the first strategy is the second
+    # plus a large steady extra return (about +3 in Sharpe). Seed 1: the
+    # second is the first plus a small one (about -0.2). Both differences
+    # hardly depend on the days drawn, so the days interval of their mean is
+    # narrow and well above zero. But the two seeds disagree in sign, and a
+    # resample of the seeds that draws seed 1 twice is negative.
+    seeds = [pair(NOISE + 0.002, NOISE, 0), pair(NOISE, NOISE + 0.00012, 1)]
+    result = difference("llm", "random", seeds, COST, DayResampler(FAST), FAST)
+    assert result["per_seed"][0] > 2.0 and -0.5 < result["per_seed"][1] < 0.0
+    assert result["days_interval"]["21"][0] > 0.0  # the days interval excludes zero
+    assert result["seeds_interval"][0] < 0.0 < result["seeds_interval"][1]
+    assert not result["distinguishable"]
+    # Seeds say yes, days say no. Twice the same pair of unrelated strategies:
+    # the seeds agree exactly, so their interval is one point away from zero,
+    # but over other days the difference could have either sign.
+    seeds = [pair(NOISE, OTHER, 0), pair(NOISE, OTHER, 1)]
+    result = difference("llm", "random", seeds, COST, DayResampler(FAST), FAST)
+    gap = sharpe(NOISE) - sharpe(OTHER)
+    assert gap != 0.0 and result["seeds_interval"] == [pytest.approx(gap), pytest.approx(gap)]
+    assert result["days_interval"]["21"][0] < 0.0 < result["days_interval"]["21"][1]
+    assert not result["distinguishable"]
+
+
 def test_a_run_that_selected_nothing_enters_a_comparison_as_zero_and_is_counted() -> None:
     entry = seed(
         0,

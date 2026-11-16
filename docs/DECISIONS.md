@@ -808,3 +808,32 @@ Stated limitation: with 8 seeds a bootstrap over seeds is somewhat too narrow
 for this interval, and the page says what it cannot do. Measured once, for
 the record: on 300 simulated series with a known Sharpe ratio the 90% block
 interval covered it 267 times (0.89).
+
+**D-77 — What testing the M8 tests turned up: five missing tests, and three
+tests of mine that were wrong before they were committed.**
+The statistics, the cut of the long run and the summaries had their contract
+and hand-computed tests committed before their bodies (fe1f0fc, then cf8a49f);
+all 84 passed against the bodies unchanged. The protocol plumbing, the control
+analysis, the report numbers and the page were written together with their
+tests. Then 71 wrong versions of the M8 code were tried one at a time
+(statistics 13, cut 5, summaries 9, protocol and configuration 9, report
+numbers 15, control analysis 10, page 8, command 2). 66 made a test fail.
+Five did not, and each showed a real gap:
+(1) dropping the zero tolerance in the row-wise Sharpe: the constant row of
+the test had four equal values, whose deviation is exactly 0, where D-23 is
+about three, whose deviation is 1.7e-17;
+(2) cutting the long run at the slowest LLM run instead of the median: with
+the fixed-step test clock every seed's run takes equally long;
+(3) evaluating a cut's selection from the short random run: the two runs
+share their first attempts, and every selection in the tests was among them;
+(4) calling a difference distinguishable on the days interval alone;
+(5) leaving the cuts of the long run out of the true-Sharpe measurement: in
+the test run every cut had selected a strategy a system selected too.
+A test was added for each, and each now fails on its planted bug. Three
+tests were wrong as first written and were corrected before their commit, in
+the test and not in the code: one meant to tamper with a log matched no text
+and changed nothing; one assumed two control shapes share their research
+rows (raw prices are scaled to the panel's last day, so they do not) and now
+uses the garbage-after-the-period check; one counted chart titles as page
+text. Two definitions were changed after the page was looked at, with their
+tests: the median best-so-far curve (D-76) and the axis ticks.

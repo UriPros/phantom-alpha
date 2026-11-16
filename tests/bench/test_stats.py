@@ -252,6 +252,19 @@ def test_sharpe_by_rows_is_undefined_exactly_where_the_metric_is() -> None:
     assert np.isnan(sharpe_rows(np.array([[0.01], [0.02]]))).all()
 
 
+def test_three_equal_returns_have_no_sharpe_although_their_deviation_is_not_exactly_zero() -> None:
+    # The case D-23 is about: 0.1 + 0.1 + 0.1 is 0.30000000000000004 in binary,
+    # so the mean of three returns of 0.1 is not exactly 0.1 and the computed
+    # standard deviation is about 1.7e-17, not 0. Dividing by it would report
+    # a Sharpe ratio in the quadrillions. (Added after a planted bug showed
+    # that the constant row of the test above has a deviation of exactly 0
+    # and so did not test the tolerance.)
+    rows = np.array([[0.1, 0.1, 0.1]])
+    assert 0.0 < rows.std(axis=1, ddof=1)[0] < 1e-12  # the premise
+    assert math.isnan(sharpe_rows(rows)[0])
+    assert math.isnan(sharpe(rows[0]))  # as the metric itself
+
+
 def test_sharpe_by_rows_wants_a_table() -> None:
     with pytest.raises(ValueError):
         sharpe_rows(np.array([0.01, 0.02, 0.03]))

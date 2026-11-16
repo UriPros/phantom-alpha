@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from phantom_alpha.agents.log import AttemptRecord, read_log, without_timing
+from phantom_alpha.agents.mock_llm import DEMO_FAULTS, MockLLM
 from phantom_alpha.bench.config import (
     SYSTEM_RANDOM_LONG,
     BenchmarkConfig,
@@ -286,7 +287,109 @@ def test_a_long_run_with_another_budget_is_not_this_benchmarks_run(tmp_path: Pat
         research_stage(timed_bench(tmp_path, attempts=LONG + 10), mock_llm())
 
 
+class GrowingClock:
+    """A clock whose every reading takes 0.3% longer than the one before.
+
+    Runs that are made later therefore take longer, so the runs of the seeds
+    of one system have different running times, which the fake clock of the
+    other tests (a fixed step) never gives. The growth is by a factor, not by
+    a fixed amount: with evenly spaced running times the median would equal
+    the mean, and the test below has to tell the two apart.
+    """
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.step = 0.25
+
+    def seconds(self) -> float:
+        self.step *= 1.003
+        self.now += self.step
+        return self.now
+
+    def utc_now(self) -> str:
+        self.seconds()
+        return "2026-01-01T00:00:00.000+00:00"
+
+
+class SlowLLM:
+    """The mock model behind a wait: every call reads the clock `reads` more times.
+
+    With it an agent's attempt takes longer than an attempt of random search,
+    as with a real model, so the cut of the long run lies beyond the common budget.
+    """
+
+    def __init__(self, clock: Any, reads: int) -> None:
+        self._client = MockLLM(DEMO_FAULTS)
+        self._clock = clock
+        self._reads = reads
+
+    def chat(self, messages: Any, **options: Any) -> Any:
+        for _ in range(self._reads):
+            self._clock.seconds()
+        return self._client.chat(messages, **options)
+
+    def settings(self) -> dict[str, object]:
+        return self._client.settings()
+
+    def prompt_limit(self, max_tokens: int) -> int:
+        return self._client.prompt_limit(max_tokens)
+
+
 # --- validation: the cut and the selection -----------------------------------------------
+
+
+def test_the_limit_is_the_median_over_the_seeds_not_the_mean_and_not_the_slowest(
+    tmp_path: Path,
+) -> None:
+    # Three seeds whose runs take different times. (Added after a planted bug:
+    # with the fixed-step clock every seed's run takes equally long, and a
+    # limit taken from the slowest run could not be told from the median.)
+    config = make_config(seeds=(0, 1, 2), time_matched_attempts=LONG)
+    bench = make_bench(tmp_path, config=config, clock=GrowingClock())
+    research_stage(bench, mock_llm())
+    freeze_stage(bench)
+    validation = validation_stage(bench)
+    for system in ("llm", "llm_reflect"):
+        times = [log_of(bench, system, seed)[-1].timing.elapsed_s for seed in (0, 1, 2)]
+        assert len(set(times)) == 3  # the premise: three different running times
+        middle = sorted(times)[1]
+        assert middle != max(times) and middle != pytest.approx(sum(times) / 3)
+        for entry in validation["parts"]["market"]["seeds"]:
+            assert entry["time_matched"][system]["limit_s"] == middle
+
+
+def test_a_cut_beyond_the_common_budget_is_evaluated_from_the_long_run(tmp_path: Path) -> None:
+    # With a slow model the agents take several times as long as random
+    # search, so the cut keeps more attempts than the common budget of 12 and
+    # can select one of the later ones. That attempt exists only in the long
+    # run. (Added after a planted bug: evaluating a cut's selection from the
+    # SHORT run gave the same numbers as long as the selected attempt was
+    # among the first 12, which the two runs share.)
+    bench = timed_bench(tmp_path)
+    research_stage(bench, mock_llm(SlowLLM(bench.clock, reads=12)))
+    freeze_stage(bench)
+    validation, holdout = validation_stage(bench), holdout_stage(bench)
+    evaluator = PeriodEvaluator(market(), SPLITS.holdout, bench.costs, bench.rule.eligibility)
+    beyond = 0
+    for index, seed in enumerate((0, 1)):
+        long = log_of(bench, SYSTEM_RANDOM_LONG, seed)
+        for system, cut in validation["parts"]["market"]["seeds"][index]["time_matched"].items():
+            assert cut["attempts"] > 12, (
+                "the slow model did not move the cut past the common budget"
+            )
+            selected = cut["selected"]
+            if selected is None or selected <= 12:
+                continue
+            beyond += 1
+            stored = holdout["parts"]["market"]["seeds"][index]["time_matched"][system]
+            record = long[selected - 1]
+            assert record.canonical is not None
+            assert stored["canonical_hash"] == record.canonical_hash
+            expected = evaluator.strategy(record.canonical)
+            assert stored["holdout_returns"] == expected.returns.tolist()
+    assert beyond > 0, (
+        "no cut selected an attempt beyond the common budget: the test checks nothing"
+    )
 
 
 def test_each_llm_system_gives_one_cut_at_the_median_of_its_running_times(
