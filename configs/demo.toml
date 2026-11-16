@@ -8,7 +8,10 @@
 #
 #   uv run phantom-alpha report runs/exploratory/demo
 #
-# then computes the control analysis and writes the report.
+# then computes the control analysis and writes the report. Or all of it in
+# one command, with the same numbers every time:
+#
+#   uv run phantom-alpha demo
 #
 # The mock model's strategies are draws of the random sampler (D-57): the
 # numbers of this demo show that the plumbing works and say nothing about any
@@ -36,8 +39,10 @@ control = "configs/control_demo.toml"   # seed number i runs on realisation numb
 
 # The secondary analysis: one long random-search run per seed and part, cut at
 # the median running time of each LLM system (bench/timematch.py). With the
-# mock model an "agent" takes milliseconds, so the cut is short and differs
-# from machine to machine; in the demo it shows the plumbing and nothing else.
+# mock model an "agent" takes milliseconds. `phantom-alpha demo` therefore runs
+# on a simulated clock with a made-up model latency, so that the cut is the
+# same on every machine; with `benchmark --config` the real clock is used and
+# the cut differs from run to run. Either way it shows the plumbing only.
 [time_matched]
 attempts = 100
 
@@ -47,7 +52,7 @@ attempts = 100
 # stay fast.
 [control_analysis]
 part = "control"
-true_sharpe_paths = 20
+true_sharpe_paths = 12
 true_sharpe_first_seed = 880001
-reference_realisations = 24      # eight groups of three, the demo's number of seeds
+reference_realisations = 12      # four groups of three, the demo's number of seeds
 reference_first_seed = 890001

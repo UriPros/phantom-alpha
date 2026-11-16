@@ -1,0 +1,61 @@
+# THE FINAL BENCHMARK. One run, started by Oriol's explicit OK and by nothing else.
+#
+#   OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 ollama serve      (in another terminal)
+#   caffeinate -i uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part market
+#   caffeinate -i uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part control
+#   uv run phantom-alpha benchmark --config configs/benchmark.toml --final     (freeze, validation, holdout)
+#   uv run phantom-alpha report runs/final/benchmark-v1                        (control analysis, report)
+#
+# The two research commands take about four hours each and can be interrupted:
+# the same command continues from the last complete attempt. Everything after
+# the freeze takes minutes. Nothing in this file, in the code, in the prompt
+# or in the selection rule may change once the first of these commands has
+# started; a change is another experiment, in another directory, with another
+# line in results/holdout_ledger.jsonl.
+#
+# Without --final the same file gives an exploratory run, which stops after
+# research on this data. That would still be a search on the real dataset, and
+# none has ever been made: do not run it "to try".
+
+name = "benchmark-v1"
+systems = ["random", "llm", "llm_reflect"]
+# Eight seeds that no development run ever used (development used 0, 1, 2, 11
+# and 12), so that no final run repeats a random search someone has looked at.
+seeds = [101, 102, 103, 104, 105, 106, 107, 108]
+n_attempts = 40
+selection_version = "1"       # D-69: drawdown 40%, turnover 24, exposure 20%, shortlist 5
+llm = "configs/llm.toml"      # qwen3.5:9b-q4_K_M on the local Ollama server
+
+[costs]
+commission_bps = 0.0
+slippage_bps = 5.0
+sensitivity_bps = [0.0, 10.0]   # the selected strategies are also reported at these costs
+
+# The real market: ten ETFs, 2005-01-03 to 2025-12-31 (docs/DATA.md).
+[[parts]]
+name = "market"
+dataset = "etf10-20261111-a0f9ff85"
+
+# The no-alpha control: seed number i runs on realisation number i of the
+# eight final control markets.
+[[parts]]
+name = "control"
+control = "configs/control.toml"
+
+# The secondary analysis (D-72). 40,000 attempts of random search took 822 s
+# on a market of this shape; the reflecting agent's 40 attempts took 673 s
+# and the plain agent's 400 s (docs/measurements/). If an agent takes longer
+# than the long run, the report says that random search had less time.
+[time_matched]
+attempts = 40000
+
+# The analysis of the control (D-74): 200 fresh markets for the true Sharpe
+# ratio of each selected strategy, 200 more for the random-search reference
+# (PLAN.md section 8.6). The generator seeds are fixed here, far from the
+# final control seeds (9101 to 9108) and from every development seed.
+[control_analysis]
+part = "control"
+true_sharpe_paths = 200
+true_sharpe_first_seed = 5000001
+reference_realisations = 200
+reference_first_seed = 6000001

@@ -1,0 +1,44 @@
+# The pilot: a dress rehearsal of the final run on data that is not protected.
+#
+#   OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 ollama serve      (in another terminal)
+#   uv run phantom-alpha benchmark --config configs/pilot.toml
+#   uv run phantom-alpha report runs/exploratory/pilot
+#
+# Everything is as in configs/benchmark.toml (the real model, the frozen prompt
+# and selection rule, both LLM systems, the long random run, the control
+# analysis) except the data and the size: two development control markets of
+# the real shape and the bundled demo market, two seeds, ten attempts. It
+# answers one question before hours of computing are spent: does the whole
+# pipeline run end to end with the real model? Its numbers are not results.
+#
+# No real market data and none of the final control realisations is touched.
+
+name = "pilot"
+systems = ["random", "llm", "llm_reflect"]
+seeds = [11, 12]
+n_attempts = 10
+selection_version = "1"
+llm = "configs/llm.toml"
+
+[costs]
+commission_bps = 0.0
+slippage_bps = 5.0
+sensitivity_bps = [0.0, 10.0]
+
+[[parts]]
+name = "market"
+dataset = "demo"
+
+[[parts]]
+name = "control"
+control = "configs/control_pilot.toml"
+
+[time_matched]
+attempts = 8000
+
+[control_analysis]
+part = "control"
+true_sharpe_paths = 20
+true_sharpe_first_seed = 4300001
+reference_realisations = 16
+reference_first_seed = 4400001

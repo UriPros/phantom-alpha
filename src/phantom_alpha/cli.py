@@ -19,12 +19,13 @@ import sys
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from phantom_alpha import __version__
 from phantom_alpha.agents.evaluator import ResearchEvaluator
-from phantom_alpha.agents.llm import LLMClient, LLMUnavailableError
+from phantom_alpha.agents.llm import LLMClient, LLMResponse, LLMUnavailableError, Message
 from phantom_alpha.agents.llm_config import load_llm_config
 from phantom_alpha.agents.llm_proposer import LLMProposer
 from phantom_alpha.agents.log import (
@@ -65,6 +66,7 @@ from phantom_alpha.bench.protocol import (
     HOLDOUT_FILE,
     Benchmark,
     ProtocolError,
+    expected_runs,
     freeze_stage,
     holdout_stage,
     protected_datasets,
@@ -139,6 +141,74 @@ class SystemClock:
         # perf_counter is a clock that only moves forward and is not changed
         # when the system time is corrected: the right one for durations.
         return time.perf_counter()
+
+
+class DemoClock:
+    """A simulated clock for the offline demo: it moves one millisecond every time it is read.
+
+    Why not the real clock. The demo has to give the same numbers every time
+    and on every machine (PLAN.md, milestone M9), and one part of the
+    benchmark depends on running times: the time-matched random search. With
+    this clock a "running time" is a count of clock readings, so it repeats
+    exactly. The moments it reports are made up and look it: they start on
+    2000-01-01.
+    """
+
+    def __init__(self) -> None:
+        self._milliseconds = 0
+
+    def seconds(self) -> float:
+        self._milliseconds += 1
+        return self._milliseconds / 1000.0
+
+    def utc_now(self) -> str:
+        self._milliseconds += 1
+        moment = datetime(2000, 1, 1, tzinfo=UTC) + timedelta(milliseconds=self._milliseconds)
+        return moment.isoformat(timespec="milliseconds")
+
+    def advance(self, milliseconds: int) -> None:
+        """Let simulated time pass without a reading."""
+        self._milliseconds += milliseconds
+
+
+class SlowMock:
+    """The mock model with a made-up latency: every call moves the demo clock forward.
+
+    A real model takes seconds per call and random search milliseconds per
+    attempt. Without a latency the demo's "agents" would be as fast as random
+    search and the time-matched analysis would have nothing to cut. This is a
+    structural stand-in (it has the methods of agents.llm.LLMClient) and it
+    changes no reply: the strategies are the mock model's.
+    """
+
+    def __init__(self, client: LLMClient, clock: DemoClock, milliseconds: int) -> None:
+        self._client = client
+        self._clock = clock
+        self._milliseconds = milliseconds
+
+    def chat(
+        self,
+        messages: Sequence[Message],
+        *,
+        seed: int,
+        temperature: float,
+        json_mode: bool,
+        max_tokens: int,
+    ) -> LLMResponse:
+        self._clock.advance(self._milliseconds)
+        return self._client.chat(
+            messages,
+            seed=seed,
+            temperature=temperature,
+            json_mode=json_mode,
+            max_tokens=max_tokens,
+        )
+
+    def settings(self) -> dict[str, object]:
+        return dict(self._client.settings())
+
+    def prompt_limit(self, max_tokens: int) -> int:
+        return self._client.prompt_limit(max_tokens)
 
 
 def _git_commit() -> str | None:
@@ -857,6 +927,75 @@ def _benchmark(args: argparse.Namespace) -> int:
 
 REPORT_HTML = "report.html"
 REPORT_JSON = "report.json"
+DEMO_DIRECTORY = DEFAULT_RUNS / "demo"
+DEMO_LATENCY_MS = 5  # the made-up duration of one call of the mock model
+
+
+def _write_report(directory: Path, out: Path) -> dict[str, Any]:
+    """Analyse the run in `directory` and write report.json and report.html into `out`."""
+    report = analyse(directory)
+    out.mkdir(parents=True, exist_ok=True)
+    # allow_nan=False: a NaN in the report would be a bug, and is not valid JSON.
+    write_atomically(out / REPORT_JSON, json.dumps(report, indent=1, allow_nan=False) + "\n")
+    write_atomically(out / REPORT_HTML, render(report))
+    return report
+
+
+def _demo(args: argparse.Namespace) -> int:
+    """The offline demo: the whole protocol on synthetic data with the mock model, then the report.
+
+    Research, freeze, validation, holdout, the control analysis and the report
+    page, in one command, without a model server and without a network. The
+    clock is simulated (DemoClock), so two runs of the demo give the same
+    files, byte for byte. Running it again on a finished directory computes
+    nothing and shows what is stored.
+    """
+    config = load_benchmark_config(args.config)
+    if config.llm != MOCK_LLM:
+        raise ConfigError(f'{args.config}: the demo runs on the mock model (llm = "{MOCK_LLM}")')
+    directory: Path = args.out if args.out is not None else DEMO_DIRECTORY
+    clock = DemoClock()
+    protected = [item.content_sha256 for item in load_control(args.control_config).realisations]
+    bench = Benchmark(
+        directory=directory,
+        kind=EXPLORATORY,
+        config=config,
+        rule=SELECTION_V1,
+        source=DataSource(args.root, None, protected),
+        clock=clock,
+        code_version=__version__,
+        # The commit is left out on purpose: the demo's files must not depend
+        # on which commit happens to be checked out.
+        git_commit=None,
+        ledger=directory / RUN_LEDGER,
+    )
+    print("Phantom Alpha demo: synthetic markets and a mock model, offline.")
+    print("The mock model's strategies are draws of the random sampler: the numbers below")
+    print("show that the pipeline works and say nothing about any language model.")
+    print(f"directory  {directory}")
+    if (directory / FREEZE_FILE).exists():
+        print("research   frozen: no run is made or continued")
+    else:
+        llm = LLMSettings(
+            SlowMock(MockLLM(DEMO_FAULTS), clock, DEMO_LATENCY_MS),
+            MOCK_TEMPERATURE,
+            MOCK_PROPOSE_MAX_TOKENS,
+            MOCK_REFLECT_MAX_TOKENS,
+        )
+        research_stage(bench, llm)
+        print(f"research   {len(expected_runs(config))} runs are complete")
+    manifest = freeze_stage(bench)
+    print(f"freeze     {manifest[HASH_KEY]}")
+    validation_stage(bench)
+    holdout = holdout_stage(bench)
+    print("validation and holdout: done (the holdout has one line in the run's own ledger)")
+    control_analysis(bench, print)
+    _print_benchmark(config, holdout)
+    _write_report(directory, directory)
+    print()
+    print(f"report     {directory / REPORT_HTML}")
+    print("Open that file in a browser: it needs no network and no other file.")
+    return 0
 
 
 def _report(args: argparse.Namespace) -> int:
@@ -892,12 +1031,8 @@ def _report(args: argparse.Namespace) -> int:
                 ledger=directory / RUN_LEDGER,
             )
             control_analysis(bench, print)
-    report = analyse(directory)
     out: Path = args.out if args.out is not None else directory
-    out.mkdir(parents=True, exist_ok=True)
-    # allow_nan=False: a NaN in the report would be a bug, and is not valid JSON.
-    write_atomically(out / REPORT_JSON, json.dumps(report, indent=1, allow_nan=False) + "\n")
-    write_atomically(out / REPORT_HTML, render(report))
+    report = _write_report(directory, out)
     run = report["run"]
     state = "evaluated" if run["evaluated"] else "research only"
     print(f"report     {run['name']} ({run['kind']}, {state})")
@@ -1090,6 +1225,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     report.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
     report.set_defaults(handler=_report)
+
+    demo = commands.add_parser(
+        "demo",
+        help="the offline demo: the whole protocol on synthetic data with a mock model",
+        description="Run the whole benchmark on the bundled synthetic markets with the mock "
+        "model, then write the report. No model server, no network, the same numbers every "
+        "time. The numbers show that the pipeline works and nothing else.",
+    )
+    demo.add_argument("--config", type=Path, default=Path("configs/demo.toml"))
+    demo.add_argument(
+        "--out", type=Path, default=None, help=f"directory of the run; default {DEMO_DIRECTORY}"
+    )
+    demo.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
+    demo.add_argument("--control-config", type=Path, default=Path("configs/control.toml"))
+    demo.set_defaults(handler=_demo)
 
     return parser
 

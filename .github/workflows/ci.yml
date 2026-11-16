@@ -44,3 +44,7 @@ jobs:
         run: uv run pytest -q
       - name: The command line starts
         run: uv run phantom-alpha --version
+      # The whole protocol on synthetic data with the mock model, then the
+      # control analysis and the report: about half a minute, offline.
+      - name: The offline demo runs
+        run: uv run phantom-alpha demo --out "$RUNNER_TEMP/demo"

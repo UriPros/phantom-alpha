@@ -1,0 +1,25 @@
+# Development control markets for the pilot (configs/pilot.toml).
+#
+# The same generator, the same "no alpha" parameters and the same shape as the
+# final control datasets of configs/control.toml (10 assets, 5,283 days), with
+# DEVELOPMENT seeds. They are NOT the final control realisations: nothing here
+# is protected, and the pilot may compute validation and holdout numbers on
+# them. Seed number i of every system in the pilot runs on realisation number i.
+
+dataset_id = "control_pilot"
+generator_version = 1
+n_assets = 10
+
+[splits]
+research_days = 3021     # includes the 273 warm-up days
+validation_days = 1007
+holdout_days = 1255
+warmup_days = 273
+
+[[realisations]]
+seed = 4246
+content_sha256 = "d46be230542cdaef929de68302ee37f814de1257232b3ca601f80131ab21cb20"
+
+[[realisations]]
+seed = 4247
+content_sha256 = "293ad18493c67b7c02c4842418710e9bc3279df99067fe807562b6169c17b537"

@@ -120,8 +120,12 @@ uv run phantom-alpha search random --attempts 50 --seed 0 --dataset demo   # ran
 uv run phantom-alpha search llm --mock --attempts 20 --dataset demo        # LLM agent on the mock model, offline
 uv run phantom-alpha search llm --attempts 5 --dataset demo [--reflect]    # the real model; needs `ollama serve`
 uv run python scripts/llm_latency_from_logs.py runs/exploratory/<run>/attempts.jsonl   # latency of real runs
-uv run phantom-alpha benchmark --config configs/demo.toml        # the four stages, offline, about 12 s
+uv run phantom-alpha benchmark --config configs/demo.toml        # the four stages, offline
 uv run phantom-alpha benchmark --config <file> --stage research --part <name>   # one stage, one part
+uv run phantom-alpha report runs/exploratory/<name>              # control analysis, report.json, report.html
+uv run phantom-alpha demo                                        # all of it, offline, the same numbers every time
+uv run phantom-alpha benchmark --config configs/pilot.toml       # dress rehearsal with the real model; needs `ollama serve`
+uv run python scripts/measure_random_search.py --attempts 40000 --out <dir>   # speed of random search
 ```
 
 The real model is configured in `configs/llm.toml`. The loader refuses any host
@@ -146,6 +150,19 @@ exposure 20%, shortlist 5), so `--final` is no longer refused by the code:
 final run appends to `results/holdout_ledger.jsonl`, which is committed; never
 edit or delete a line of it. Tests that make a final run pass `--ledger`.
 
+`report` reads the files of a run and loads no price. It writes
+`control_analysis.json` once (fresh synthetic markets from the seeds frozen in
+the configuration, the reference in `control_reference/`), then `report.json`
+and `report.html`. The page is built without a template engine or a plotting
+library (D-75); do not add one without asking. The statistics of the report
+(`bench/stats.py`, `summary.py`, `timematch.py`) and their settings
+(`analysis.BOOTSTRAP`, `analysis.comparisons`) are part of what the final
+freeze fixes through the git commit: after the final run starts they do not
+change.
+
+`demo` uses a simulated clock (`cli.DemoClock`) so that its files are the same
+on every run; its times are counts of clock readings, not seconds.
+
 `docs/DSL.md` is generated; a test fails if it is edited by hand. The language
 (`src/phantom_alpha/dsl/spec.py`) and the sampler (`sample.py`) are frozen at
 version 1: changing a table or a probability needs a new version number and
@@ -163,13 +180,18 @@ with a specific `filterwarnings` line in `pyproject.toml`, never a blanket one.
 ruff is configured not to format Markdown (it would reflow the hand-aligned
 code sketches in `PLAN.md`).
 
-Planned, not existing yet (M8, M9):
+**The final run. Not to be started without Oriol's explicit OK** (he asked to
+see the configuration and the freeze checklist first; PROGRESS.md):
 
 ```bash
-uv run phantom-alpha report runs/exploratory/<name>   # M8
-uv run phantom-alpha demo    # offline demo: synthetic data + mock LLM
-uv run phantom-alpha benchmark --config configs/benchmark.toml --final   # the real run; the config is M9
+uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part market
+uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part control
+uv run phantom-alpha benchmark --config configs/benchmark.toml --final   # freeze, validation, holdout
+uv run phantom-alpha report runs/final/benchmark-v1
 ```
+
+Do not run `configs/benchmark.toml` without `--final` either: an exploratory
+run would still be a search on the real dataset, and none has ever been made.
 
 The stand-alone latency script of the setup phase (stand-in prompts, system Python):
 
@@ -200,7 +222,9 @@ python3 scripts/measure_llm_latency.py --models qwen3.5:9b-q4_K_M --calls 5
   at version 2 (D-59):** it had its one revision; any further change of a
   sentence is a new experiment and needs Oriol's decision.
 - Only `bench/` may hold a price from after the research period, and only its
-  validation and holdout stages compute a number from one. Every stage gets
+  validation and holdout stages compute a number from one. The control
+  analysis keeps to this: the true Sharpe uses research rows only, and the
+  reference is run through the stages themselves (`bench/control.py`). Every stage gets
   its data from `bench/datasets.py`, already cut. Never widen
   `ResearchEvaluator` or `PeriodEvaluator` to accept a longer panel.
 - `agents/llm.py` has two failures: `LLMError` consumes the attempt,
