@@ -123,6 +123,8 @@ uv run python scripts/llm_latency_from_logs.py runs/exploratory/<run>/attempts.j
 uv run phantom-alpha benchmark --config configs/demo.toml        # the four stages, offline
 uv run phantom-alpha benchmark --config <file> --stage research --part <name>   # one stage, one part
 uv run phantom-alpha report runs/exploratory/<name>              # control analysis, report.json, report.html
+uv run phantom-alpha archive runs/exploratory/<name> --out <dir> # what cannot be made again: logs and long-run times
+uv run python scripts/measure_control_equal_weight.py            # equal weights against buy and hold in the control
 uv run phantom-alpha demo                                        # all of it, offline, the same numbers every time
 uv run phantom-alpha benchmark --config configs/pilot.toml       # dress rehearsal with the real model; needs `ollama serve`
 uv run python scripts/measure_random_search.py --attempts 40000 --out <dir>   # speed of random search
@@ -148,7 +150,20 @@ frozen as version 1 since 2026-11-13 (D-69: drawdown 40%, turnover 24,
 exposure 20%, shortlist 5), so `--final` is no longer refused by the code:
 **the final run is started by Oriol's explicit OK and by nothing else.** A
 final run appends to `results/holdout_ledger.jsonl`, which is committed; never
-edit or delete a line of it. Tests that make a final run pass `--ledger`.
+edit or delete a line of it. The ledger has three kinds of line (D-82): a
+final run's first research command on protected data, every validation,
+every holdout. A final run on protected data refuses `--out` and `--ledger`;
+tests that make a final run on other data pass `--ledger`, or change the
+working directory to a temporary one.
+
+**Which commit is "the code" (D-81):** the newest commit that changed `src/`,
+`configs/`, `pyproject.toml` or `uv.lock` (`cli.code_commit`). A final run
+refuses it when it is unknown or has uncommitted changes there; the freeze
+refuses runs made by another one; the report of a final run is made by it or
+not at all. Commits of documents, tests and `results/` do not change it, so
+PROGRESS.md and the ledger can be committed between the commands of a
+benchmark. Do not commit a change to those four paths between the first
+research command and the report: the freeze would refuse.
 
 `report` reads the files of a run and loads no price. It writes
 `control_analysis.json` once (fresh synthetic markets from the seeds frozen in
@@ -189,7 +204,13 @@ uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage r
 uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part control
 uv run phantom-alpha benchmark --config configs/benchmark.toml --final   # freeze, validation, holdout
 uv run phantom-alpha report runs/final/benchmark-v1
+uv run phantom-alpha archive runs/final/benchmark-v1                     # into results/benchmark-v1/, then commit results/
 ```
+
+Before the first of them: `git status` shows nothing under `src/`, `configs/`,
+`pyproject.toml`, `uv.lock`. Every run header records Python, numpy and the
+platform (D-84), so do not let macOS update itself between the first research
+command and the freeze: an interrupted run could not be continued.
 
 Do not run `configs/benchmark.toml` without `--final` either: an exploratory
 run would still be a search on the real dataset, and none has ever been made.
@@ -216,6 +237,8 @@ python3 scripts/measure_llm_latency.py --models qwen3.5:9b-q4_K_M --calls 5
   global random state, no wall-clock time inside anything that must be
   deterministic. Only `cli.py` reads the clock; everything below is handed a
   `Clock`. `tests/test_architecture.py` enforces both.
+- Only `cli.py` asks git for the commit and reads the versions of the
+  environment; everything below is handed them.
 - In an attempt log every clock reading sits under a key named `timing`;
   everything else must be identical for two runs with the same settings (D-47).
 - A prompt is built only from the run's settings and from `Feedback` objects,

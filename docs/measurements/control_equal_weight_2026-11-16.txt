@@ -1,0 +1,8 @@
+uv run python scripts/measure_control_equal_weight.py     (2026-11-16, commit fb4ae46)
+No-alpha control of the real shape, 100 development markets (generator seeds
+7300001 to 7300100), research rows only, costs of 5 basis points.
+
+buy and hold, research Sharpe: mean +0.6168, standard error 0.0304, n 100
+equal weights in all ten, rebalanced every 21 days, minus buy and hold: mean +0.0024, standard error 0.0050, n 100
+top 5 by 126-day return, minus buy and hold: mean -0.0781, standard error 0.0129, n 100
+sampler: 152 of 4000 draws hold all ten assets in equal weights (3.8%); at least one in 40 draws: 0.79

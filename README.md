@@ -46,8 +46,10 @@ results of the benchmark.
    well" has no way to say "buy that one". Prompts carry no ticker, date or
    price.
 3. **A frozen protocol.** Research, freeze, validation, holdout, in that
-   order, enforced by the files on the disk. The holdout is looked at once,
-   and every look is a line in a committed ledger.
+   order, enforced by the files on the disk. The holdout is looked at once.
+   A committed ledger gets a line when the final run begins its search, when
+   validation numbers are written and when the holdout is evaluated, and the
+   freeze holds every run to one commit of the code.
 4. **A market where the truth is known.** The whole protocol is run a second
    time on synthetic markets in which nothing can be found. Whatever a system
    "discovers" there is phantom alpha by construction, and how often that
@@ -151,9 +153,27 @@ machine and any cloud model.
 - **One model, one prompt, one language, one universe.** A different model or
   a richer language could give a different answer. The prompt had exactly one
   revision before it was frozen ([docs/DECISIONS.md](docs/DECISIONS.md), D-59).
-- **The model may remember market history.** The language cannot name an
-  asset and the prompts are anonymised, but the model still knows which kinds
-  of strategy are famous.
+- **The holdout lies inside the model's training period.** 2021 to 2025 is
+  out of sample for the *search*: no strategy was scored on it before the
+  freeze. It is not out of sample for the *model*, which has read about those
+  years, while random search has read nothing. So the market part alone
+  cannot separate skill from priors: an agent that does better there may be
+  searching better or may know what worked. **The control part is the answer
+  to this confound**: in markets generated for the purpose there is nothing
+  to remember, and the two parts are read together.
+- **The language cannot name an asset, but it can describe one.** Prompts are
+  anonymised and no formula can say "buy that fund". But with one fund per
+  asset class, a feature such as volatility tells the classes apart: "the
+  three calmest assets" is nearly always the bond funds. A model that knows
+  which kind of asset did well can aim at it through its behaviour.
+- **Two comparisons are primary**, fixed before any result: each LLM system
+  against random search with the same budget, on the real market. The other
+  twenty the report makes (baselines, the two agents against each other, the
+  time-matched ones, everything on the control) are descriptive
+  ([docs/PROTOCOL.md](docs/PROTOCOL.md), section 11).
+- **Random search draws from part of the language.** Both sides write the same
+  language and pass the same validator, but the sampler never draws a few
+  forms an agent may write (a constant alone, or as a first operand).
 - **The universe was chosen in 2026** from funds that survived and grew.
   Choosing by asset class reduces that bias and does not remove it.
 - **One free data source, not cross-checked.** Prices come from Yahoo Finance
@@ -165,7 +185,9 @@ machine and any cloud model.
 - **The control can reveal a large difference, not a small one.** With eight
   seeds a rate is known to about ±0.3.
 - **"Same time" means this laptop's time**: model calls on its GPU against
-  single-threaded Python.
+  single-threaded Python. And the time-matched comparison keeps the shortlist
+  of five, so it tests the same selection rule on a longer random search, not
+  the best such a search could do.
 
 ## How it was built
 

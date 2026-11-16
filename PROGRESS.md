@@ -8,11 +8,13 @@ result inspected.
 ## Current state (2026-11-16)
 
 **M0 to M8 are done. M9 is done up to the final run, which has NOT been made.
-On 2026-11-16 Oriol approved the final configuration as proposed (D-80). The
-run is still not to be started: he is running an independent, read-only audit
-of the repository first, and the run waits for his explicit go after it.
-What is left then: whatever the audit finds, the final run itself, and its
-results in the README.**
+On 2026-11-16 Oriol approved the final configuration (D-80) and had the
+repository audited, read-only. The audit found no blocker, no look-ahead and
+no path for a validation or holdout number to an agent, and ten things to
+fix or write down before the run. All ten are done (D-81 to D-86, section
+"The audit of 2026-11-16" below). The run still waits for Oriol's explicit
+go. What is left: that go, the final run itself, and its results in the
+README.**
 
 Frozen, and not to be changed without a new version and Oriol's decision: the
 strategy language and the sampler (version 1), the prompt (version 2, D-59,
@@ -43,7 +45,7 @@ D-70), the selection rule (version 1: drawdown 40%, turnover 24, exposure
 | Freeze of the selection rule (D-69) | yes: `ELIGIBILITY_V1`, `SELECTION_V1` | the limits as they were stay in the tests as a fixture, so the hand-computed examples and the pinned prompt hashes are unchanged | demo benchmark run under version 1 |
 | M8 statistics and report | yes: `bench/stats.py`, `timematch.py`, `summary.py`, `control.py`, `analysis.py`, `report.py`; the long random run through the four stages; `report` command | 199 more tests in `tests/bench` (334 in all) and 5 for the command. Statistics, cut and summaries: contract and 84 hand-computed tests committed first (fe1f0fc), bodies after (cf8a49f), no test changed. The two acceptance tests pass: coverage of a known Sharpe at the nominal rate (267 of 300 for a 90% interval), block bootstrap equal to the plain one on independent days | demo benchmark and its report run end to end; the page looked at in a browser (three faults found, fixed, each with a test). 71 planted bugs: 66 caught, 5 after a test was added for each (D-77) |
 | M9 up to the final run | yes: `demo` command, CI step, README without results, `configs/benchmark.toml` (proposed), `configs/pilot.toml` | 6 tests for the demo, 8 for the two configurations (1,452 in total: 127 metrics, 149 data, 130 engine, 143 DSL, 442 agents, 334 bench, 58 architecture, 69 command line and configuration) | `demo` run twice: 30 s, 47 files identical byte for byte. The pilot (`configs/pilot.toml`: the real model, both agents, the long random run, the control analysis; the demo market and two development control markets of the real shape) ran end to end in 24 minutes, 116 model calls, none failed; its logs, its cuts and its report page were inspected |
-| Independent audit (Oriol, before the final run) | in progress, by Oriol | | |
+| Independent audit (2026-11-16, before the final run) and its ten findings | yes: code provenance, three kinds of ledger line, the environment in the run header, the `archive` command; the rest is documentation (D-81 to D-86) | 54 more tests (1,506 in all), each new refusal with a test; fifteen existing assertions or set-ups were restated for the new contracts, none relaxed (the commit messages say which) | `archive` run on the pilot (172 kB); the control wording measured on 100 development markets. The final command sequence itself has not been run: a final run on protected data is exercised only by tests on development markets |
 | The final run, README results | no: waits for the audit and Oriol's go | | |
 
 No package was installed in M8 or M9. The report is built without jinja2 and
@@ -124,10 +126,16 @@ seeds 51, 52, 900.., 950.., 4242 to 4247, 7101 to 7103, 880001.., 890001..,
     `load_benchmark_config`, `config_from_json`. `SYSTEM_RANDOM_LONG`.
   - `datasets.py`: `DataSource.load(part, seed_index, upto)`: the data cut at
     the end of `upto`, and whether it is protected.
-  - `freeze.py`, `ledger.py`, `systems.py`.
+  - `freeze.py`, `systems.py`.
+  - `ledger.py`: three kinds of line, `research`, `validation`, `holdout`
+    (D-82); `read_ledger(path, record)`, `find_entry(path, freeze, record)`.
+  - `archive.py`: `build_archive`, `write_archive`: what cannot be made
+    again from a frozen run, for `results/` (D-83).
   - `protocol.py`: `Benchmark`, `research_stage`, `freeze_stage`,
     `validation_stage`, `holdout_stage`. The long random run goes through all
-    four; its cuts are stored under `time_matched`.
+    four; its cuts are stored under `time_matched`. `committed`, `same_code`:
+    a final run needs committed code, a freeze one commit for all its runs
+    (D-81).
   - `timematch.py`: `run_seconds`, `median_seconds`, `cut_at` -> `TimeCut`.
   - `stats.py`: `quantile`, `percentile_interval`, `average_ranks`,
     `spearman`, `binomial_interval`, `sharpe_rows`, `stationary_indices`,
@@ -141,18 +149,22 @@ seeds 51, 52, 900.., 950.., 4242 to 4247, 7101 to 7103, 880001.., 890001..,
     seed), `comparisons(...)` (which differences are shown).
   - `report.py`: `render(report)` -> the page.
 - `src/phantom_alpha/cli.py`: `data ...`, `baseline`, `dsl ...`,
-  `search random|llm`, `benchmark`, `report`, `demo`. It holds the real clock
-  (`SystemClock`), the demo's simulated clock (`DemoClock`) and the git commit.
+  `search random|llm`, `benchmark`, `report`, `archive`, `demo`. It holds the
+  real clock (`SystemClock`), the demo's simulated clock (`DemoClock`), the
+  commit of the code (`code_commit`: the newest commit that changed `src/`,
+  `configs/`, `pyproject.toml` or `uv.lock`) and the environment written into
+  every run header (Python, numpy, platform).
 - `configs/`: `universe.toml`, `control.toml` (the eight final control
   markets), `llm.toml`, `demo.toml` and `control_demo.toml` (the offline
   demo), `pilot.toml` and `control_pilot.toml` (the dress rehearsal),
   **`benchmark.toml` (the final run; approved on 2026-11-16, not to be run
   before Oriol's go)**.
-- `docs/`: `DECISIONS.md` (D-1 to D-80), `PROTOCOL.md`, `DATA.md`,
+- `docs/`: `DECISIONS.md` (D-1 to D-86), `PROTOCOL.md`, `DATA.md`,
   `METRICS.md`, `DSL.md` (generated), `FINDINGS.md`, `measurements/`,
   `datasets/`.
 - `scripts/`: latency and speed measurements, the demo data's origin, the
-  eligibility-limit measurement of the M7 stop.
+  eligibility-limit measurement of the M7 stop, and
+  `measure_control_equal_weight.py` (D-86).
 - Tests: `tests/` mirrors `src/`. For the benchmark layer:
   `tests/bench/helpers.py` (`FakeSource`, `make_bench`, `make_config`,
   `mock_llm`, `dev_control`, `control_toml`, `logged`: an attempt record
@@ -185,6 +197,7 @@ once, and after it nothing may change. **Oriol approved this configuration on
 | Time-matched analysis | one long random run of 40,000 attempts per seed and part, cut at each agent's median running time, same selection rule |
 | Control analysis | true Sharpe over 200 fresh markets (generator seeds from 5,000,001), reference of 200 more (from 6,000,001) |
 | Statistics | 95% percentile intervals, 2,000 resamples, blocks of 21 days (also 10 and 42), 22 comparisons fixed in the code |
+| Primary comparisons | two: each LLM system against random search, same budget, on the market part; the other twenty are descriptive (D-85) |
 
 That is 2 parts x 8 seeds x 4 runs = 64 research runs: 16 x 40 attempts of
 each of the three systems, and 16 long runs.
@@ -201,6 +214,7 @@ agent about 670 s, the long random run about 820 s: 32 minutes.
 | Research, control | the same with `--part control` | 4.2 hours, allow 5 |
 | Freeze, validation, holdout | `uv run phantom-alpha benchmark --config configs/benchmark.toml --final` | minutes |
 | Control analysis and report | `uv run phantom-alpha report runs/final/benchmark-v1` | about 15 minutes the first time |
+| Archive | `uv run phantom-alpha archive runs/final/benchmark-v1`, then commit `results/` | seconds; about 2.4 MB (estimated from existing logs) |
 
 About 8.5 hours of computing, 10 with margin, in two sessions. Of that, 4.8
 hours are the two agents and 3.7 hours the long random run. A research
@@ -253,16 +267,19 @@ refuse if anything differs):
 - [ ] their settings: `analysis.BOOTSTRAP`, `analysis.comparisons`
 - [ ] the control analysis and the page: `bench/control.py`, `report.py`
 
-So: **commit everything, with a clean working tree, before the first research
-command** (the commit is recorded with "-dirty" otherwise), and **make no
-commit and change no file between that command and the report**: every run
-writes the commit into the first line of its log, so an interrupted run could
-not be continued under another commit, and the runs of one experiment should
-name one commit.
+So: **commit every change to `src/`, `configs/`, `pyproject.toml` and
+`uv.lock` before the first research command, and change none of them until
+the report is written.** This is now enforced (D-81): a final run refuses
+uncommitted changes to those paths, the freeze refuses runs made by another
+commit of them, and the report of a final run is made by the frozen code or
+not at all. Documents, tests and `results/` are not "the code": PROGRESS.md
+and the ledger can be committed between the commands.
 
-**Recorded, once:** the holdout evaluation, as one line in
-`results/holdout_ledger.jsonl`, written before the result. That file is then
-committed by hand with the results.
+**Recorded in `results/holdout_ledger.jsonl`** (D-82), each line before the
+file it announces: one line when the first research command of each part
+starts (two in all), one when the validation results are written, one for
+the holdout evaluation. A complete final run is four lines. The file is
+committed by hand, with the archive.
 
 ### 4. What cannot be undone
 
@@ -306,24 +323,52 @@ into `results/`), so the full listing is kept and no code changed.
 
 ## Next
 
-1. **Oriol's independent, read-only audit** of the repository (it takes the
-   place of M10 and comes before the final run, where it can still change
-   something). Nothing is changed while it runs.
-2. Its findings are reported before anything is changed. Whatever is then
-   changed is committed before the first research command; a change of
-   `configs/benchmark.toml` also means updating `tests/test_final_config.py`,
-   which names the planned values, and saying why.
-3. Commit, push, check that CI is green and that `git status` is clean.
-4. **Oriol's explicit go.** Then the final run, exactly the commands of
-   section 2. Afterwards commit `results/holdout_ledger.jsonl` and, under
-   `results/`, a copy of `report.html` and `report.json` and the freeze
-   manifest's hash. Not the manifest itself: it stays in `runs/` (D-80).
+1. Done: the audit (it took the place of M10) and its ten findings.
+2. **Oriol's explicit go.** Before it: `git status` shows nothing under
+   `src/`, `configs/`, `pyproject.toml`, `uv.lock`; CI is green.
+3. The final run, exactly the commands of section 2, in that order.
+4. Afterwards commit `results/`: the ledger (four lines), the archive
+   (`results/benchmark-v1/`), and a copy of `report.html` and `report.json`.
+   Not the freeze manifest: it stays in `runs/` (D-80); its hash is in the
+   ledger and its content, without the candidate lists, in the archive's
+   index.
 5. The results into the README, exactly as produced, favourable or not.
+
+## The audit of 2026-11-16 and what was done about it
+
+| Finding | What was done |
+|---|---|
+| 1. The freeze did not prove which code made the runs | D-81: one definition of "the code"; a final run refuses uncommitted code; the freeze refuses runs of another commit; the report is bound to the frozen commit and records its own. The ledger line in `results/` no longer makes the code "dirty" |
+| 2. Only the holdout look was recorded | D-82: `research` and `validation` lines; validation results used only as recorded (which also closes a hole the audit had not listed: a selection edited by hand after validation was evaluated without complaint); `--out` and `--ledger` refused for a final run on protected data |
+| 3. 22 comparisons, none primary | D-85, PROTOCOL section 11: two primary, twenty descriptive |
+| 4. Limitation not written before results | README: the holdout is inside the model's training period, the control is the answer to that; volatility tells asset classes apart |
+| 5. Time-matched caveat, timing | PROTOCOL section 8, PLAN 7.4; the test is renamed. **The audit's "about 970 s" was wrong** (a linear extrapolation); 822 s stands |
+| 6. Sampler draws from part of the language | README, PLAN 7.3, D-86. The sampler is frozen and unchanged |
+| 7. Control wording | Measured: equal weights in all ten minus buy and hold = +0.002 (s.e. 0.005). **The audit's "slightly above" was not supported**; the wording is made exact in PLAN 8.6 and PROTOCOL section 9 |
+| 8. Seed overlaps | PROTOCOL section 9, D-86 |
+| 9. Nothing checkable in `results/` | D-83: `phantom-alpha archive` |
+| 10. Environment not recorded | D-84: Python, numpy and platform in every run header |
+
+Left as it is, knowingly: an exploratory `benchmark` (without `--final`) and
+`search` on protected data are research only and write no committed line;
+the report page does not mark which comparisons are primary (PROTOCOL does);
+nothing in the frozen language, sampler, prompt, selection rule or statistics
+was touched.
 
 ## Open questions for Oriol
 
-None. The eight points of "Decisions made on the way" were settled on
-2026-11-16 (D-80). The final run waits for the audit and for Oriol's go.
+None that blocks the run. Three choices made while fixing the audit's
+findings, for Oriol to overrule before his go (each is in DECISIONS.md):
+
+1. **"The code" is the newest commit that changed the four code paths**, not
+   the commit that is checked out (D-81). Otherwise the ledger line and any
+   commit of a document would change the code's name in the middle of a run.
+2. **The archive also holds the 16 random-search logs with the common
+   budget** (asked for: the LLM logs and the long runs' times). They add
+   about 0.2 MB and make the equal-budget comparison checkable from
+   `results/` alone (D-83).
+3. **The report of a final run is refused under other code; for an
+   exploratory run it is made and stamped** (D-81).
 
 ## Known issues and things to remember
 
@@ -341,8 +386,15 @@ None. The eight points of "Decisions made on the way" were settled on
   It is a property of the mock, not of the protocol.
 - **A crash between the ledger line and `holdout.json`** leaves a freeze with
   a line and no result. The holdout is then refused, by design (D-63).
-- **`results/` does not exist yet.** The final run creates
-  `results/holdout_ledger.jsonl`; it is committed by hand with the results.
+- **`results/` does not exist yet.** The first final research command creates
+  `results/holdout_ledger.jsonl`; `archive` adds `results/benchmark-v1/`.
+  Both are committed by hand. The default places are relative to the working
+  directory: run every command from the repository root.
+- **An update of macOS or of numpy between two sessions** changes the
+  environment in the run header; an interrupted run could then not be
+  continued (D-84). Complete runs are not affected.
+- **Development seeds added on 2026-11-16:** generator seeds 7300001 to
+  7300100 (the measurement of D-86).
 - **The Ollama server is not a background service.** Start it when needed, as
   above; without it a run with the real model stops with one line and loses
   nothing. Tests never need it.

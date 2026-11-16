@@ -7,6 +7,13 @@
 #   caffeinate -i uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part control
 #   uv run phantom-alpha benchmark --config configs/benchmark.toml --final     (freeze, validation, holdout)
 #   uv run phantom-alpha report runs/final/benchmark-v1                        (control analysis, report)
+#   uv run phantom-alpha archive runs/final/benchmark-v1                       (what cannot be made again, into results/)
+#
+# The code must be committed before the first command: a final run refuses
+# uncommitted changes to src/, configs/, pyproject.toml or uv.lock, and the
+# freeze refuses runs made by another commit of them (D-81). The first
+# research command of each part writes a line into results/holdout_ledger.jsonl
+# (D-82). --out and --ledger are refused.
 #
 # The two research commands take about four hours each and can be interrupted:
 # the same command continues from the last complete attempt. Everything after

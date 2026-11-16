@@ -897,3 +897,131 @@ M10 in front of the final run, which is where it can still change something:
 after the holdout is seen nothing may change. Findings are reported before
 anything is changed, and any change is committed before the first research
 command.
+
+**D-81 — "The code" of a run is the newest commit that changed src/, configs/,
+pyproject.toml or uv.lock; a final run needs it committed, a freeze needs every
+run to carry it, and the report of a final run is made by it (audit of
+2026-11-16, finding 1).**
+*What was wrong.* A run recorded the commit that was checked out, with
+"-dirty" for any uncommitted file. Three holes followed. A run started on a
+dirty tree recorded "abc-dirty", and every later stage saw the same text
+whatever had changed in between. The freeze did not compare the commit in the
+runs' headers with its own, so the two parts could be made by different code
+and frozen as one. And the final run dirties the tree itself: the holdout
+stage writes `results/holdout_ledger.jsonl`, after which the report would have
+been made by "abc-dirty" code and `benchmark --final` could not be repeated;
+committing the ledger would then have changed the commit for good. The pilot
+shows it: its reference benchmark is recorded as made by dirty code, and
+nothing objected.
+*What it is now.* The commit is the newest one that touches the four code
+paths, and only an uncommitted change to those paths makes it dirty. Checking
+it out gives exactly the code that ran; the ledger, `results/`, documents and
+tests can be committed while a benchmark is under way without changing it.
+`Benchmark` refuses a final run without a commit or with a dirty one. The
+freeze refuses a run whose header names another commit or version (checked
+when the manifest is first written; afterwards the manifest's own hash holds
+the stages to it). `report` records the commit that made it; for a final run
+it refuses any other code than the frozen one, for an exploratory run it
+writes the mismatch on the page and into report.json.
+*Not chosen.* The checked-out commit with `results/` ignored for dirtiness
+only: the first commit of the ledger would still change it. A hash of the
+source tree: exact, but not something a person can check out.
+*Stated limit.* Tests are not code here: a change to a test does not change
+what a run computes. And the scripts in `scripts/` are not used by a run.
+
+**D-82 — The ledger records three things, not one: a final run's search on
+protected data, every validation, every holdout (audit finding 2).**
+Only the look at the holdout left a line. A search on the real data, or a
+search plus a look at the validation numbers, could be made, looked at,
+deleted and repeated, and the committed ledger would show one clean run.
+Now: a final run that begins the research of a part on protected data from
+nothing writes a "research" line before its first log (continuing writes
+none; starting again after removing the run writes another, which is the
+point). Writing `validation.json` writes a "validation" line with the hash of
+the file, before the file. The holdout line is unchanged. Stored validation
+results are used only if they are the file their line recorded; since the
+holdout stage reads each run's selection from that file, a selection edited
+by hand after validation is now refused (it was not checked before; the audit
+had not listed this). A final run on protected data refuses `--out` and
+`--ledger`: it has one place and one ledger. One file, three kinds of line,
+in the order things happened; "the number of lines" in older text means the
+number of holdout lines. *What it still does not do:* an exploratory
+`benchmark` without `--final`, and `search`, on protected data are research
+only and leave no committed line; and nothing stops someone from deleting a
+line. The ledger makes an honest account easy to give and a dishonest one
+visible in git, no more.
+
+**D-83 — The final run is archived in results/: every equal-budget attempt
+log, and the running times of the long runs (audit finding 9).**
+D-80 kept the freeze manifest out of git and planned only its hash for
+`results/`. But the model's replies and the clock readings exist once: with
+`runs/` gone nobody could check a log against the freeze or redo the
+time-matched cut. `phantom-alpha archive <run>` writes, into
+`results/<run>/`: the attempt logs of the runs with the common budget,
+gzip-compressed, byte for byte the logs the freeze hashed; the running time
+of each long run at the end of each attempt (whole microseconds, stored as
+steps); and an index holding the manifest with each candidate list replaced
+by its length and one hash, so a long run made again from its seed can be
+checked too. Measured on existing logs: 18 to 29 kB per compressed 40-attempt
+LLM log, about 3 kB per ten random attempts, 2.3 bytes per long-run attempt;
+for the final run about 0.9 MB of logs and 1.5 MB of times, roughly 2.4 MB in
+all (an estimate until the run exists). The random runs' logs go in although
+only the LLM logs were asked for: they are small and make the whole
+equal-budget comparison checkable from `results/` alone. Not archived: the
+long runs' logs (about 47 MB each; everything in them but the times follows
+from the seed) and the full manifest (D-80 stands).
+
+**D-84 — The run header records Python, numpy and the platform (audit
+finding 10).**
+The lockfile and uv pin them, so they should be what the commit says; now it
+can be read off a result, and a run is not continued in another environment.
+The demo records none, for the reason it records no commit: its files are
+the same on every machine. A header without the field is written exactly as
+before, so older logs keep their hash. *Consequence to know:* an update of
+macOS between two sessions changes the platform text, and an interrupted run
+could then not be continued.
+
+**D-85 — Two comparisons are primary; the other twenty are descriptive
+(Oriol, 2026-11-16, before any result; audit finding 3).**
+Primary: each LLM system against random search with the same budget, on the
+market part. Everything else the report computes (the two agents against
+each other, every system against the baselines, both time-matched
+comparisons, and all eleven on the control part) describes the result and
+supports no claim on its own. The report's numbers do not change: it already
+states how many comparisons it makes and how many would exclude zero by
+chance. (The audit said the page had no such statement; it has, in
+`report.py`. What was missing was naming the primary ones in advance.)
+
+**D-86 — What the audit asked to be written down, without a change to any
+number (findings 4 to 8).**
+*The holdout is inside the model's training period.* 2021 to 2025 is out of
+sample for the search and not for the model's priors: it has read about those
+years, random search has not. A win on the market part alone cannot separate
+skill from that. The control part, where there is nothing to remember, is the
+answer to this confound; the README says so. *Volatility identifies asset
+classes.* The language cannot name an asset, but in a universe with one fund
+per asset class "the three calmest" is nearly always the bond funds. *The
+time-matched comparison keeps the shortlist of 5* (D-72): out of tens of
+thousands of candidates those five are the most selected-for on research and
+will often be variants of one idea, so this comparison tests the same rule on
+a larger search, not the best a longer random search could do. *Timing.* The
+audit's "about 970 s for 40,000 attempts" was a linear extrapolation from the
+pilot's 8,000 and wrong: later attempts are cheaper because more are
+duplicates (7,500 in 188 s, 40,000 in 822 s, measured); the pilot agrees with
+that curve and the configuration's figure stands. The test whose name claimed
+the budget is "long enough" is renamed for what it checks. *The sampler draws
+from part of the language.* A constant appears only as a second operand and
+never alone; an agent may write one anywhere. Every such strategy is valid
+and most have an equivalent the sampler can draw, but "the same search space"
+means the same language and validator, not the same reachable set. *Control
+wording.* Buy and hold starts in equal weights and drifts; a strategy with a
+constant score holds all ten assets rebalanced, which is equal weights
+itself. Measured on 100 development markets
+(`docs/measurements/control_equal_weight_2026-11-16.txt`): its Sharpe minus
+buy and hold's is +0.002 with a standard error of 0.005, so "nothing truly
+beats buy and hold" holds to that precision, and the audit's "slightly above"
+was not supported. About 4% of sampled strategies are of this kind, so most
+runs contain one. *Seed overlaps.* The reference uses run seeds 0 to 199,
+which include 101 to 108 and the development seeds: on other markets, so no
+result repeats, but the proposed strategies do. Attempt 1 of the two agents
+sends the same request for a given seed, in both parts.

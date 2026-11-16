@@ -150,13 +150,14 @@ phantom-alpha/
 │   ├── dsl/                  # spec, validate, canonical, interpret, sample
 │   ├── agents/               # llm client, mock, prompts, proposers, loop
 │   ├── bench/                # protocol, freeze, selection, ledger, timematch, stats,
-│   │                         #   summary, control, analysis, report
+│   │                         #   summary, control, analysis, report, archive
 │   ├── demo_data/            # small bundled synthetic dataset
 │   └── cli.py
 ├── tests/                    # mirrors src/ one to one
 ├── data/                     # git-ignored: raw downloads and snapshots
 ├── runs/                     # git-ignored: every run, exploratory and final
-├── results/                  # committed by hand: final run summary + ledger
+├── results/                  # committed by hand: the ledger, and the archive of the
+│                             #   final run (`phantom-alpha archive`, D-83)
 └── .github/workflows/ci.yml
 ```
 
@@ -537,6 +538,9 @@ stops the run (D-51).
 
 `spec_text()` is generated from the same tables the validator reads, so the
 grammar shown to the model cannot drift from the grammar that is enforced.
+The sampler draws from part of that grammar: a constant only as a second
+operand and never alone, where an agent may write one anywhere (D-86). "The
+same search space" means the same language and the same validator.
 
 *Prompt version 2 (2026-11-12, D-59):* one revision before the freeze. The
 system prompt also lists every allowed value set in a block of its own, an
@@ -572,6 +576,11 @@ frozen logs. Measured speed of random search on a market of the real shape:
 40,000 attempts in 822 s, about 17,000 in the 400 s the plain agent takes and
 32,000 in the 673 s of the reflecting agent
 ([docs/measurements/random_search_speed_2026-11-13.json](docs/measurements/random_search_speed_2026-11-13.json)).
+The pilot agrees: 8,000 attempts in 191 and 197 s, against 188 s for 7,500 in
+that file (later attempts are cheaper, because more are duplicates). What
+the comparison does not test: a cut of tens of thousands of candidates still
+passes through the shortlist of 5, so it is the same rule on a longer search,
+not the best a longer search could do (D-86).
 
 ### 7.5 Anonymization (D-10)
 
@@ -627,6 +636,12 @@ text.
 
 Thresholds may be tuned during exploratory work using research-period data only.
 Any change bumps the version. After the freeze they do not change.
+
+*After the audit of 2026-11-16 (D-81 to D-86), before the final run:* a final
+run needs committed code and one commit for every run of a freeze; the ledger
+also records the start of a final run's search on protected data and every
+validation, and validation results are used only as recorded; the final run
+is archived in `results/`. None of this changes a number or a rule.
 
 *Frozen by Oriol on 2026-11-13 as version 1.* The drawdown limit was 30% until
 then and was raised to 40% because buy and hold itself lost 37.1% in the real
@@ -701,6 +716,10 @@ A run that selected nothing counts as a Sharpe ratio of 0. The comparisons are
 fixed in the code: 11 per part. The numbers are computed from the stored
 results (`bench/analysis.py`); the page is `bench/report.py`.
 
+*Fixed on 2026-11-16, before any result (D-85):* two of the 22 comparisons are
+primary, each LLM system against random search with the same budget on the
+market part. The others are descriptive (docs/PROTOCOL.md, section 11).
+
 ### 8.6 The no-alpha control run (D-18)
 
 The whole protocol is run a second time, unchanged, on the control datasets of
@@ -739,6 +758,12 @@ the fresh markets; the reference is a benchmark of its own, run through the
 same four stages; the seeds of all fresh markets are in the configuration and
 so in the freeze. The report also gives the inflation of a strategy's edge
 over buy and hold, which leaves out the luck of the one market it was found on.
+
+*Wording, made exact after the audit (D-86):* buy and hold starts in equal
+weights and drifts, and a strategy with a constant score is equal weights
+itself. Its measured true Sharpe equals buy and hold's to within 0.005, so
+"every such case is a false discovery" holds to that precision; the true
+Sharpe of every selected strategy is measured in any case.
 
 **If time runs short, in this order:** drop the 200-realisation reference; run
 the control with 4 seeds instead of 8; run it for random search only and say
