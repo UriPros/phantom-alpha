@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy
 import pytest
 
 from phantom_alpha import __version__
@@ -283,6 +284,10 @@ def test_search_random_writes_the_attempt_log_and_prints_a_summary(
     assert header["dataset_version"] == "demo-g1s20261111-8d3a40ef"
     assert header["proposer"] == {"sampler_version": 1}
     assert header["code_version"] == __version__
+    # What the code ran on: the versions that are really installed here.
+    assert set(header["environment"]) == {"python", "numpy", "platform"}
+    assert header["environment"]["python"] == sys.version.split()[0]
+    assert header["environment"]["numpy"] == numpy.__version__
     assert [line["attempt"] for line in attempts] == list(range(1, 13))
     assert [line["proposed"] for line in attempts] == sampled_strategies(12, seed=0)
 

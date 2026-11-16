@@ -100,6 +100,12 @@ def test_the_demo_runs_everything_and_writes_the_report(
     assert "This run used the mock model." in page and "The no-alpha control" in page
     report = json.loads((run / "report.json").read_text(encoding="utf-8"))
     assert report["run"]["kind"] == "exploratory" and report["run"]["evaluated"]
+    # The demo's files are the same on every machine and at every commit:
+    # they record neither.
+    assert report["run"]["environment"] is None and report["run"]["report_commit"] is None
+    log = run / "market" / "random" / "seed-0" / "attempts.jsonl"
+    header = json.loads(log.read_text(encoding="utf-8").splitlines()[0])
+    assert header["git_commit"] is None and "environment" not in header
 
 
 def test_two_demo_runs_give_the_same_files_byte_for_byte(tmp_path: Path, config: Path) -> None:

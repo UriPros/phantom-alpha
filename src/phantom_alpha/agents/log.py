@@ -89,8 +89,13 @@ class RunHeader:
     proposer                the proposer's own settings (sampler version; or model
                             name, digest, temperature, prompt version, ...)
     code_version            phantom_alpha.__version__
-    git_commit              commit of the code, "-dirty" appended if the working
-                            tree had uncommitted changes; None if unknown
+    git_commit              commit of the code, "-dirty" appended if the code
+                            had uncommitted changes; None if unknown
+    environment             what the code ran on: the versions of Python and
+                            numpy and the platform, as texts. None if it was
+                            not recorded (the demo, whose files must be the
+                            same on every machine; logs written before the
+                            field existed)
     """
 
     run_id: str
@@ -112,13 +117,23 @@ class RunHeader:
     proposer: Mapping[str, object]
     code_version: str
     git_commit: str | None
+    # A field with a default comes last. None is not written to the file, so
+    # a header without it has the form, and the hash, it always had.
+    environment: Mapping[str, str] | None = None
 
     def to_json(self) -> JsonObject:
-        """The header as a JSON-compatible dict, without any clock reading."""
+        """The header as a JSON-compatible dict, without any clock reading.
+
+        `environment` appears only when it was recorded.
+        """
         # asdict turns the dataclass, and the rule nested in it, into plain
         # dicts, in the order the fields are declared.
         obj = asdict(self)
         obj["proposer"] = dict(self.proposer)
+        if self.environment is None:
+            del obj["environment"]
+        else:
+            obj["environment"] = {str(k): str(v) for k, v in self.environment.items()}
         # One spelling per number: 5 and 5.0 must not give two config hashes.
         obj["commission_bps"] = float(self.commission_bps)
         obj["slippage_bps"] = float(self.slippage_bps)
@@ -160,8 +175,11 @@ class RunHeader:
                 proposer=dict(obj["proposer"]),
                 code_version=str(obj["code_version"]),
                 git_commit=None if obj["git_commit"] is None else str(obj["git_commit"]),
+                environment=None
+                if obj.get("environment") is None
+                else {str(k): str(v) for k, v in obj["environment"].items()},
             )
-        except (KeyError, TypeError, ValueError) as error:
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise LogCorruptError(f"not a run header: {error!r}") from error
 
 
@@ -505,10 +523,13 @@ def open_log(path: Path, header: RunHeader, clock: Clock) -> AttemptLog:
 
     stored, records, complete_bytes = _parse(path)
     wanted, found = header.to_json(), stored.to_json()
-    differing = [name for name in wanted if wanted[name] != found[name]]
+    # Every field of either header: one that only one of them has (the
+    # environment, when it was not recorded) differs too.
+    names = [*wanted, *(name for name in found if name not in wanted)]
+    differing = [name for name in names if wanted.get(name) != found.get(name)]
     if differing:
         details = "; ".join(
-            f"{name}: file {found[name]!r}, now {wanted[name]!r}" for name in differing
+            f"{name}: file {found.get(name)!r}, now {wanted.get(name)!r}" for name in differing
         )
         raise LogMismatchError(
             f"{path} holds a different run ({details}). A run is not changed after it "

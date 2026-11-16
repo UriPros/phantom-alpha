@@ -462,6 +462,12 @@ def _facts(report: Mapping[str, Any]) -> str:
             f"sampler {esc(run.get('sampler_version', '–'))}",
         ),
         (
+            "ran on",
+            ", ".join(f"{esc(key)} {esc(value)}" for key, value in run["environment"].items())
+            if run.get("environment")
+            else "not recorded",
+        ),
+        (
             "report made by",
             f"the code at commit <code>{esc(run['report_commit'])}</code>"
             if run.get("report_commit")

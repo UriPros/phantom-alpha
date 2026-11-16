@@ -158,6 +158,7 @@ CHANGES: list[dict[str, Any]] = [
     {"proposer": {"sampler_version": 2}},
     {"code_version": "0.2.0"},
     {"git_commit": "0123abc-dirty"},
+    {"environment": {"python": "3.12.13", "numpy": "2.3.4", "platform": "Linux-x86_64"}},
 ]
 
 
@@ -532,3 +533,51 @@ def test_more_attempts_in_the_file_than_the_budget_is_an_error(tmp_path: Path) -
     path.write_text(path.read_text(encoding="utf-8") + extra + "\n", encoding="utf-8")
     with pytest.raises(LogCorruptError, match="budget"):
         read_log(path)
+
+
+# --- what the code ran on ----------------------------------------------------------------
+
+MAC = {"python": "3.12.13", "numpy": "2.3.4", "platform": "macOS-27.0.1-arm64-arm-64bit"}
+
+
+def test_the_header_records_the_environment_and_reads_it_back(tmp_path: Path) -> None:
+    header = make_header(environment=MAC)
+    assert header.to_json()["environment"] == MAC
+    path = tmp_path / "attempts.jsonl"
+    write_attempts(path, header, count=2)
+    stored, records = read_log(path)
+    assert stored == header and stored.environment == MAC and len(records) == 2
+    open_log(path, header, FakeClock()).close()  # the same run: it is continued
+
+
+def test_a_header_without_an_environment_is_written_as_it_always_was(tmp_path: Path) -> None:
+    # The demo records no environment (its files are the same on every
+    # machine), and logs written before the field existed have none. Such a
+    # header has no "environment" key at all, so its hash is the old hash and
+    # old logs stay readable.
+    header = make_header()
+    assert header.environment is None and "environment" not in header.to_json()
+    path = tmp_path / "attempts.jsonl"
+    write_attempts(path, header, count=1)
+    assert '"environment"' not in path.read_text(encoding="utf-8")
+    assert read_log(path)[0].environment is None
+
+
+@pytest.mark.parametrize(
+    ("stored", "now"),
+    [
+        (MAC, {**MAC, "numpy": "2.3.5"}),
+        (MAC, {**MAC, "platform": "Linux-6.8-x86_64"}),
+        (MAC, None),
+        (None, MAC),
+    ],
+)
+def test_a_run_is_not_continued_in_another_environment(
+    tmp_path: Path, stored: dict[str, str] | None, now: dict[str, str] | None
+) -> None:
+    # Half a run on one numpy and half on another would be two experiments
+    # in one log.
+    path = tmp_path / "attempts.jsonl"
+    write_attempts(path, make_header(environment=stored), count=2)
+    with pytest.raises(LogMismatchError, match="environment"):
+        open_log(path, make_header(environment=now), FakeClock())

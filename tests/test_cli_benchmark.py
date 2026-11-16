@@ -63,6 +63,10 @@ def test_the_whole_protocol_runs_offline(
             assert (run / "market" / system / f"seed-{seed}" / "attempts.jsonl").exists()
     manifest = json.loads((run / "freeze_manifest.json").read_text(encoding="utf-8"))
     assert f"freeze     {manifest['freeze_sha256']}" in output
+    # Every run of a benchmark records what it ran on.
+    log = run / "market" / "llm_reflect" / "seed-1" / "attempts.jsonl"
+    header = json.loads(log.read_text(encoding="utf-8").splitlines()[0])
+    assert set(header["environment"]) == {"python", "numpy", "platform"}
     assert manifest["kind"] == "exploratory" and len(manifest["runs"]) == 4
     assert json.loads((run / "validation.json").read_text(encoding="utf-8"))["parts"]["market"]
     # An exploratory run keeps its ledger in its own directory, not in results/:

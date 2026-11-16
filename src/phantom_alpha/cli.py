@@ -13,6 +13,7 @@ below stays deterministic. tests/test_architecture.py enforces the clock rule.
 
 import argparse
 import json
+import platform
 import statistics
 import subprocess
 import sys
@@ -20,6 +21,7 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -257,6 +259,21 @@ def code_commit(directory: Path) -> str | None:
     if not commit:
         return None
     return f"{commit}-dirty" if dirty else commit
+
+
+def _environment() -> dict[str, str]:
+    """What the code runs on, for the header of every run.
+
+    The lockfile pins numpy and uv pins Python, so these should never differ
+    from what the commit says; recording them turns "should" into something
+    that can be read off a result. The platform is the operating system and
+    the processor, e.g. "macOS-27.0.1-arm64-arm-64bit".
+    """
+    return {
+        "python": platform.python_version(),
+        "numpy": metadata.version("numpy"),
+        "platform": platform.platform(),
+    }
 
 
 def _git_commit() -> str | None:
@@ -734,6 +751,7 @@ def _run_search(
         proposer=settings,
         code_version=__version__,
         git_commit=_git_commit(),
+        environment=_environment(),
     )
     path = directory / LOG_FILE
     clock = SystemClock()
@@ -893,6 +911,7 @@ def _benchmark(args: argparse.Namespace) -> int:
         git_commit=_git_commit(),
         ledger=ledger,
         tickers=() if universe is None else universe.tickers,
+        environment=_environment(),
     )
     if kind == FINAL and (args.out is not None or args.ledger is not None):
         # A final run on protected data has one place and one ledger, the
@@ -1010,7 +1029,8 @@ def _demo(args: argparse.Namespace) -> int:
         clock=clock,
         code_version=__version__,
         # The commit is left out on purpose: the demo's files must not depend
-        # on which commit happens to be checked out.
+        # on which commit happens to be checked out. Nor on the machine: no
+        # environment is recorded either.
         git_commit=None,
         ledger=directory / RUN_LEDGER,
     )
@@ -1089,6 +1109,7 @@ def _report(args: argparse.Namespace) -> int:
                 code_version=__version__,
                 git_commit=commit,
                 ledger=directory / RUN_LEDGER,
+                environment=_environment(),
             )
             control_analysis(bench, print)
     out: Path = args.out if args.out is not None else directory

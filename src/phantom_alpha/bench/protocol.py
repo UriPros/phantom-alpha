@@ -53,7 +53,7 @@ The research loop reads and writes its own attempts.jsonl and nothing else.
 import hashlib
 import json
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -161,6 +161,8 @@ class Benchmark:
     ledger        the holdout ledger this run writes to
     tickers       names the guard keeps out of every prompt, besides the
                   asset names of each panel
+    environment   what the code runs on (versions of Python and numpy, the
+                  platform), for the header of every run; None records none
     """
 
     directory: Path
@@ -173,6 +175,7 @@ class Benchmark:
     git_commit: str | None
     ledger: Path
     tickers: tuple[str, ...] = ()
+    environment: Mapping[str, str] | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -312,6 +315,7 @@ def research_stage(
                     proposer=settings,
                     code_version=bench.code_version,
                     git_commit=bench.git_commit,
+                    environment=bench.environment,
                 )
                 path = bench.log_path(part.name, system, seed)
                 # `with` closes the log when the block ends, also if the run is interrupted.

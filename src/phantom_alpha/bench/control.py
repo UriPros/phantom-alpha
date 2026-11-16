@@ -208,6 +208,7 @@ def reference_benchmark(
         git_commit=bench.git_commit,
         ledger=directory / REFERENCE_LEDGER,
         tickers=bench.tickers,
+        environment=bench.environment,
     )
 
 

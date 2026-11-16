@@ -678,6 +678,7 @@ def analyse(
             "freeze_sha256": None if manifest is None else manifest[HASH_KEY],
             "code_version": first.code_version,
             "git_commit": first.git_commit,
+            "environment": None if first.environment is None else dict(first.environment),
             "dsl_version": first.dsl_version,
             "model": _model_facts(headers),
             "eligibility": asdict(first.eligibility),
