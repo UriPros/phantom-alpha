@@ -46,6 +46,7 @@ from phantom_alpha.agents.random_search import SYSTEM_NAME as RANDOM_SYSTEM
 from phantom_alpha.agents.random_search import RandomProposer, random_settings
 from phantom_alpha.agents.types import STATUSES, Proposer
 from phantom_alpha.bench.analysis import analyse
+from phantom_alpha.bench.archive import write_archive
 from phantom_alpha.bench.config import (
     MOCK_LLM,
     BenchmarkConfig,
@@ -126,6 +127,7 @@ DEFAULT_RUNS = Path("runs")
 DEFAULT_LEDGER = Path("results") / "holdout_ledger.jsonl"
 RUN_LEDGER = "holdout_ledger.jsonl"  # an exploratory run keeps its ledger in its own directory
 STAGES = ("research", "freeze", "validation", "holdout")
+DEFAULT_RESULTS = Path("results")
 
 
 def _now_utc() -> str:
@@ -1122,6 +1124,28 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _archive(args: argparse.Namespace) -> int:
+    """Copy what cannot be made again from a frozen run into results/ (D-83).
+
+    The attempt logs of the runs with the common budget, compressed, and the
+    running times of the long random runs. Reads the run's files, computes
+    nothing from a price, and never overwrites an archive.
+    """
+    directory: Path = args.run
+    if not directory.is_dir():
+        raise ProtocolError(f"{directory} is not a directory")
+    out: Path = args.out if args.out is not None else DEFAULT_RESULTS / directory.name
+    sizes, written = write_archive(directory, out)
+    logs = [size for name, size in sizes.items() if name.startswith("logs/")]
+    print(f"archive    {out}" + ("" if written else "  (already there, nothing was written)"))
+    print(f"logs       {len(logs)} attempt logs, {sum(logs):,} bytes compressed")
+    for name, size in sizes.items():
+        if not name.startswith("logs/"):
+            print(f"           {name}: {size:,} bytes")
+    print(f"total      {sum(sizes.values()):,} bytes in {len(sizes)} files")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser. Kept separate from main() so tests can inspect it."""
     parser = argparse.ArgumentParser(
@@ -1306,6 +1330,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     report.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="data directory")
     report.set_defaults(handler=_report)
+
+    archive = commands.add_parser(
+        "archive",
+        help="copy what cannot be made again from a frozen run into results/",
+        description="Archive a frozen benchmark run: the attempt logs of the runs with the "
+        "common budget (what the model answered), compressed, and the running times of the "
+        "long random runs (what the time-matched cut needs). Small enough to commit; "
+        "an existing archive is never overwritten.",
+    )
+    archive.add_argument("run", type=Path, help="the directory of a frozen benchmark run")
+    archive.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help=f"where to write it; default {DEFAULT_RESULTS}/<name of the run's directory>",
+    )
+    archive.set_defaults(handler=_archive)
 
     demo = commands.add_parser(
         "demo",
