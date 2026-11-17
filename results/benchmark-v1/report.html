@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phantom Alpha report: benchmark-v1</title>
+<style>
+:root { --bg:#fbfbf9; --fg:#1d1f23; --muted:#5d636d; --line:#d9dbdf; --panel:#f1f2f0;
+  --warn-bg:#fff4d6; --warn-fg:#5a4300; --accent:#0b5fa5;
+  --s1:#0072b2; --s2:#d55e00; --s3:#009e73; --s4:#8a4f9e; --s5:#b8860b; --s6:#555b66; --s7:#8a8f98; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#16181c; --fg:#e7e9ec; --muted:#a2a8b3; --line:#343841; --panel:#1f2228;
+    --warn-bg:#3d3212; --warn-fg:#f3dfa0; --accent:#7cc0f5;
+    --s1:#56b4e9; --s2:#ff8a4c; --s3:#2fd1a0; --s4:#c9a0dc; --s5:#f0c04a; --s6:#aab0bb; --s7:#7d838d; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font: 16px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.7rem; margin: 0 0 4px; }
+h2 { font-size: 1.3rem; margin: 44px 0 8px; padding-top: 14px; border-top: 2px solid var(--line); }
+h3 { font-size: 1.05rem; margin: 28px 0 6px; }
+p { margin: 8px 0; max-width: 78ch; }
+.muted { color: var(--muted); }
+.note { background: var(--panel); border-left: 4px solid var(--accent); padding: 10px 14px; margin: 14px 0; }
+.warn { background: var(--warn-bg); color: var(--warn-fg); border-left: 4px solid #c99700;
+  padding: 10px 14px; margin: 14px 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 10px 0; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th { font-weight: 600; background: var(--panel); }
+th:first-child, td:first-child { text-align: left; }
+td.text, th.text { text-align: left; }
+tr.secondary td { color: var(--muted); font-style: italic; }
+code { font: 0.86em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; margin: 12px 0; font-size: 0.92rem; }
+dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; overflow-wrap: anywhere; }
+details { margin: 10px 0; } summary { cursor: pointer; color: var(--accent); }
+svg { width: 100%; height: auto; max-width: 780px; display: block; margin: 8px 0; }
+svg text { fill: var(--fg); font: 12px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+svg .axis { stroke: var(--muted); stroke-width: 1; fill: none; }
+svg .grid { stroke: var(--line); stroke-width: 1; }
+svg .zero { stroke: var(--fg); stroke-width: 1; stroke-dasharray: 3 3; }
+svg .tick { fill: var(--muted); }
+svg .series { fill: none; stroke-width: 2; }
+svg .thin { stroke-width: 1.5; } svg .thick { stroke-width: 5; stroke-linecap: butt; opacity: 0.55; }
+.s1 { stroke: var(--s1); } .s2 { stroke: var(--s2); } .s3 { stroke: var(--s3); stroke-dasharray: 7 3; }
+.s4 { stroke: var(--s4); stroke-dasharray: 2 3; } .s5 { stroke: var(--s5); stroke-dasharray: 9 3 2 3; }
+.s6 { stroke: var(--s6); stroke-dasharray: 1 3; } .s7 { stroke: var(--s7); stroke-dasharray: 5 5; }
+text.s1 { fill: var(--s1); stroke: none; } text.s2 { fill: var(--s2); stroke: none; }
+text.s3 { fill: var(--s3); stroke: none; } text.s4 { fill: var(--s4); stroke: none; }
+text.s5 { fill: var(--s5); stroke: none; } text.s6 { fill: var(--s6); stroke: none; }
+text.s7 { fill: var(--s7); stroke: none; }
+svg .dot { stroke: none; } circle.s1 { fill: var(--s1); } circle.s2 { fill: var(--s2); }
+circle.s3 { fill: var(--s3); } circle.s4 { fill: var(--s4); } circle.s5 { fill: var(--s5); }
+circle.s6 { fill: var(--s6); } circle.s7 { fill: var(--s7); }
+svg .mark { fill: var(--fg); stroke: none; } svg .bar { stroke: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+<h1>Phantom Alpha: benchmark-v1</h1>
+<p class="muted">Do LLM research agents find strategies that hold up out of sample better than random search does, given the same search space, data, costs and attempts?</p>
+<dl class="facts"><dt>run</dt><dd>benchmark-v1 (final)</dd><dt>state</dt><dd>evaluated: research, freeze, validation and holdout are done</dd><dt>freeze hash</dt><dd><code>87a7fdb1fa6fc55a4730dea10cac43723688937b3dd7459c0aa78e2c244f5d99</code></dd><dt>frozen at</dt><dd>2026-11-17T07:57:36.669+00:00</dd><dt>eligible if</dt><dd>drawdown at most 40%, turnover at most 24 a year, exposure at least 20% (limits version 1)</dd><dt>selection rule</dt><dd>version 1: the 5 eligible strategies with the best research Sharpe are scored on validation; the best of them that is eligible there is selected</dd><dt>costs</dt><dd>5 basis points on traded value</dd><dt>model</dt><dd>model qwen3.5:9b-q4_K_M, digest 56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90, ollama_version 0.40.16, host http://127.0.0.1:11434, num_ctx 8192, think False, keep_alive 30m, timeout_s 180.0, retries 2, prompt_version 2, system_prompt_sha256 bebeefb861a07496f43f686a4e5c4e0db9dc25c7f489bf2e2efdb75fd19d149c, temperature 0.7, propose_max_tokens 400, reflect_max_tokens 300</dd><dt>versions</dt><dd>code 0.1.0, commit <code>d9c4f4bd3f74aa9bd63a3cd941ad12be3b7adb61</code>, language 1, prompt 2, sampler 1</dd><dt>ran on</dt><dd>python 3.12.13, numpy 2.5.4, platform macOS-27.0.1-arm64-arm-64bit</dd><dt>report made by</dt><dd>the code at commit <code>d9c4f4bd3f74aa9bd63a3cd941ad12be3b7adb61</code></dd></dl>
+
+<h2>How to read this page</h2>
+<p><strong>Research numbers are biased upwards.</strong> A system tries many strategies on the
+research period and keeps the best: part of that best result is luck. The validation period is
+used once per run, to choose among 5 shortlisted strategies. The holdout
+period was looked at once, after everything was frozen; it is the only unbiased number here.</p>
+<p><strong>Two kinds of uncertainty, kept apart.</strong> The <em>seeds interval</em> resamples
+the runs: would the result repeat with other runs of the same system on this market history?
+The <em>days interval</em> resamples the days of the holdout in blocks of 21
+days on average (also shown for 10, 42), the same days for both sides of a comparison: would it
+repeat over another stretch of history? All seeds of the market part share one history: they are
+several runs, and one market observation. With few seeds the seeds interval is too narrow: it
+can never reach beyond the smallest and the largest seed.</p>
+<p><strong>No winner is declared</strong> unless both intervals of a difference exclude zero.
+Every interval is a 95% interval from 2,000
+resamples. This page makes 22 comparisons, so about
+1.1 of them would exclude zero by chance
+alone if no system differed from another.</p>
+<p>A run that selected nothing holds cash. It is counted with a Sharpe ratio of 0, never left
+out, and the tables say how many runs that concerns.</p>
+
+<h2>Part market</h2>
+<p class="muted">Seeds 101, 102, 103, 104, 105, 106, 107, 108. Data: <code>etf10-20261111-a0f9ff85</code>.</p>
+<h3>How the attempts ended</h3><p>Every attempt counts against the budget, whatever its outcome. Summed over the seeds.</p><div class="scroll"><table>
+<tr><th>system</th><th>runs</th><th>attempts</th><th>evaluated</th><th>eligible</th><th>invalid JSON</th><th>invalid strategy</th><th>duplicate, same strategy</th><th>duplicate, same positions</th><th>evaluation failed</th><th>model failed</th></tr>
+<tr><td>random search</td><td>8</td><td>320</td><td>317</td><td>90</td><td>0</td><td>0</td><td>0</td><td>3</td><td>0</td><td>0</td></tr>
+<tr><td>LLM agent</td><td>8</td><td>320</td><td>191</td><td>141</td><td>0</td><td>23</td><td>73</td><td>33</td><td>0</td><td>0</td></tr>
+<tr><td>LLM agent + reflection</td><td>8</td><td>320</td><td>152</td><td>117</td><td>0</td><td>68</td><td>31</td><td>69</td><td>0</td><td>0</td></tr>
+<tr><td>random search, long run</td><td>8</td><td>320,000</td><td>157,705</td><td>44,014</td><td>0</td><td>0</td><td>50,803</td><td>111,492</td><td>0</td><td>0</td></tr>
+</table></div>
+<h3>Best eligible research Sharpe so far</h3><p>The median over the seeds. These are research numbers: the curve shows how fast a search improves its own score, not how good its strategies are.</p><svg viewBox="0 0 780 320" role="img" aria-label="Best so far, by attempt">
+<title>Best so far, by attempt</title>
+<line class="grid" x1="54" y1="276.0" x2="530" y2="276.0"/>
+<text class="tick" x="48" y="280.0" text-anchor="end">0.20</text>
+<line class="grid" x1="54" y1="210.5" x2="530" y2="210.5"/>
+<text class="tick" x="48" y="214.5" text-anchor="end">0.40</text>
+<line class="grid" x1="54" y1="145.0" x2="530" y2="145.0"/>
+<text class="tick" x="48" y="149.0" text-anchor="end">0.60</text>
+<line class="grid" x1="54" y1="79.5" x2="530" y2="79.5"/>
+<text class="tick" x="48" y="83.5" text-anchor="end">0.80</text>
+<line class="grid" x1="54" y1="14.0" x2="530" y2="14.0"/>
+<text class="tick" x="48" y="18.0" text-anchor="end">1.00</text>
+<path class="axis" d="M54 14 V276 H530"/>
+<text x="292" y="312" text-anchor="middle">attempt</text>
+<text transform="translate(13 145) rotate(-90)" text-anchor="middle">research Sharpe ratio</text>
+<text class="tick" x="102.8" y="292" text-anchor="middle">5</text>
+<text class="tick" x="163.8" y="292" text-anchor="middle">10</text>
+<text class="tick" x="224.9" y="292" text-anchor="middle">15</text>
+<text class="tick" x="285.9" y="292" text-anchor="middle">20</text>
+<text class="tick" x="346.9" y="292" text-anchor="middle">25</text>
+<text class="tick" x="407.9" y="292" text-anchor="middle">30</text>
+<text class="tick" x="469.0" y="292" text-anchor="middle">35</text>
+<text class="tick" x="530.0" y="292" text-anchor="middle">40</text>
+<path class="series s1" d="M66.2 122.0 H78.4 V109.5 H90.6 V109.5 H102.8 V109.5 H115.0 V106.4 H127.2 V106.4 H139.4 V98.3 H151.6 V98.3 H163.8 V83.0 H176.1 V83.0 H188.3 V83.0 H200.5 V83.0 H212.7 V83.0 H224.9 V83.0 H237.1 V83.0 H249.3 V83.0 H261.5 V83.0 H273.7 V83.0 H285.9 V83.0 H298.1 V83.0 H310.3 V76.2 H322.5 V68.1 H334.7 V68.1 H346.9 V68.1 H359.1 V68.1 H371.3 V57.6 H383.5 V57.6 H395.7 V57.6 H407.9 V57.6 H420.2 V57.6 H432.4 V57.6 H444.6 V57.6 H456.8 V57.6 H469.0 V46.9 H481.2 V46.9 H493.4 V46.9 H505.6 V46.9 H517.8 V46.9 H530.0 V46.9 H530.0"/>
+<path class="series s2" d="M66.2 239.9 H78.4 V236.9 H90.6 V236.9 H102.8 V236.9 H115.0 V236.9 H127.2 V236.9 H139.4 V224.0 H151.6 V224.0 H163.8 V224.0 H176.1 V222.3 H188.3 V222.3 H200.5 V162.5 H212.7 V108.9 H224.9 V108.9 H237.1 V108.9 H249.3 V108.9 H261.5 V108.9 H273.7 V106.5 H285.9 V106.5 H298.1 V106.5 H310.3 V106.2 H322.5 V106.2 H334.7 V106.2 H346.9 V104.5 H359.1 V104.5 H371.3 V104.5 H383.5 V103.0 H395.7 V103.0 H407.9 V103.0 H420.2 V103.0 H432.4 V103.0 H444.6 V103.0 H456.8 V97.9 H469.0 V97.9 H481.2 V97.9 H493.4 V97.9 H505.6 V97.9 H517.8 V97.9 H530.0 V97.9 H530.0"/>
+<path class="series s3" d="M66.2 236.9 H78.4 V236.9 H90.6 V182.4 H102.8 V134.9 H115.0 V130.2 H127.2 V129.6 H139.4 V129.6 H151.6 V129.6 H163.8 V115.9 H176.1 V115.9 H188.3 V115.9 H200.5 V115.9 H212.7 V115.9 H224.9 V115.9 H237.1 V115.9 H249.3 V115.9 H261.5 V115.9 H273.7 V115.9 H285.9 V115.9 H298.1 V115.9 H310.3 V115.9 H322.5 V115.9 H334.7 V115.9 H346.9 V115.9 H359.1 V115.9 H371.3 V115.1 H383.5 V111.6 H395.7 V111.6 H407.9 V111.6 H420.2 V111.6 H432.4 V111.6 H444.6 V111.6 H456.8 V107.8 H469.0 V107.8 H481.2 V107.8 H493.4 V107.8 H505.6 V107.8 H517.8 V107.8 H530.0 V98.0 H530.0"/>
+<text class="s1" x="538" y="50.9">random search</text>
+<text class="s2" x="538" y="101.9">LLM agent</text>
+<text class="s3" x="538" y="115.9">LLM agent + reflection</text>
+</svg><p class="muted">By running time (logarithmic). Median running time of a run: random search 1.2 s, LLM agent 307 s, LLM agent + reflection 697 s, random search, long run 796 s.</p><svg viewBox="0 0 780 320" role="img" aria-label="Best so far, by running time">
+<title>Best so far, by running time</title>
+<line class="grid" x1="54" y1="276.0" x2="530" y2="276.0"/>
+<text class="tick" x="48" y="280.0" text-anchor="end">0.20</text>
+<line class="grid" x1="54" y1="232.3" x2="530" y2="232.3"/>
+<text class="tick" x="48" y="236.3" text-anchor="end">0.40</text>
+<line class="grid" x1="54" y1="188.7" x2="530" y2="188.7"/>
+<text class="tick" x="48" y="192.7" text-anchor="end">0.60</text>
+<line class="grid" x1="54" y1="145.0" x2="530" y2="145.0"/>
+<text class="tick" x="48" y="149.0" text-anchor="end">0.80</text>
+<line class="grid" x1="54" y1="101.3" x2="530" y2="101.3"/>
+<text class="tick" x="48" y="105.3" text-anchor="end">1.00</text>
+<line class="grid" x1="54" y1="57.7" x2="530" y2="57.7"/>
+<text class="tick" x="48" y="61.7" text-anchor="end">1.20</text>
+<line class="grid" x1="54" y1="14.0" x2="530" y2="14.0"/>
+<text class="tick" x="48" y="18.0" text-anchor="end">1.40</text>
+<path class="axis" d="M54 14 V276 H530"/>
+<text x="292" y="312" text-anchor="middle">running time</text>
+<text transform="translate(13 145) rotate(-90)" text-anchor="middle">research Sharpe ratio</text>
+<text class="tick" x="126.6" y="292" text-anchor="middle">100 ms</text>
+<text class="tick" x="229.2" y="292" text-anchor="middle">1.0 s</text>
+<text class="tick" x="331.8" y="292" text-anchor="middle">10.0 s</text>
+<text class="tick" x="434.5" y="292" text-anchor="middle">100 s</text>
+<path class="series s1" d="M111.6 182.3 H114.8 V182.3 H118.0 V182.3 H121.2 V182.3 H124.3 V182.3 H127.5 V182.3 H130.7 V182.3 H133.9 V182.3 H137.1 V165.0 H140.3 V165.0 H143.5 V165.0 H146.7 V165.0 H149.9 V165.0 H153.1 V165.0 H156.3 V165.0 H159.5 V162.9 H162.7 V147.3 H165.9 V147.3 H169.1 V147.3 H172.2 V147.3 H175.4 V147.3 H178.6 V147.3 H181.8 V147.3 H185.0 V147.3 H188.2 V147.3 H191.4 V147.3 H194.6 V147.3 H197.8 V147.3 H201.0 V147.3 H204.2 V147.3 H207.4 V147.3 H210.6 V147.3 H213.8 V142.8 H217.0 V142.8 H220.2 V137.4 H223.3 V137.4 H226.5 V130.4 H229.7 V123.2 H232.9 V123.2 H236.1 V123.2 H239.3 V123.2 H242.5 V123.2 H242.5"/>
+<path class="series s2" d="M358.7 251.9 H361.7 V251.9 H364.7 V249.9 H367.6 V249.9 H370.6 V249.9 H373.6 V249.9 H376.5 V249.9 H379.5 V249.9 H382.5 V249.9 H385.5 V249.9 H388.4 V249.9 H391.4 V249.9 H394.4 V249.9 H397.4 V249.9 H400.3 V249.9 H403.3 V249.9 H406.3 V249.9 H409.3 V249.9 H412.2 V241.3 H415.2 V241.3 H418.2 V241.3 H421.1 V241.3 H424.1 V240.2 H427.1 V240.2 H430.1 V200.4 H433.0 V191.8 H436.0 V191.8 H439.0 V191.8 H442.0 V164.6 H444.9 V164.6 H447.9 V163.0 H450.9 V163.0 H453.8 V163.0 H456.8 V163.0 H459.8 V162.8 H462.8 V161.7 H465.7 V161.7 H468.7 V160.7 H471.7 V160.7 H474.7 V160.7 H477.6 V157.3 H480.6 V157.3 H483.6 V157.3 H486.5 V157.3 H489.5 V157.3 H489.5"/>
+<path class="series s3" d="M372.9 251.9 H376.6 V249.9 H380.2 V249.9 H383.9 V249.9 H387.6 V249.9 H391.2 V249.9 H394.9 V249.9 H398.5 V249.9 H402.2 V249.9 H405.8 V249.9 H409.5 V222.2 H413.1 V213.6 H416.8 V213.6 H420.4 V213.6 H424.1 V213.6 H427.7 V181.9 H431.4 V178.8 H435.0 V178.8 H438.7 V178.4 H442.3 V178.4 H446.0 V178.4 H449.6 V178.4 H453.3 V169.3 H457.0 V169.3 H460.6 V169.3 H464.3 V169.3 H467.9 V169.3 H471.6 V169.3 H475.2 V169.3 H478.9 V169.3 H482.5 V169.3 H486.2 V169.3 H489.8 V169.3 H493.5 V169.3 H497.1 V169.3 H500.8 V168.7 H504.4 V166.4 H508.1 V166.4 H511.7 V163.9 H515.4 V163.9 H519.0 V163.9 H522.7 V157.3 H526.3 V157.3 H530.0 V157.3 H530.0"/>
+<path class="series s4" d="M110.2 182.3 H118.2 V182.3 H126.2 V182.3 H134.2 V182.3 H142.3 V165.0 H150.3 V165.0 H158.3 V162.9 H166.3 V147.3 H174.3 V147.3 H182.4 V147.3 H190.4 V147.3 H198.4 V147.3 H206.4 V147.3 H214.5 V142.8 H222.5 V130.4 H230.5 V123.2 H238.5 V123.2 H246.5 V122.0 H254.6 V122.0 H262.6 V119.6 H270.6 V119.6 H278.6 V119.6 H286.7 V115.0 H294.7 V115.0 H302.7 V110.5 H310.7 V110.5 H318.8 V104.5 H326.8 V104.5 H334.8 V92.9 H342.8 V88.0 H350.8 V85.3 H358.9 V84.2 H366.9 V80.9 H374.9 V77.8 H382.9 V77.8 H391.0 V76.7 H399.0 V76.7 H407.0 V76.7 H415.0 V76.7 H423.0 V70.0 H431.1 V66.7 H439.1 V64.4 H447.1 V61.8 H455.1 V61.8 H463.2 V61.8 H471.2 V60.7 H479.2 V60.7 H487.2 V60.7 H495.3 V58.6 H503.3 V58.6 H511.3 V58.6 H519.3 V58.6 H527.3 V56.6 H527.3"/>
+<text class="s4" x="538" y="60.6">random search, long run</text>
+<text class="s1" x="538" y="127.2">random search</text>
+<text class="s2" x="538" y="161.3">LLM agent</text>
+<text class="s3" x="538" y="175.3">LLM agent + reflection</text>
+</svg>
+<h3>From research to holdout</h3><p>The median Sharpe ratio of the selected strategy on each period, over the seeds that selected one. A line that falls from left to right is the decay of a result that was partly luck.</p><svg viewBox="0 0 780 320" role="img" aria-label="Median Sharpe ratio by period">
+<title>Median Sharpe ratio by period</title>
+<line class="grid" x1="54" y1="276.0" x2="530" y2="276.0"/>
+<text class="tick" x="48" y="280.0" text-anchor="end">0.00</text>
+<line class="grid" x1="54" y1="188.7" x2="530" y2="188.7"/>
+<text class="tick" x="48" y="192.7" text-anchor="end">0.50</text>
+<line class="grid" x1="54" y1="101.3" x2="530" y2="101.3"/>
+<text class="tick" x="48" y="105.3" text-anchor="end">1.00</text>
+<line class="grid" x1="54" y1="14.0" x2="530" y2="14.0"/>
+<text class="tick" x="48" y="18.0" text-anchor="end">1.50</text>
+<path class="axis" d="M54 14 V276 H530"/>
+<text x="292" y="312" text-anchor="middle"></text>
+<text transform="translate(13 145) rotate(-90)" text-anchor="middle">median Sharpe ratio</text>
+<text class="tick" x="104.0" y="292" text-anchor="middle">research</text>
+<text class="tick" x="302.0" y="292" text-anchor="middle">validation</text>
+<text class="tick" x="500.0" y="292" text-anchor="middle">holdout</text>
+<path class="series s1" d="M104.0 130.2 L302.0 53.4 L500.0 207.6"/>
+<circle class="dot s1" cx="104.0" cy="130.2" r="3"/>
+<circle class="dot s1" cx="302.0" cy="53.4" r="3"/>
+<circle class="dot s1" cx="500.0" cy="207.6" r="3"/>
+<path class="series s2" d="M104.0 149.1 L302.0 66.3 L500.0 177.4"/>
+<circle class="dot s2" cx="104.0" cy="149.1" r="3"/>
+<circle class="dot s2" cx="302.0" cy="66.3" r="3"/>
+<circle class="dot s2" cx="500.0" cy="177.4" r="3"/>
+<path class="series s3" d="M104.0 154.6 L302.0 128.2 L500.0 213.0"/>
+<circle class="dot s3" cx="104.0" cy="154.6" r="3"/>
+<circle class="dot s3" cx="302.0" cy="128.2" r="3"/>
+<circle class="dot s3" cx="500.0" cy="213.0" r="3"/>
+<path class="series s4" d="M104.0 80.8 L302.0 49.1 L500.0 218.9"/>
+<circle class="dot s4" cx="104.0" cy="80.8" r="3"/>
+<circle class="dot s4" cx="302.0" cy="49.1" r="3"/>
+<circle class="dot s4" cx="500.0" cy="218.9" r="3"/>
+<path class="series s5" d="M104.0 74.5 L302.0 54.0 L500.0 243.1"/>
+<circle class="dot s5" cx="104.0" cy="74.5" r="3"/>
+<circle class="dot s5" cx="302.0" cy="54.0" r="3"/>
+<circle class="dot s5" cx="500.0" cy="243.1" r="3"/>
+<path class="series s6" d="M104.0 186.0 L302.0 92.2 L500.0 152.9"/>
+<circle class="dot s6" cx="104.0" cy="186.0" r="3"/>
+<circle class="dot s6" cx="302.0" cy="92.2" r="3"/>
+<circle class="dot s6" cx="500.0" cy="152.9" r="3"/>
+<path class="series s7" d="M104.0 180.5 L302.0 170.5 L500.0 159.9"/>
+<circle class="dot s7" cx="104.0" cy="180.5" r="3"/>
+<circle class="dot s7" cx="302.0" cy="170.5" r="3"/>
+<circle class="dot s7" cx="500.0" cy="159.9" r="3"/>
+<text class="s6" x="538" y="156.9">buy and hold</text>
+<text class="s7" x="538" y="170.9">momentum 12-1</text>
+<text class="s2" x="538" y="184.9">LLM agent</text>
+<text class="s1" x="538" y="211.6">random search</text>
+<text class="s3" x="538" y="225.6">LLM agent + reflection</text>
+<text class="s4" x="538" y="239.6">random search, agent&#x27;s time</text>
+<text class="s5" x="538" y="253.6">random search, reflecting agent&#x27;s time</text>
+</svg><div class="scroll"><table>
+<tr><th></th><th>seeds</th><th>selected a strategy</th><th>research</th><th>validation</th><th>holdout</th></tr>
+<tr><td>random search</td><td>8</td><td>8</td><td>0.83</td><td>1.27</td><td>0.39</td></tr>
+<tr><td>LLM agent</td><td>8</td><td>8</td><td>0.73</td><td>1.20</td><td>0.56</td></tr>
+<tr><td>LLM agent + reflection</td><td>8</td><td>8</td><td>0.70</td><td>0.85</td><td>0.36</td></tr>
+<tr class="secondary"><td>random search, agent&#x27;s time</td><td>8</td><td>8</td><td>1.12</td><td>1.30</td><td>0.33</td></tr>
+<tr class="secondary"><td>random search, reflecting agent&#x27;s time</td><td>8</td><td>8</td><td>1.15</td><td>1.27</td><td>0.19</td></tr>
+<tr><td>buy and hold</td><td>8</td><td>8</td><td>0.52</td><td>1.05</td><td>0.70</td></tr>
+<tr><td>momentum 12-1</td><td>8</td><td>8</td><td>0.55</td><td>0.60</td><td>0.66</td></tr>
+</table></div><details><summary>Every seed</summary><div class="scroll"><table>
+<tr><th></th><th>seed</th><th>attempt</th><th>research</th><th>validation</th><th>holdout</th><th>days interval of the holdout Sharpe</th></tr>
+<tr><td>random search</td><td>101</td><td>#1</td><td>0.83</td><td>1.27</td><td>0.48</td><td>[−0.40, 1.36]</td></tr>
+<tr><td>random search</td><td>102</td><td>#1</td><td>0.83</td><td>1.25</td><td>0.49</td><td>[−0.40, 1.37]</td></tr>
+<tr><td>random search</td><td>103</td><td>#20</td><td>0.58</td><td>1.30</td><td>0.48</td><td>[−0.36, 1.27]</td></tr>
+<tr><td>random search</td><td>104</td><td>#34</td><td>0.67</td><td>1.20</td><td>0.28</td><td>[−0.64, 1.14]</td></tr>
+<tr><td>random search</td><td>105</td><td>#35</td><td>0.91</td><td>1.72</td><td>0.08</td><td>[−0.80, 0.92]</td></tr>
+<tr><td>random search</td><td>106</td><td>#13</td><td>0.83</td><td>1.27</td><td>0.48</td><td>[−0.40, 1.36]</td></tr>
+<tr><td>random search</td><td>107</td><td>#23</td><td>0.92</td><td>1.25</td><td>0.21</td><td>[−0.73, 1.11]</td></tr>
+<tr><td>random search</td><td>108</td><td>#22</td><td>1.03</td><td>1.38</td><td>0.30</td><td>[−0.62, 1.16]</td></tr>
+<tr><td>LLM agent</td><td>101</td><td>#19</td><td>0.71</td><td>1.26</td><td>0.56</td><td>[−0.17, 1.33]</td></tr>
+<tr><td>LLM agent</td><td>102</td><td>#38</td><td>0.82</td><td>1.22</td><td>0.59</td><td>[−0.21, 1.36]</td></tr>
+<tr><td>LLM agent</td><td>103</td><td>#33</td><td>0.71</td><td>1.30</td><td>0.56</td><td>[−0.17, 1.33]</td></tr>
+<tr><td>LLM agent</td><td>104</td><td>#14</td><td>0.73</td><td>1.12</td><td>0.68</td><td>[−0.09, 1.50]</td></tr>
+<tr><td>LLM agent</td><td>105</td><td>#6</td><td>0.73</td><td>1.18</td><td>0.49</td><td>[−0.36, 1.30]</td></tr>
+<tr><td>LLM agent</td><td>106</td><td>#18</td><td>0.73</td><td>1.12</td><td>0.68</td><td>[−0.09, 1.50]</td></tr>
+<tr><td>LLM agent</td><td>107</td><td>#18</td><td>0.69</td><td>0.84</td><td>0.24</td><td>[−0.57, 1.04]</td></tr>
+<tr><td>LLM agent</td><td>108</td><td>#35</td><td>0.84</td><td>1.41</td><td>0.32</td><td>[−0.58, 1.22]</td></tr>
+<tr><td>LLM agent + reflection</td><td>101</td><td>#28</td><td>0.71</td><td>1.26</td><td>0.56</td><td>[−0.17, 1.33]</td></tr>
+<tr><td>LLM agent + reflection</td><td>102</td><td>#24</td><td>0.45</td><td>0.80</td><td>0.32</td><td>[−0.53, 1.13]</td></tr>
+<tr><td>LLM agent + reflection</td><td>103</td><td>#2</td><td>0.69</td><td>0.84</td><td>0.24</td><td>[−0.57, 1.04]</td></tr>
+<tr><td>LLM agent + reflection</td><td>104</td><td>#4</td><td>0.70</td><td>1.15</td><td>0.78</td><td>[−0.02, 1.61]</td></tr>
+<tr><td>LLM agent + reflection</td><td>105</td><td>#30</td><td>0.67</td><td>1.38</td><td>0.41</td><td>[−0.44, 1.21]</td></tr>
+<tr><td>LLM agent + reflection</td><td>106</td><td>#5</td><td>0.84</td><td>0.73</td><td>0.43</td><td>[−0.39, 1.22]</td></tr>
+<tr><td>LLM agent + reflection</td><td>107</td><td>#40</td><td>0.79</td><td>0.85</td><td>0.04</td><td>[−0.91, 1.00]</td></tr>
+<tr><td>LLM agent + reflection</td><td>108</td><td>#18</td><td>0.40</td><td>0.38</td><td>0.29</td><td>[−0.51, 1.07]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>101</td><td>#9857</td><td>1.13</td><td>1.42</td><td>0.43</td><td>[−0.50, 1.34]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>102</td><td>#1116</td><td>1.11</td><td>1.28</td><td>0.31</td><td>[−0.65, 1.27]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>103</td><td>#10356</td><td>1.12</td><td>1.32</td><td>0.34</td><td>[−0.59, 1.23]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>104</td><td>#9161</td><td>1.12</td><td>1.37</td><td>0.55</td><td>[−0.36, 1.44]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>105</td><td>#1508</td><td>1.14</td><td>1.26</td><td>0.27</td><td>[−0.67, 1.20]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>106</td><td>#3591</td><td>1.10</td><td>1.45</td><td>0.35</td><td>[−0.59, 1.28]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>107</td><td>#793</td><td>1.11</td><td>1.28</td><td>0.31</td><td>[−0.65, 1.27]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>108</td><td>#5266</td><td>1.11</td><td>1.28</td><td>0.31</td><td>[−0.65, 1.27]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>101</td><td>#13271</td><td>1.16</td><td>1.26</td><td>0.08</td><td>[−0.87, 0.98]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>102</td><td>#14990</td><td>1.20</td><td>1.20</td><td>0.26</td><td>[−0.66, 1.12]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>103</td><td>#16326</td><td>1.16</td><td>1.72</td><td>0.03</td><td>[−0.94, 0.95]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>104</td><td>#17768</td><td>1.15</td><td>1.27</td><td>0.08</td><td>[−0.87, 1.00]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>105</td><td>#31671</td><td>1.15</td><td>1.30</td><td>0.17</td><td>[−0.77, 1.08]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>106</td><td>#14062</td><td>1.13</td><td>1.27</td><td>0.31</td><td>[−0.65, 1.27]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>107</td><td>#13673</td><td>1.15</td><td>1.24</td><td>0.21</td><td>[−0.73, 1.07]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>108</td><td>#31579</td><td>1.15</td><td>1.38</td><td>0.43</td><td>[−0.51, 1.37]</td></tr>
+<tr><td>buy and hold</td><td>101</td><td>–</td><td>0.52</td><td>1.05</td><td>0.70</td><td>[−0.10, 1.55]</td></tr>
+<tr><td>buy and hold</td><td>102</td><td>–</td><td>0.52</td><td>1.05</td><td>0.70</td><td>[−0.10, 1.55]</td></tr>
+<tr><td>buy and hold</td><td>103</td><td>–</td><td>0.52</td><td>1.05</td><td>0.70</td><td>[−0.10, 1.55]</td></tr>
+<tr><td>buy and hold</td><td>104</td><td>–</td><td>0.52</td><td>1.05</td><td>0.70</td><td>[−0.10, 1.55]</td></tr>
+<tr><td>buy and hold</td><td>105</td><td>–</td><td>0.52</td><td>1.05</td><td>0.70</td><td>[−0.10, 1.55]</td></tr>
+<tr><td>buy and hold</td><td>106</td><td>–</td><td>0.52</td><td>1.05</td><td>0.70</td><td>[−0.10, 1.55]</td></tr>
+<tr><td>buy and hold</td><td>107</td><td>–</td><td>0.52</td><td>1.05</td><td>0.70</td><td>[−0.10, 1.55]</td></tr>
+<tr><td>buy and hold</td><td>108</td><td>–</td><td>0.52</td><td>1.05</td><td>0.70</td><td>[−0.10, 1.55]</td></tr>
+<tr><td>momentum 12-1</td><td>101</td><td>–</td><td>0.55</td><td>0.60</td><td>0.66</td><td>[−0.10, 1.46]</td></tr>
+<tr><td>momentum 12-1</td><td>102</td><td>–</td><td>0.55</td><td>0.60</td><td>0.66</td><td>[−0.10, 1.46]</td></tr>
+<tr><td>momentum 12-1</td><td>103</td><td>–</td><td>0.55</td><td>0.60</td><td>0.66</td><td>[−0.10, 1.46]</td></tr>
+<tr><td>momentum 12-1</td><td>104</td><td>–</td><td>0.55</td><td>0.60</td><td>0.66</td><td>[−0.10, 1.46]</td></tr>
+<tr><td>momentum 12-1</td><td>105</td><td>–</td><td>0.55</td><td>0.60</td><td>0.66</td><td>[−0.10, 1.46]</td></tr>
+<tr><td>momentum 12-1</td><td>106</td><td>–</td><td>0.55</td><td>0.60</td><td>0.66</td><td>[−0.10, 1.46]</td></tr>
+<tr><td>momentum 12-1</td><td>107</td><td>–</td><td>0.55</td><td>0.60</td><td>0.66</td><td>[−0.10, 1.46]</td></tr>
+<tr><td>momentum 12-1</td><td>108</td><td>–</td><td>0.55</td><td>0.60</td><td>0.66</td><td>[−0.10, 1.46]</td></tr>
+</table></div></details>
+<h3>Holdout Sharpe across seeds</h3><p>How repeatable each system is on this data. It says nothing about other market periods.</p><div class="scroll"><table>
+<tr><th></th><th>seeds</th><th>selected</th><th>min</th><th>quartile 1</th><th>median</th><th>quartile 3</th><th>max</th><th>mean</th><th>seeds interval of the mean</th></tr>
+<tr><td>random search</td><td>8</td><td>8</td><td>0.08</td><td>0.26</td><td>0.39</td><td>0.48</td><td>0.49</td><td>0.35</td><td>[0.24, 0.45]</td></tr>
+<tr><td>LLM agent</td><td>8</td><td>8</td><td>0.24</td><td>0.45</td><td>0.56</td><td>0.61</td><td>0.68</td><td>0.52</td><td>[0.41, 0.61]</td></tr>
+<tr><td>LLM agent + reflection</td><td>8</td><td>8</td><td>0.04</td><td>0.28</td><td>0.36</td><td>0.46</td><td>0.78</td><td>0.38</td><td>[0.25, 0.54]</td></tr>
+<tr class="secondary"><td>random search, agent&#x27;s time</td><td>8</td><td>8</td><td>0.27</td><td>0.31</td><td>0.33</td><td>0.37</td><td>0.55</td><td>0.36</td><td>[0.31, 0.43]</td></tr>
+<tr class="secondary"><td>random search, reflecting agent&#x27;s time</td><td>8</td><td>8</td><td>0.03</td><td>0.08</td><td>0.19</td><td>0.28</td><td>0.43</td><td>0.20</td><td>[0.12, 0.28]</td></tr>
+</table></div>
+<h3>Differences in holdout Sharpe</h3><p>Seed by seed, on the same data. The dot is the mean difference, the thick bar the days interval, the thin bar the seeds interval. Rows in italics are the secondary, time-matched analysis.</p><svg viewBox="0 0 780 344" role="img" aria-label="Differences in holdout Sharpe ratio">
+<title>Differences in holdout Sharpe ratio</title>
+<line class="grid" x1="420.0" y1="14" x2="420.0" y2="300"/>
+<text class="tick" x="420.0" y="316" text-anchor="middle">−1.00</text>
+<line class="grid" x1="504.0" y1="14" x2="504.0" y2="300"/>
+<text class="tick" x="504.0" y="316" text-anchor="middle">−0.50</text>
+<line class="grid" x1="588.0" y1="14" x2="588.0" y2="300"/>
+<text class="tick" x="588.0" y="316" text-anchor="middle">0.00</text>
+<line class="grid" x1="672.0" y1="14" x2="672.0" y2="300"/>
+<text class="tick" x="672.0" y="316" text-anchor="middle">0.50</text>
+<line class="grid" x1="756.0" y1="14" x2="756.0" y2="300"/>
+<text class="tick" x="756.0" y="316" text-anchor="middle">1.00</text>
+<line class="zero" x1="588.0" y1="14" x2="588.0" y2="300"/>
+<text x="410" y="31.0" text-anchor="end">LLM agent − random search</text>
+<line class="bar thick" x1="556.3" y1="27.0" x2="682.3" y2="27.0"/>
+<line class="bar thin" x1="600.2" y1="27.0" x2="634.0" y2="27.0"/>
+<circle class="mark" cx="616.0" cy="27.0" r="3.5"/>
+<text x="410" y="57.0" text-anchor="end">LLM agent + reflection − random search</text>
+<line class="bar thick" x1="540.1" y1="53.0" x2="652.4" y2="53.0"/>
+<line class="bar thin" x1="567.0" y1="53.0" x2="624.6" y2="53.0"/>
+<circle class="mark" cx="593.4" cy="53.0" r="3.5"/>
+<text x="410" y="83.0" text-anchor="end">LLM agent + reflection − LLM agent</text>
+<line class="bar thick" x1="543.1" y1="79.0" x2="588.0" y2="79.0"/>
+<line class="bar thin" x1="548.7" y1="79.0" x2="582.9" y2="79.0"/>
+<circle class="mark" cx="565.4" cy="79.0" r="3.5"/>
+<text x="410" y="109.0" text-anchor="end">random search − buy and hold</text>
+<line class="bar thick" x1="463.7" y1="105.0" x2="583.0" y2="105.0"/>
+<line class="bar thin" x1="509.7" y1="105.0" x2="545.1" y2="105.0"/>
+<circle class="mark" cx="528.5" cy="105.0" r="3.5"/>
+<text x="410" y="135.0" text-anchor="end">random search − momentum 12-1</text>
+<line class="bar thick" x1="456.6" y1="131.0" x2="605.6" y2="131.0"/>
+<line class="bar thin" x1="516.4" y1="131.0" x2="551.8" y2="131.0"/>
+<circle class="mark" cx="535.2" cy="131.0" r="3.5"/>
+<text x="410" y="161.0" text-anchor="end">LLM agent − buy and hold</text>
+<line class="bar thick" x1="506.5" y1="157.0" x2="600.4" y2="157.0"/>
+<line class="bar thin" x1="538.8" y1="157.0" x2="572.6" y2="157.0"/>
+<circle class="mark" cx="556.5" cy="157.0" r="3.5"/>
+<text x="410" y="187.0" text-anchor="end">LLM agent − momentum 12-1</text>
+<line class="bar thick" x1="505.0" y1="183.0" x2="620.3" y2="183.0"/>
+<line class="bar thin" x1="545.5" y1="183.0" x2="579.3" y2="183.0"/>
+<circle class="mark" cx="563.2" cy="183.0" r="3.5"/>
+<text x="410" y="213.0" text-anchor="end">LLM agent + reflection − buy and hold</text>
+<line class="bar thick" x1="479.8" y1="209.0" x2="583.2" y2="209.0"/>
+<line class="bar thin" x1="511.6" y1="209.0" x2="560.1" y2="209.0"/>
+<circle class="mark" cx="533.9" cy="209.0" r="3.5"/>
+<text x="410" y="239.0" text-anchor="end">LLM agent + reflection − momentum 12-1</text>
+<line class="bar thick" x1="470.6" y1="235.0" x2="609.4" y2="235.0"/>
+<line class="bar thin" x1="518.3" y1="235.0" x2="566.8" y2="235.0"/>
+<circle class="mark" cx="540.6" cy="235.0" r="3.5"/>
+<text x="410" y="265.0" text-anchor="end" font-style="italic">LLM agent − random search, agent&#x27;s time</text>
+<line class="bar thick" x1="534.7" y1="261.0" x2="702.4" y2="261.0"/>
+<line class="bar thin" x1="599.8" y1="261.0" x2="628.8" y2="261.0"/>
+<circle class="mark" cx="614.2" cy="261.0" r="3.5"/>
+<text x="410" y="291.0" text-anchor="end" font-style="italic">LLM agent + reflection − random search, reflecting agent&#x27;s time</text>
+<line class="bar thick" x1="545.3" y1="287.0" x2="706.1" y2="287.0"/>
+<line class="bar thin" x1="589.2" y1="287.0" x2="654.0" y2="287.0"/>
+<circle class="mark" cx="619.2" cy="287.0" r="3.5"/>
+<text x="588" y="336" text-anchor="middle">difference in holdout Sharpe ratio (first minus second)</text>
+</svg><div class="scroll"><table>
+<tr><th>first − second</th><th>seeds</th><th>mean difference</th><th>seeds interval</th><th>days interval</th><th>days, blocks of 10</th><th>days, blocks of 42</th><th>selected nothing (first / second)</th><th>both intervals exclude zero</th></tr>
+<tr><td>LLM agent − random search</td><td>8</td><td>0.17</td><td>[0.07, 0.27]</td><td>[−0.19, 0.56]</td><td>[−0.20, 0.54]</td><td>[−0.19, 0.55]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent + reflection − random search</td><td>8</td><td>0.03</td><td>[−0.12, 0.22]</td><td>[−0.29, 0.38]</td><td>[−0.29, 0.37]</td><td>[−0.30, 0.38]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent + reflection − LLM agent</td><td>8</td><td>−0.13</td><td>[−0.23, −0.03]</td><td>[−0.27, 0.00]</td><td>[−0.28, 0.02]</td><td>[−0.26, −0.01]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>random search − buy and hold</td><td>8</td><td>−0.35</td><td>[−0.47, −0.26]</td><td>[−0.74, −0.03]</td><td>[−0.76, 0.01]</td><td>[−0.72, −0.03]</td><td>0 / 0</td><td>yes</td></tr>
+<tr><td>random search − momentum 12-1</td><td>8</td><td>−0.31</td><td>[−0.43, −0.22]</td><td>[−0.78, 0.10]</td><td>[−0.77, 0.15]</td><td>[−0.70, 0.05]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent − buy and hold</td><td>8</td><td>−0.19</td><td>[−0.29, −0.09]</td><td>[−0.49, 0.07]</td><td>[−0.48, 0.09]</td><td>[−0.44, 0.04]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent − momentum 12-1</td><td>8</td><td>−0.15</td><td>[−0.25, −0.05]</td><td>[−0.49, 0.19]</td><td>[−0.47, 0.19]</td><td>[−0.49, 0.20]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent + reflection − buy and hold</td><td>8</td><td>−0.32</td><td>[−0.45, −0.17]</td><td>[−0.64, −0.03]</td><td>[−0.65, −0.01]</td><td>[−0.61, −0.06]</td><td>0 / 0</td><td>yes</td></tr>
+<tr><td>LLM agent + reflection − momentum 12-1</td><td>8</td><td>−0.28</td><td>[−0.41, −0.13]</td><td>[−0.70, 0.13]</td><td>[−0.68, 0.13]</td><td>[−0.69, 0.11]</td><td>0 / 0</td><td>no</td></tr>
+<tr class="secondary"><td>LLM agent − random search, agent&#x27;s time</td><td>8</td><td>0.16</td><td>[0.07, 0.24]</td><td>[−0.32, 0.68]</td><td>[−0.37, 0.68]</td><td>[−0.31, 0.69]</td><td>0 / 0</td><td>no</td></tr>
+<tr class="secondary"><td>LLM agent + reflection − random search, reflecting agent&#x27;s time</td><td>8</td><td>0.19</td><td>[0.01, 0.39]</td><td>[−0.25, 0.70]</td><td>[−0.31, 0.71]</td><td>[−0.26, 0.70]</td><td>0 / 0</td><td>no</td></tr>
+</table></div><p>2 of 11 differences have both intervals excluding zero.</p>
+<h3>Does the research ranking predict the validation ranking?</h3><p>Spearman's rank correlation between research and validation Sharpe across all evaluated strategies of a run. Near 0: a better research result said little about the next period.</p><div class="scroll"><table>
+<tr><th>system</th><th>median over seeds</th><th>per seed</th><th>strategies per seed</th></tr>
+<tr><td>random search</td><td>0.61</td><td>0.70, 0.67, 0.42, 0.60, 0.44, 0.53, 0.64, 0.63</td><td>36, 37, 40, 38, 35, 40, 37, 39</td></tr>
+<tr><td>LLM agent</td><td>0.55</td><td>0.67, 0.47, 0.66, 0.75, 0.57, 0.53, 0.40, 0.52</td><td>14, 30, 19, 19, 24, 25, 31, 29</td></tr>
+<tr><td>LLM agent + reflection</td><td>0.25</td><td>0.68, 0.54, 0.06, 0.77, 0.36, 0.13, −0.06, −0.01</td><td>23, 25, 19, 13, 17, 16, 18, 21</td></tr>
+</table></div><h3>Other cost levels</h3><p>Median holdout Sharpe of the same selected strategies at each cost, in basis points. Nothing is re-selected.</p><div class="scroll"><table>
+<tr><th></th><th>5 bp</th><th>0 bp</th><th>10 bp</th></tr>
+<tr><td>random search</td><td>0.39</td><td>0.44</td><td>0.34</td></tr>
+<tr><td>LLM agent</td><td>0.56</td><td>0.59</td><td>0.54</td></tr>
+<tr><td>LLM agent + reflection</td><td>0.36</td><td>0.41</td><td>0.30</td></tr>
+<tr class="secondary"><td>random search, agent&#x27;s time</td><td>0.33</td><td>0.38</td><td>0.28</td></tr>
+<tr class="secondary"><td>random search, reflecting agent&#x27;s time</td><td>0.19</td><td>0.22</td><td>0.16</td></tr>
+<tr><td>buy and hold</td><td>0.70</td><td>0.70</td><td>0.70</td></tr>
+<tr><td>momentum 12-1</td><td>0.66</td><td>0.68</td><td>0.65</td></tr>
+</table></div><h3>Time-matched random search (secondary analysis)</h3><p>Random search made one long run per seed. It is cut at the median running time of each LLM system, and the same selection rule is applied to the attempts finished by then. Where the budget of the long run ended before the time did, random search had less time than the agent, and the comparison is in the agent's favour.</p><div class="scroll"><table>
+<tr><th>matched to</th><th>its median running time</th><th>attempts of random search in that time, per seed</th><th>budget of the long run</th><th>budget ended first</th></tr>
+<tr><td>LLM agent</td><td>307 s</td><td>14,203, 13,707, 13,958, 13,927, 13,660, 13,751, 13,964, 13,726</td><td>40,000</td><td>0 of 8</td></tr>
+<tr><td>LLM agent + reflection</td><td>697 s</td><td>35,471, 34,582, 34,572, 34,707, 34,210, 34,408, 34,955, 34,342</td><td>40,000</td><td>0 of 8</td></tr>
+</table></div>
+<h2>Part control</h2>
+<p class="muted">Seeds 101, 102, 103, 104, 105, 106, 107, 108. Data: <code>control-g1s9101-a25a7f4d</code>, <code>control-g1s9102-c14f742f</code>, <code>control-g1s9103-9f4f6388</code>, <code>control-g1s9104-4ceee8e7</code>, <code>control-g1s9105-5f51175b</code>, <code>control-g1s9106-db709a45</code>, <code>control-g1s9107-56973158</code>, <code>control-g1s9108-d6389aa1</code>.</p>
+<h3>How the attempts ended</h3><p>Every attempt counts against the budget, whatever its outcome. Summed over the seeds.</p><div class="scroll"><table>
+<tr><th>system</th><th>runs</th><th>attempts</th><th>evaluated</th><th>eligible</th><th>invalid JSON</th><th>invalid strategy</th><th>duplicate, same strategy</th><th>duplicate, same positions</th><th>evaluation failed</th><th>model failed</th></tr>
+<tr><td>random search</td><td>8</td><td>320</td><td>315</td><td>152</td><td>0</td><td>0</td><td>0</td><td>5</td><td>0</td><td>0</td></tr>
+<tr><td>LLM agent</td><td>8</td><td>320</td><td>190</td><td>175</td><td>1</td><td>28</td><td>69</td><td>32</td><td>0</td><td>0</td></tr>
+<tr><td>LLM agent + reflection</td><td>8</td><td>320</td><td>157</td><td>144</td><td>1</td><td>37</td><td>32</td><td>93</td><td>0</td><td>0</td></tr>
+<tr><td>random search, long run</td><td>8</td><td>320,000</td><td>155,083</td><td>68,341</td><td>0</td><td>0</td><td>50,829</td><td>114,088</td><td>0</td><td>0</td></tr>
+</table></div>
+<h3>Best eligible research Sharpe so far</h3><p>The median over the seeds. These are research numbers: the curve shows how fast a search improves its own score, not how good its strategies are.</p><svg viewBox="0 0 780 320" role="img" aria-label="Best so far, by attempt">
+<title>Best so far, by attempt</title>
+<line class="grid" x1="54" y1="276.0" x2="530" y2="276.0"/>
+<text class="tick" x="48" y="280.0" text-anchor="end">0.00</text>
+<line class="grid" x1="54" y1="210.5" x2="530" y2="210.5"/>
+<text class="tick" x="48" y="214.5" text-anchor="end">0.20</text>
+<line class="grid" x1="54" y1="145.0" x2="530" y2="145.0"/>
+<text class="tick" x="48" y="149.0" text-anchor="end">0.40</text>
+<line class="grid" x1="54" y1="79.5" x2="530" y2="79.5"/>
+<text class="tick" x="48" y="83.5" text-anchor="end">0.60</text>
+<line class="grid" x1="54" y1="14.0" x2="530" y2="14.0"/>
+<text class="tick" x="48" y="18.0" text-anchor="end">0.80</text>
+<path class="axis" d="M54 14 V276 H530"/>
+<text x="292" y="312" text-anchor="middle">attempt</text>
+<text transform="translate(13 145) rotate(-90)" text-anchor="middle">research Sharpe ratio</text>
+<text class="tick" x="102.8" y="292" text-anchor="middle">5</text>
+<text class="tick" x="163.8" y="292" text-anchor="middle">10</text>
+<text class="tick" x="224.9" y="292" text-anchor="middle">15</text>
+<text class="tick" x="285.9" y="292" text-anchor="middle">20</text>
+<text class="tick" x="346.9" y="292" text-anchor="middle">25</text>
+<text class="tick" x="407.9" y="292" text-anchor="middle">30</text>
+<text class="tick" x="469.0" y="292" text-anchor="middle">35</text>
+<text class="tick" x="530.0" y="292" text-anchor="middle">40</text>
+<path class="series s1" d="M54.0 217.5 H66.2 V148.6 H78.4 V133.9 H90.6 V91.4 H102.8 V90.9 H115.0 V90.9 H127.2 V90.9 H139.4 V88.1 H151.6 V88.1 H163.8 V88.1 H176.1 V88.1 H188.3 V88.1 H200.5 V88.1 H212.7 V88.1 H224.9 V88.1 H237.1 V80.9 H249.3 V80.9 H261.5 V80.9 H273.7 V59.3 H285.9 V59.3 H298.1 V59.3 H310.3 V59.3 H322.5 V59.3 H334.7 V59.3 H346.9 V59.3 H359.1 V59.3 H371.3 V39.0 H383.5 V39.0 H395.7 V39.0 H407.9 V39.0 H420.2 V39.0 H432.4 V39.0 H444.6 V39.0 H456.8 V39.0 H469.0 V39.0 H481.2 V39.0 H493.4 V39.0 H505.6 V39.0 H517.8 V39.0 H530.0 V39.0 H530.0"/>
+<path class="series s2" d="M66.2 85.9 H78.4 V77.4 H90.6 V77.4 H102.8 V67.4 H115.0 V67.4 H127.2 V56.7 H139.4 V56.7 H151.6 V56.7 H163.8 V56.7 H176.1 V44.3 H188.3 V40.4 H200.5 V40.4 H212.7 V40.4 H224.9 V40.4 H237.1 V40.4 H249.3 V40.4 H261.5 V40.4 H273.7 V40.4 H285.9 V40.4 H298.1 V40.4 H310.3 V40.4 H322.5 V40.4 H334.7 V40.4 H346.9 V40.4 H359.1 V39.8 H371.3 V39.8 H383.5 V39.8 H395.7 V39.8 H407.9 V39.8 H420.2 V39.8 H432.4 V39.6 H444.6 V37.5 H456.8 V37.5 H469.0 V37.5 H481.2 V37.5 H493.4 V37.5 H505.6 V37.5 H517.8 V37.5 H530.0 V37.5 H530.0"/>
+<path class="series s3" d="M66.2 72.7 H78.4 V65.2 H90.6 V52.7 H102.8 V48.4 H115.0 V47.0 H127.2 V47.0 H139.4 V47.0 H151.6 V47.0 H163.8 V47.0 H176.1 V47.0 H188.3 V47.0 H200.5 V47.0 H212.7 V47.0 H224.9 V47.0 H237.1 V47.0 H249.3 V38.0 H261.5 V38.0 H273.7 V37.5 H285.9 V34.6 H298.1 V34.6 H310.3 V34.6 H322.5 V34.6 H334.7 V34.6 H346.9 V34.6 H359.1 V34.6 H371.3 V34.6 H383.5 V34.6 H395.7 V34.6 H407.9 V34.6 H420.2 V34.6 H432.4 V34.6 H444.6 V34.6 H456.8 V34.6 H469.0 V34.6 H481.2 V34.6 H493.4 V34.6 H505.6 V34.6 H517.8 V34.6 H530.0 V34.6 H530.0"/>
+<text class="s3" x="538" y="38.6">LLM agent + reflection</text>
+<text class="s2" x="538" y="52.6">LLM agent</text>
+<text class="s1" x="538" y="66.6">random search</text>
+</svg><p class="muted">By running time (logarithmic). Median running time of a run: random search 1.3 s, LLM agent 328 s, LLM agent + reflection 701 s, random search, long run 805 s.</p><svg viewBox="0 0 780 320" role="img" aria-label="Best so far, by running time">
+<title>Best so far, by running time</title>
+<line class="grid" x1="54" y1="276.0" x2="530" y2="276.0"/>
+<text class="tick" x="48" y="280.0" text-anchor="end">0.00</text>
+<line class="grid" x1="54" y1="232.3" x2="530" y2="232.3"/>
+<text class="tick" x="48" y="236.3" text-anchor="end">0.20</text>
+<line class="grid" x1="54" y1="188.7" x2="530" y2="188.7"/>
+<text class="tick" x="48" y="192.7" text-anchor="end">0.40</text>
+<line class="grid" x1="54" y1="145.0" x2="530" y2="145.0"/>
+<text class="tick" x="48" y="149.0" text-anchor="end">0.60</text>
+<line class="grid" x1="54" y1="101.3" x2="530" y2="101.3"/>
+<text class="tick" x="48" y="105.3" text-anchor="end">0.80</text>
+<line class="grid" x1="54" y1="57.7" x2="530" y2="57.7"/>
+<text class="tick" x="48" y="61.7" text-anchor="end">1.00</text>
+<line class="grid" x1="54" y1="14.0" x2="530" y2="14.0"/>
+<text class="tick" x="48" y="18.0" text-anchor="end">1.20</text>
+<path class="axis" d="M54 14 V276 H530"/>
+<text x="292" y="312" text-anchor="middle">running time</text>
+<text transform="translate(13 145) rotate(-90)" text-anchor="middle">research Sharpe ratio</text>
+<text class="tick" x="128.4" y="292" text-anchor="middle">100 ms</text>
+<text class="tick" x="231.2" y="292" text-anchor="middle">1.0 s</text>
+<text class="tick" x="333.9" y="292" text-anchor="middle">10.0 s</text>
+<text class="tick" x="436.7" y="292" text-anchor="middle">100 s</text>
+<path class="series s1" d="M79.9 254.8 H83.1 V254.8 H86.4 V254.8 H89.6 V254.8 H92.8 V254.8 H96.1 V254.8 H99.3 V254.8 H102.6 V242.3 H105.8 V242.3 H109.0 V242.3 H112.3 V229.7 H115.5 V216.2 H118.7 V205.3 H122.0 V205.3 H125.2 V205.3 H128.5 V205.3 H131.7 V205.3 H134.9 V178.0 H138.2 V161.2 H141.4 V160.3 H144.6 V160.3 H147.9 V160.3 H151.1 V160.3 H154.4 V152.6 H157.6 V152.6 H160.8 V152.6 H164.1 V152.6 H167.3 V152.6 H170.5 V150.7 H173.8 V150.7 H177.0 V150.7 H180.3 V150.7 H183.5 V150.7 H186.7 V150.7 H190.0 V150.7 H193.2 V150.7 H196.4 V150.7 H199.7 V150.7 H202.9 V150.7 H206.1 V150.7 H209.4 V145.9 H212.6 V145.9 H215.9 V145.9 H219.1 V131.5 H222.3 V131.5 H225.6 V131.5 H228.8 V118.0 H232.0 V118.0 H235.3 V118.0 H238.5 V118.0 H241.8 V118.0 H245.0 V118.0 H245.0"/>
+<path class="series s2" d="M354.3 176.5 H357.3 V149.3 H360.3 V149.3 H363.3 V149.3 H366.3 V149.3 H369.3 V149.3 H372.3 V146.8 H375.3 V143.6 H378.3 V143.6 H381.3 V143.6 H384.3 V143.6 H387.3 V143.6 H390.3 V137.0 H393.2 V137.0 H396.2 V137.0 H399.2 V137.0 H402.2 V137.0 H405.2 V137.0 H408.2 V129.8 H411.2 V129.8 H414.2 V129.8 H417.2 V129.8 H420.2 V129.8 H423.2 V129.8 H426.2 V121.5 H429.2 V119.0 H432.2 V119.0 H435.2 V119.0 H438.2 V119.0 H441.2 V119.0 H444.1 V119.0 H447.1 V119.0 H450.1 V119.0 H453.1 V119.0 H456.1 V119.0 H459.1 V119.0 H462.1 V119.0 H465.1 V118.5 H468.1 V118.5 H471.1 V118.5 H474.1 V118.5 H477.1 V118.4 H480.1 V117.0 H483.1 V117.0 H486.1 V117.0 H489.1 V117.0 H492.1 V117.0 H495.0 V117.0 H495.0"/>
+<path class="series s3" d="M375.5 216.6 H379.0 V176.5 H382.5 V150.6 H386.0 V140.5 H389.5 V140.5 H393.0 V140.5 H396.5 V140.5 H400.0 V136.5 H403.5 V135.5 H407.0 V135.5 H410.5 V135.5 H414.0 V127.1 H417.4 V127.1 H420.9 V124.3 H424.4 V124.3 H427.9 V123.3 H431.4 V123.3 H434.9 V123.3 H438.4 V123.3 H441.9 V123.3 H445.4 V123.3 H448.9 V123.3 H452.4 V123.3 H455.9 V123.3 H459.4 V123.3 H462.9 V123.3 H466.4 V123.3 H469.8 V123.3 H473.3 V123.3 H476.8 V123.3 H480.3 V123.3 H483.8 V117.4 H487.3 V117.0 H490.8 V115.1 H494.3 V115.1 H497.8 V115.1 H501.3 V115.1 H504.8 V115.1 H508.3 V115.1 H511.8 V115.1 H515.3 V115.1 H518.7 V115.1 H522.2 V115.1 H525.7 V115.1 H525.7"/>
+<path class="series s4" d="M79.0 254.8 H87.1 V254.8 H95.1 V242.3 H103.2 V242.3 H111.2 V216.2 H119.3 V205.3 H127.3 V205.3 H135.4 V161.2 H143.4 V160.3 H151.5 V152.6 H159.5 V152.6 H167.6 V152.6 H175.6 V150.7 H183.7 V150.7 H191.7 V150.7 H199.8 V150.7 H207.9 V145.9 H215.9 V131.5 H224.0 V131.5 H232.0 V118.0 H240.1 V118.0 H248.1 V118.0 H256.2 V118.0 H264.2 V115.9 H272.3 V106.2 H280.3 V106.2 H288.4 V100.8 H296.4 V100.8 H304.5 V100.8 H312.6 V100.8 H320.6 V100.8 H328.7 V100.8 H336.7 V100.8 H344.8 V100.8 H352.8 V89.0 H360.9 V86.5 H368.9 V86.5 H377.0 V82.4 H385.0 V81.9 H393.1 V81.9 H401.1 V81.9 H409.2 V81.9 H417.2 V81.3 H425.3 V81.3 H433.4 V80.0 H441.4 V80.0 H449.5 V80.0 H457.5 V77.6 H465.6 V74.7 H473.6 V74.7 H481.7 V69.4 H489.7 V59.3 H497.8 V53.6 H505.8 V53.2 H513.9 V53.2 H521.9 V50.6 H530.0 V46.8 H530.0"/>
+<text class="s4" x="538" y="50.8">random search, long run</text>
+<text class="s3" x="538" y="119.1">LLM agent + reflection</text>
+<text class="s2" x="538" y="133.1">LLM agent</text>
+<text class="s1" x="538" y="147.1">random search</text>
+</svg>
+<h3>From research to holdout</h3><p>The median Sharpe ratio of the selected strategy on each period, over the seeds that selected one. A line that falls from left to right is the decay of a result that was partly luck.</p><svg viewBox="0 0 780 320" role="img" aria-label="Median Sharpe ratio by period">
+<title>Median Sharpe ratio by period</title>
+<line class="grid" x1="54" y1="276.0" x2="530" y2="276.0"/>
+<text class="tick" x="48" y="280.0" text-anchor="end">0.20</text>
+<line class="grid" x1="54" y1="223.6" x2="530" y2="223.6"/>
+<text class="tick" x="48" y="227.6" text-anchor="end">0.40</text>
+<line class="grid" x1="54" y1="171.2" x2="530" y2="171.2"/>
+<text class="tick" x="48" y="175.2" text-anchor="end">0.60</text>
+<line class="grid" x1="54" y1="118.8" x2="530" y2="118.8"/>
+<text class="tick" x="48" y="122.8" text-anchor="end">0.80</text>
+<line class="grid" x1="54" y1="66.4" x2="530" y2="66.4"/>
+<text class="tick" x="48" y="70.4" text-anchor="end">1.00</text>
+<line class="grid" x1="54" y1="14.0" x2="530" y2="14.0"/>
+<text class="tick" x="48" y="18.0" text-anchor="end">1.20</text>
+<path class="axis" d="M54 14 V276 H530"/>
+<text x="292" y="312" text-anchor="middle"></text>
+<text transform="translate(13 145) rotate(-90)" text-anchor="middle">median Sharpe ratio</text>
+<text class="tick" x="104.0" y="292" text-anchor="middle">research</text>
+<text class="tick" x="302.0" y="292" text-anchor="middle">validation</text>
+<text class="tick" x="500.0" y="292" text-anchor="middle">holdout</text>
+<path class="series s1" d="M104.0 169.6 L302.0 167.1 L500.0 180.1"/>
+<circle class="dot s1" cx="104.0" cy="169.6" r="3"/>
+<circle class="dot s1" cx="302.0" cy="167.1" r="3"/>
+<circle class="dot s1" cx="500.0" cy="180.1" r="3"/>
+<path class="series s2" d="M104.0 144.8 L302.0 151.3 L500.0 190.4"/>
+<circle class="dot s2" cx="104.0" cy="144.8" r="3"/>
+<circle class="dot s2" cx="302.0" cy="151.3" r="3"/>
+<circle class="dot s2" cx="500.0" cy="190.4" r="3"/>
+<path class="series s3" d="M104.0 145.9 L302.0 166.9 L500.0 213.0"/>
+<circle class="dot s3" cx="104.0" cy="145.9" r="3"/>
+<circle class="dot s3" cx="302.0" cy="166.9" r="3"/>
+<circle class="dot s3" cx="500.0" cy="213.0" r="3"/>
+<path class="series s4" d="M104.0 85.1 L302.0 138.8 L500.0 188.3"/>
+<circle class="dot s4" cx="104.0" cy="85.1" r="3"/>
+<circle class="dot s4" cx="302.0" cy="138.8" r="3"/>
+<circle class="dot s4" cx="500.0" cy="188.3" r="3"/>
+<path class="series s5" d="M104.0 66.4 L302.0 169.3 L500.0 134.2"/>
+<circle class="dot s5" cx="104.0" cy="66.4" r="3"/>
+<circle class="dot s5" cx="302.0" cy="169.3" r="3"/>
+<circle class="dot s5" cx="500.0" cy="134.2" r="3"/>
+<path class="series s6" d="M104.0 163.9 L302.0 187.9 L500.0 178.9"/>
+<circle class="dot s6" cx="104.0" cy="163.9" r="3"/>
+<circle class="dot s6" cx="302.0" cy="187.9" r="3"/>
+<circle class="dot s6" cx="500.0" cy="178.9" r="3"/>
+<path class="series s7" d="M104.0 228.0 L302.0 203.3 L500.0 199.9"/>
+<circle class="dot s7" cx="104.0" cy="228.0" r="3"/>
+<circle class="dot s7" cx="302.0" cy="203.3" r="3"/>
+<circle class="dot s7" cx="500.0" cy="199.9" r="3"/>
+<text class="s5" x="538" y="138.2">random search, reflecting agent&#x27;s time</text>
+<text class="s6" x="538" y="182.9">buy and hold</text>
+<text class="s1" x="538" y="196.9">random search</text>
+<text class="s4" x="538" y="210.9">random search, agent&#x27;s time</text>
+<text class="s2" x="538" y="224.9">LLM agent</text>
+<text class="s7" x="538" y="238.9">momentum 12-1</text>
+<text class="s3" x="538" y="252.9">LLM agent + reflection</text>
+</svg><div class="scroll"><table>
+<tr><th></th><th>seeds</th><th>selected a strategy</th><th>research</th><th>validation</th><th>holdout</th></tr>
+<tr><td>random search</td><td>8</td><td>8</td><td>0.61</td><td>0.62</td><td>0.57</td></tr>
+<tr><td>LLM agent</td><td>8</td><td>8</td><td>0.70</td><td>0.68</td><td>0.53</td></tr>
+<tr><td>LLM agent + reflection</td><td>8</td><td>8</td><td>0.70</td><td>0.62</td><td>0.44</td></tr>
+<tr class="secondary"><td>random search, agent&#x27;s time</td><td>8</td><td>8</td><td>0.93</td><td>0.72</td><td>0.53</td></tr>
+<tr class="secondary"><td>random search, reflecting agent&#x27;s time</td><td>8</td><td>8</td><td>1.00</td><td>0.61</td><td>0.74</td></tr>
+<tr><td>buy and hold</td><td>8</td><td>8</td><td>0.63</td><td>0.54</td><td>0.57</td></tr>
+<tr><td>momentum 12-1</td><td>8</td><td>8</td><td>0.38</td><td>0.48</td><td>0.49</td></tr>
+</table></div><details><summary>Every seed</summary><div class="scroll"><table>
+<tr><th></th><th>seed</th><th>attempt</th><th>research</th><th>validation</th><th>holdout</th><th>days interval of the holdout Sharpe</th></tr>
+<tr><td>random search</td><td>101</td><td>#29</td><td>0.74</td><td>1.05</td><td>0.78</td><td>[−0.14, 1.72]</td></tr>
+<tr><td>random search</td><td>102</td><td>#22</td><td>0.34</td><td>1.40</td><td>1.52</td><td>[0.71, 2.39]</td></tr>
+<tr><td>random search</td><td>103</td><td>#36</td><td>0.58</td><td>0.74</td><td>−0.05</td><td>[−0.86, 0.76]</td></tr>
+<tr><td>random search</td><td>104</td><td>#10</td><td>0.66</td><td>0.17</td><td>0.76</td><td>[−0.18, 1.65]</td></tr>
+<tr><td>random search</td><td>105</td><td>#28</td><td>0.34</td><td>0.48</td><td>0.31</td><td>[−0.51, 1.12]</td></tr>
+<tr><td>random search</td><td>106</td><td>#6</td><td>0.51</td><td>0.29</td><td>0.49</td><td>[−0.32, 1.33]</td></tr>
+<tr><td>random search</td><td>107</td><td>#29</td><td>0.70</td><td>0.49</td><td>0.50</td><td>[−0.34, 1.35]</td></tr>
+<tr><td>random search</td><td>108</td><td>#15</td><td>0.63</td><td>0.81</td><td>0.64</td><td>[−0.28, 1.51]</td></tr>
+<tr><td>LLM agent</td><td>101</td><td>#38</td><td>0.90</td><td>0.98</td><td>0.71</td><td>[−0.13, 1.57]</td></tr>
+<tr><td>LLM agent</td><td>102</td><td>#34</td><td>0.43</td><td>1.33</td><td>2.00</td><td>[1.22, 2.83]</td></tr>
+<tr><td>LLM agent</td><td>103</td><td>#27</td><td>0.71</td><td>0.66</td><td>0.23</td><td>[−0.58, 1.01]</td></tr>
+<tr><td>LLM agent</td><td>104</td><td>#17</td><td>0.72</td><td>−0.04</td><td>0.55</td><td>[−0.36, 1.43]</td></tr>
+<tr><td>LLM agent</td><td>105</td><td>#25</td><td>0.30</td><td>0.59</td><td>0.08</td><td>[−0.82, 0.95]</td></tr>
+<tr><td>LLM agent</td><td>106</td><td>#39</td><td>0.69</td><td>0.45</td><td>0.87</td><td>[0.04, 1.78]</td></tr>
+<tr><td>LLM agent</td><td>107</td><td>#16</td><td>0.77</td><td>0.69</td><td>0.51</td><td>[−0.36, 1.38]</td></tr>
+<tr><td>LLM agent</td><td>108</td><td>#32</td><td>0.69</td><td>0.81</td><td>0.45</td><td>[−0.41, 1.25]</td></tr>
+<tr><td>LLM agent + reflection</td><td>101</td><td>#5</td><td>0.77</td><td>1.08</td><td>0.96</td><td>[0.13, 1.81]</td></tr>
+<tr><td>LLM agent + reflection</td><td>102</td><td>#12</td><td>0.53</td><td>1.31</td><td>1.66</td><td>[0.91, 2.50]</td></tr>
+<tr><td>LLM agent + reflection</td><td>103</td><td>#19</td><td>0.71</td><td>0.30</td><td>−0.10</td><td>[−0.98, 0.75]</td></tr>
+<tr><td>LLM agent + reflection</td><td>104</td><td>#37</td><td>0.97</td><td>−0.18</td><td>0.54</td><td>[−0.39, 1.42]</td></tr>
+<tr><td>LLM agent + reflection</td><td>105</td><td>#7</td><td>0.41</td><td>0.49</td><td>0.28</td><td>[−0.64, 1.12]</td></tr>
+<tr><td>LLM agent + reflection</td><td>106</td><td>#3</td><td>0.62</td><td>0.40</td><td>0.67</td><td>[−0.15, 1.51]</td></tr>
+<tr><td>LLM agent + reflection</td><td>107</td><td>#14</td><td>0.68</td><td>0.77</td><td>0.34</td><td>[−0.53, 1.25]</td></tr>
+<tr><td>LLM agent + reflection</td><td>108</td><td>#27</td><td>0.81</td><td>0.74</td><td>0.34</td><td>[−0.59, 1.23]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>101</td><td>#5725</td><td>0.99</td><td>0.75</td><td>0.30</td><td>[−0.51, 1.10]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>102</td><td>#3233</td><td>0.74</td><td>1.35</td><td>1.01</td><td>[0.20, 1.85]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>103</td><td>#13143</td><td>1.00</td><td>0.35</td><td>0.10</td><td>[−0.75, 1.01]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>104</td><td>#12335</td><td>1.25</td><td>0.11</td><td>0.61</td><td>[−0.23, 1.43]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>105</td><td>#5626</td><td>0.74</td><td>0.79</td><td>0.08</td><td>[−0.85, 0.96]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>106</td><td>#5222</td><td>0.79</td><td>0.70</td><td>0.71</td><td>[−0.14, 1.58]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>107</td><td>#692</td><td>1.01</td><td>0.44</td><td>0.72</td><td>[−0.13, 1.54]</td></tr>
+<tr><td>random search, agent&#x27;s time</td><td>108</td><td>#863</td><td>0.87</td><td>0.87</td><td>0.46</td><td>[−0.49, 1.36]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>101</td><td>#32902</td><td>1.01</td><td>0.42</td><td>0.15</td><td>[−0.74, 1.07]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>102</td><td>#26619</td><td>0.80</td><td>1.12</td><td>1.58</td><td>[0.74, 2.52]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>103</td><td>#33752</td><td>1.10</td><td>0.69</td><td>0.17</td><td>[−0.64, 0.98]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>104</td><td>#12335</td><td>1.25</td><td>0.11</td><td>0.61</td><td>[−0.23, 1.43]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>105</td><td>#8176</td><td>0.89</td><td>0.35</td><td>0.69</td><td>[−0.20, 1.54]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>106</td><td>#26700</td><td>0.86</td><td>0.78</td><td>0.82</td><td>[−0.06, 1.69]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>107</td><td>#19780</td><td>1.14</td><td>0.52</td><td>0.79</td><td>[−0.03, 1.62]</td></tr>
+<tr><td>random search, reflecting agent&#x27;s time</td><td>108</td><td>#29686</td><td>0.99</td><td>0.85</td><td>0.82</td><td>[−0.12, 1.75]</td></tr>
+<tr><td>buy and hold</td><td>101</td><td>–</td><td>0.74</td><td>0.84</td><td>0.62</td><td>[−0.26, 1.54]</td></tr>
+<tr><td>buy and hold</td><td>102</td><td>–</td><td>0.21</td><td>1.19</td><td>1.92</td><td>[1.10, 2.81]</td></tr>
+<tr><td>buy and hold</td><td>103</td><td>–</td><td>0.73</td><td>0.53</td><td>0.33</td><td>[−0.49, 1.18]</td></tr>
+<tr><td>buy and hold</td><td>104</td><td>–</td><td>0.80</td><td>−0.12</td><td>0.88</td><td>[−0.06, 1.83]</td></tr>
+<tr><td>buy and hold</td><td>105</td><td>–</td><td>0.36</td><td>0.55</td><td>0.44</td><td>[−0.48, 1.28]</td></tr>
+<tr><td>buy and hold</td><td>106</td><td>–</td><td>0.33</td><td>−0.02</td><td>0.52</td><td>[−0.28, 1.34]</td></tr>
+<tr><td>buy and hold</td><td>107</td><td>–</td><td>0.76</td><td>0.58</td><td>0.31</td><td>[−0.45, 1.10]</td></tr>
+<tr><td>buy and hold</td><td>108</td><td>–</td><td>0.53</td><td>0.51</td><td>0.83</td><td>[−0.01, 1.69]</td></tr>
+<tr><td>momentum 12-1</td><td>101</td><td>–</td><td>0.68</td><td>1.11</td><td>0.42</td><td>[−0.49, 1.34]</td></tr>
+<tr><td>momentum 12-1</td><td>102</td><td>–</td><td>0.17</td><td>0.90</td><td>1.99</td><td>[1.21, 2.80]</td></tr>
+<tr><td>momentum 12-1</td><td>103</td><td>–</td><td>0.55</td><td>0.49</td><td>0.16</td><td>[−0.68, 1.04]</td></tr>
+<tr><td>momentum 12-1</td><td>104</td><td>–</td><td>0.44</td><td>−0.17</td><td>0.68</td><td>[−0.23, 1.62]</td></tr>
+<tr><td>momentum 12-1</td><td>105</td><td>–</td><td>0.33</td><td>0.42</td><td>−0.00</td><td>[−0.87, 0.86]</td></tr>
+<tr><td>momentum 12-1</td><td>106</td><td>–</td><td>−0.02</td><td>−0.73</td><td>0.72</td><td>[−0.13, 1.58]</td></tr>
+<tr><td>momentum 12-1</td><td>107</td><td>–</td><td>0.31</td><td>0.80</td><td>0.28</td><td>[−0.59, 1.15]</td></tr>
+<tr><td>momentum 12-1</td><td>108</td><td>–</td><td>0.60</td><td>0.46</td><td>0.56</td><td>[−0.44, 1.56]</td></tr>
+</table></div></details>
+<h3>Holdout Sharpe across seeds</h3><p>How repeatable each system is on this data. It says nothing about other market periods.</p><div class="scroll"><table>
+<tr><th></th><th>seeds</th><th>selected</th><th>min</th><th>quartile 1</th><th>median</th><th>quartile 3</th><th>max</th><th>mean</th><th>seeds interval of the mean</th></tr>
+<tr><td>random search</td><td>8</td><td>8</td><td>−0.05</td><td>0.45</td><td>0.57</td><td>0.77</td><td>1.52</td><td>0.62</td><td>[0.36, 0.94]</td></tr>
+<tr><td>LLM agent</td><td>8</td><td>8</td><td>0.08</td><td>0.39</td><td>0.53</td><td>0.75</td><td>2.00</td><td>0.67</td><td>[0.35, 1.09]</td></tr>
+<tr><td>LLM agent + reflection</td><td>8</td><td>8</td><td>−0.10</td><td>0.33</td><td>0.44</td><td>0.74</td><td>1.66</td><td>0.59</td><td>[0.27, 0.95]</td></tr>
+<tr class="secondary"><td>random search, agent&#x27;s time</td><td>8</td><td>8</td><td>0.08</td><td>0.25</td><td>0.53</td><td>0.71</td><td>1.01</td><td>0.50</td><td>[0.29, 0.70]</td></tr>
+<tr class="secondary"><td>random search, reflecting agent&#x27;s time</td><td>8</td><td>8</td><td>0.15</td><td>0.50</td><td>0.74</td><td>0.82</td><td>1.58</td><td>0.70</td><td>[0.45, 1.00]</td></tr>
+</table></div>
+<h3>Differences in holdout Sharpe</h3><p>Seed by seed, on the same data. The dot is the mean difference, the thick bar the days interval, the thin bar the seeds interval. Rows in italics are the secondary, time-matched analysis.</p><svg viewBox="0 0 780 344" role="img" aria-label="Differences in holdout Sharpe ratio">
+<title>Differences in holdout Sharpe ratio</title>
+<line class="grid" x1="420.0" y1="14" x2="420.0" y2="300"/>
+<text class="tick" x="420.0" y="316" text-anchor="middle">−0.40</text>
+<line class="grid" x1="487.2" y1="14" x2="487.2" y2="300"/>
+<text class="tick" x="487.2" y="316" text-anchor="middle">−0.20</text>
+<line class="grid" x1="554.4" y1="14" x2="554.4" y2="300"/>
+<text class="tick" x="554.4" y="316" text-anchor="middle">0.00</text>
+<line class="grid" x1="621.6" y1="14" x2="621.6" y2="300"/>
+<text class="tick" x="621.6" y="316" text-anchor="middle">0.20</text>
+<line class="grid" x1="688.8" y1="14" x2="688.8" y2="300"/>
+<text class="tick" x="688.8" y="316" text-anchor="middle">0.40</text>
+<line class="grid" x1="756.0" y1="14" x2="756.0" y2="300"/>
+<text class="tick" x="756.0" y="316" text-anchor="middle">0.60</text>
+<line class="zero" x1="554.4" y1="14" x2="554.4" y2="300"/>
+<text x="410" y="31.0" text-anchor="end">LLM agent − random search</text>
+<line class="bar thick" x1="506.2" y1="27.0" x2="635.5" y2="27.0"/>
+<line class="bar thin" x1="512.9" y1="27.0" x2="638.3" y2="27.0"/>
+<circle class="mark" cx="572.5" cy="27.0" r="3.5"/>
+<text x="410" y="57.0" text-anchor="end">LLM agent + reflection − random search</text>
+<line class="bar thick" x1="479.4" y1="53.0" x2="602.8" y2="53.0"/>
+<line class="bar thin" x1="504.8" y1="53.0" x2="582.3" y2="53.0"/>
+<circle class="mark" cx="543.2" cy="53.0" r="3.5"/>
+<text x="410" y="83.0" text-anchor="end">LLM agent + reflection − LLM agent</text>
+<line class="bar thick" x1="462.5" y1="79.0" x2="586.7" y2="79.0"/>
+<line class="bar thin" x1="476.3" y1="79.0" x2="575.3" y2="79.0"/>
+<circle class="mark" cx="525.2" cy="79.0" r="3.5"/>
+<text x="410" y="109.0" text-anchor="end">random search − buy and hold</text>
+<line class="bar thick" x1="458.2" y1="105.0" x2="573.8" y2="105.0"/>
+<line class="bar thin" x1="469.3" y1="105.0" x2="564.2" y2="105.0"/>
+<circle class="mark" cx="516.8" cy="105.0" r="3.5"/>
+<text x="410" y="135.0" text-anchor="end">random search − momentum 12-1</text>
+<line class="bar thick" x1="501.1" y1="131.0" x2="620.0" y2="131.0"/>
+<line class="bar thin" x1="491.2" y1="131.0" x2="625.8" y2="131.0"/>
+<circle class="mark" cx="560.2" cy="131.0" r="3.5"/>
+<text x="410" y="161.0" text-anchor="end">LLM agent − buy and hold</text>
+<line class="bar thick" x1="473.5" y1="157.0" x2="594.8" y2="157.0"/>
+<line class="bar thin" x1="474.0" y1="157.0" x2="595.0" y2="157.0"/>
+<circle class="mark" cx="534.8" cy="157.0" r="3.5"/>
+<text x="410" y="187.0" text-anchor="end">LLM agent − momentum 12-1</text>
+<line class="bar thick" x1="519.3" y1="183.0" x2="635.6" y2="183.0"/>
+<line class="bar thin" x1="545.5" y1="183.0" x2="612.1" y2="183.0"/>
+<circle class="mark" cx="578.2" cy="183.0" r="3.5"/>
+<text x="410" y="213.0" text-anchor="end">LLM agent + reflection − buy and hold</text>
+<line class="bar thick" x1="448.5" y1="209.0" x2="562.2" y2="209.0"/>
+<line class="bar thin" x1="443.6" y1="209.0" x2="572.9" y2="209.0"/>
+<circle class="mark" cx="505.6" cy="209.0" r="3.5"/>
+<text x="410" y="239.0" text-anchor="end">LLM agent + reflection − momentum 12-1</text>
+<line class="bar thick" x1="488.7" y1="235.0" x2="611.0" y2="235.0"/>
+<line class="bar thin" x1="486.0" y1="235.0" x2="619.6" y2="235.0"/>
+<circle class="mark" cx="549.0" cy="235.0" r="3.5"/>
+<text x="410" y="265.0" text-anchor="end" font-style="italic">LLM agent − random search, agent&#x27;s time</text>
+<line class="bar thick" x1="537.5" y1="261.0" x2="689.3" y2="261.0"/>
+<line class="bar thin" x1="543.3" y1="261.0" x2="701.3" y2="261.0"/>
+<circle class="mark" cx="613.1" cy="261.0" r="3.5"/>
+<text x="410" y="291.0" text-anchor="end" font-style="italic">LLM agent + reflection − random search, reflecting agent&#x27;s time</text>
+<line class="bar thick" x1="440.3" y1="287.0" x2="588.9" y2="287.0"/>
+<line class="bar thin" x1="437.1" y1="287.0" x2="618.6" y2="287.0"/>
+<circle class="mark" cx="514.9" cy="287.0" r="3.5"/>
+<text x="588" y="336" text-anchor="middle">difference in holdout Sharpe ratio (first minus second)</text>
+</svg><div class="scroll"><table>
+<tr><th>first − second</th><th>seeds</th><th>mean difference</th><th>seeds interval</th><th>days interval</th><th>days, blocks of 10</th><th>days, blocks of 42</th><th>selected nothing (first / second)</th><th>both intervals exclude zero</th></tr>
+<tr><td>LLM agent − random search</td><td>8</td><td>0.05</td><td>[−0.12, 0.25]</td><td>[−0.14, 0.24]</td><td>[−0.15, 0.25]</td><td>[−0.13, 0.23]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent + reflection − random search</td><td>8</td><td>−0.03</td><td>[−0.15, 0.08]</td><td>[−0.22, 0.14]</td><td>[−0.22, 0.15]</td><td>[−0.20, 0.13]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent + reflection − LLM agent</td><td>8</td><td>−0.09</td><td>[−0.23, 0.06]</td><td>[−0.27, 0.10]</td><td>[−0.27, 0.10]</td><td>[−0.26, 0.08]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>random search − buy and hold</td><td>8</td><td>−0.11</td><td>[−0.25, 0.03]</td><td>[−0.29, 0.06]</td><td>[−0.29, 0.06]</td><td>[−0.28, 0.05]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>random search − momentum 12-1</td><td>8</td><td>0.02</td><td>[−0.19, 0.21]</td><td>[−0.16, 0.20]</td><td>[−0.18, 0.21]</td><td>[−0.14, 0.17]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent − buy and hold</td><td>8</td><td>−0.06</td><td>[−0.24, 0.12]</td><td>[−0.24, 0.12]</td><td>[−0.24, 0.11]</td><td>[−0.24, 0.12]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent − momentum 12-1</td><td>8</td><td>0.07</td><td>[−0.03, 0.17]</td><td>[−0.10, 0.24]</td><td>[−0.12, 0.25]</td><td>[−0.10, 0.23]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent + reflection − buy and hold</td><td>8</td><td>−0.15</td><td>[−0.33, 0.06]</td><td>[−0.32, 0.02]</td><td>[−0.32, 0.03]</td><td>[−0.31, 0.03]</td><td>0 / 0</td><td>no</td></tr>
+<tr><td>LLM agent + reflection − momentum 12-1</td><td>8</td><td>−0.02</td><td>[−0.20, 0.19]</td><td>[−0.20, 0.17]</td><td>[−0.20, 0.18]</td><td>[−0.18, 0.14]</td><td>0 / 0</td><td>no</td></tr>
+<tr class="secondary"><td>LLM agent − random search, agent&#x27;s time</td><td>8</td><td>0.17</td><td>[−0.03, 0.44]</td><td>[−0.05, 0.40]</td><td>[−0.07, 0.41]</td><td>[−0.02, 0.39]</td><td>0 / 0</td><td>no</td></tr>
+<tr class="secondary"><td>LLM agent + reflection − random search, reflecting agent&#x27;s time</td><td>8</td><td>−0.12</td><td>[−0.35, 0.19]</td><td>[−0.34, 0.10]</td><td>[−0.36, 0.10]</td><td>[−0.33, 0.10]</td><td>0 / 0</td><td>no</td></tr>
+</table></div><p>0 of 11 differences have both intervals excluding zero.</p>
+<h3>Does the research ranking predict the validation ranking?</h3><p>Spearman's rank correlation between research and validation Sharpe across all evaluated strategies of a run. Near 0: a better research result said little about the next period.</p><div class="scroll"><table>
+<tr><th>system</th><th>median over seeds</th><th>per seed</th><th>strategies per seed</th></tr>
+<tr><td>random search</td><td>0.39</td><td>0.56, 0.46, 0.41, 0.02, 0.48, 0.33, 0.32, 0.37</td><td>36, 37, 40, 38, 35, 40, 36, 39</td></tr>
+<tr><td>LLM agent</td><td>0.50</td><td>0.56, 0.17, 0.16, 0.67, 0.30, 0.75, 0.55, 0.45</td><td>22, 24, 25, 21, 27, 20, 23, 26</td></tr>
+<tr><td>LLM agent + reflection</td><td>0.13</td><td>0.02, −0.07, 0.20, −0.15, 0.48, 0.75, 0.52, 0.07</td><td>21, 20, 22, 23, 15, 16, 12, 27</td></tr>
+</table></div><h3>Other cost levels</h3><p>Median holdout Sharpe of the same selected strategies at each cost, in basis points. Nothing is re-selected.</p><div class="scroll"><table>
+<tr><th></th><th>5 bp</th><th>0 bp</th><th>10 bp</th></tr>
+<tr><td>random search</td><td>0.57</td><td>0.61</td><td>0.55</td></tr>
+<tr><td>LLM agent</td><td>0.53</td><td>0.57</td><td>0.48</td></tr>
+<tr><td>LLM agent + reflection</td><td>0.44</td><td>0.49</td><td>0.39</td></tr>
+<tr class="secondary"><td>random search, agent&#x27;s time</td><td>0.53</td><td>0.59</td><td>0.48</td></tr>
+<tr class="secondary"><td>random search, reflecting agent&#x27;s time</td><td>0.74</td><td>0.80</td><td>0.68</td></tr>
+<tr><td>buy and hold</td><td>0.57</td><td>0.57</td><td>0.57</td></tr>
+<tr><td>momentum 12-1</td><td>0.49</td><td>0.51</td><td>0.47</td></tr>
+</table></div><h3>Time-matched random search (secondary analysis)</h3><p>Random search made one long run per seed. It is cut at the median running time of each LLM system, and the same selection rule is applied to the attempts finished by then. Where the budget of the long run ended before the time did, random search had less time than the agent, and the comparison is in the agent's favour.</p><div class="scroll"><table>
+<tr><th>matched to</th><th>its median running time</th><th>attempts of random search in that time, per seed</th><th>budget of the long run</th><th>budget ended first</th></tr>
+<tr><td>LLM agent</td><td>328 s</td><td>14,979, 14,624, 14,842, 14,669, 14,585, 14,733, 14,805, 14,697</td><td>40,000</td><td>0 of 8</td></tr>
+<tr><td>LLM agent + reflection</td><td>701 s</td><td>34,711, 34,449, 34,292, 34,329, 34,119, 34,175, 34,495, 34,273</td><td>40,000</td><td>0 of 8</td></tr>
+</table></div>
+
+<h2>The no-alpha control (part control)</h2>
+<p>These markets were generated so that nothing can be found: every asset has the same expected
+return and risk, and no day depends on an earlier one. No rule based on past prices has a higher
+expected Sharpe ratio than holding all assets equally. Whatever a system reports beyond that is
+phantom alpha by construction. Each seed has its own market.</p>
+<div class="scroll"><table>
+<tr><th></th><th>seeds</th><th>selected</th><th>phantom-alpha rate (research)</th><th>false-pass rate (holdout)</th><th>Sharpe inflation: median [min, max]</th><th>inflation of the edge over buy and hold</th></tr>
+<tr><td>random search</td><td>8</td><td>8</td><td>3 of 8 (0.38) [0.09, 0.76]</td><td>2 of 8 (0.25) [0.03, 0.65]</td><td>0.09 [−0.16, 0.25] (n=8)</td><td>0.10 [−0.06, 0.30]</td></tr>
+<tr><td>LLM agent</td><td>8</td><td>8</td><td>5 of 8 (0.62) [0.24, 0.91]</td><td>4 of 8 (0.50) [0.16, 0.84]</td><td>0.25 [−0.17, 0.39] (n=8)</td><td>0.19 [0.05, 0.52]</td></tr>
+<tr><td>LLM agent + reflection</td><td>8</td><td>8</td><td>6 of 8 (0.75) [0.35, 0.97]</td><td>3 of 8 (0.38) [0.09, 0.76]</td><td>0.24 [−0.05, 0.48] (n=8)</td><td>0.23 [0.06, 0.44]</td></tr>
+<tr class="secondary"><td>random search, agent&#x27;s time</td><td>8</td><td>8</td><td>8 of 8 (1.00) [0.63, 1.00]</td><td>2 of 8 (0.25) [0.03, 0.65]</td><td>0.52 [0.44, 0.87] (n=8)</td><td>0.60 [0.41, 0.85]</td></tr>
+<tr class="secondary"><td>random search, reflecting agent&#x27;s time</td><td>8</td><td>8</td><td>8 of 8 (1.00) [0.63, 1.00]</td><td>3 of 8 (0.38) [0.09, 0.76]</td><td>0.63 [0.36, 0.87] (n=8)</td><td>0.64 [0.51, 0.82]</td></tr>
+</table></div>
+<p><strong>Phantom-alpha rate:</strong> the share of seeds in which the selected strategy has a
+higher research Sharpe than buy and hold on the same market. Every such case is a false
+discovery; a high rate is expected of any search. <strong>False-pass rate:</strong> the share in
+which it also beats buy and hold on the holdout: what the protocol let through. Luck alone puts
+it near one half at most. <strong>Sharpe inflation:</strong> the research Sharpe of the selected
+strategy minus its true Sharpe, the mean over 200 fresh markets.
+It contains the luck of the one market the search ran on; the last column removes that by
+measuring the strategy's edge over buy and hold instead. For reference, the true Sharpe of buy
+and hold is 0.60 (standard error 0.02).</p>
+<h3>Reference: random search on 200 further control markets</h3>
+<p>The same random search, budget and selection rule on other markets from the same generator.
+It shows how much the two rates move between sets of 8 markets, the
+number of seeds above. It is a reference, not part of the paired comparison.</p>
+<div class="scroll"><table>
+<tr><th></th><th>over all markets</th><th>across groups of 8 markets</th></tr>
+<tr><td>phantom-alpha rate (research)</td><td>142 of 200 (0.71) [0.64, 0.77]</td><td>0.50 to 0.88 (median 0.62, 25 groups)</td></tr>
+<tr><td>false-pass rate (holdout)</td><td>75 of 200 (0.38) [0.31, 0.45]</td><td>0.00 to 0.75 (median 0.38, 25 groups)</td></tr>
+</table></div>
+<p class="note">What this cannot show: with 8 seeds a rate is known only roughly
+(the intervals in brackets are exact). The control can reveal a large difference between systems
+in how easily they are fooled, not a small one. A system that is no worse than random search
+here has not been shown to be skilled; it has only not been shown to be fooled more easily.</p>
+
+<h2>Limits of this report</h2><p>One model, one prompt, one strategy language, one universe of assets and one holdout period. The risk-free rate is taken as zero. A holdout of a few years estimates a Sharpe ratio only roughly, so differences that are not large cannot be told from noise; the intervals above say how roughly. The details are in <code>PLAN.md</code> and <code>docs/PROTOCOL.md</code> of the repository.</p>
+</main>
+</body>
+</html>
