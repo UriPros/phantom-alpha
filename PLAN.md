@@ -1128,6 +1128,9 @@ and one control run, both under the same freeze.
   whole pipeline with the real model on development markets. **Stop point
   (set by Oriol on 2026-11-13): the final run is not started until he has
   seen the configuration and the freeze checklist** (PROGRESS.md).
+- **Done (2026-11-17):** the final run `benchmark-v1` (market and control
+  parts under one freeze) completed on Oriol's go; `results/` is committed
+  and the README holds its results as produced.
 
 ### M10 — Independent review
 A fresh read of the whole repository against this plan and CLAUDE.md. Problems

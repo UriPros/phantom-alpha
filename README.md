@@ -1,5 +1,12 @@
 # Phantom Alpha
 
+> **Result of the final run (benchmark-v1, 2026-11-17).** On ten real ETFs,
+> scored once on 2021–2025, neither LLM agent could be told apart from random
+> search given the same 40 attempts, and no system that searched beat simply
+> buying and holding. On synthetic markets where there was nothing to find,
+> the agents "found" an edge about as often as random search did.
+> [Full report](results/benchmark-v1/report.html) · [numbers below](#results)
+
 Do local LLM agents doing quantitative research find real alpha, or phantom
 alpha: strategies that look good on the data they were tuned on and decay
 afterwards?
@@ -12,25 +19,150 @@ Phantom Alpha is the measuring instrument for that question: a leakage-free
 daily backtesting engine, a bounded strategy language shared by every system,
 and a frozen benchmark protocol. It runs on one laptop, with free data and a
 local model, at zero running cost. **It is built to test whether the AI wins,
-not to make it win.** "No detectable difference" is a valid result and would
-be reported as it is.
+not to make it win.** "No detectable difference" is a valid result and is
+reported as it is.
 
 ## Status
 
-**Built and tested; the final run has not been made. There are no results
-yet.** Everything up to the final run exists: engine, strategy language,
-random search, the LLM agent with and without reflection, the four-stage
-protocol, the statistics and the report. What is implemented, tested and
-verified today is in [PROGRESS.md](PROGRESS.md).
+**The one final run has been made, and its results are below.** Engine,
+strategy language, random search, the LLM agent with and without reflection,
+the four-stage protocol, the statistics and the report are built and tested.
+What is left is an independent review of the whole repository. What is
+implemented, tested and verified is in [PROGRESS.md](PROGRESS.md).
 
 ## Results
 
-None yet. This section will hold the numbers of the one final run exactly as
-they come out, favourable or not, together with the control run.
+The final run `benchmark-v1`, exactly as produced, favourable or not. Every
+number comes from [`results/benchmark-v1/report.json`](results/benchmark-v1/report.json);
+the page with the charts is [`results/benchmark-v1/report.html`](results/benchmark-v1/report.html)
+(download it and open it in a browser; it needs no network).
 
-What exists so far are observations from single exploratory runs on synthetic
-data, written down in [docs/FINDINGS.md](docs/FINDINGS.md). They are not
-results of the benchmark.
+| | |
+|---|---|
+| Question | Same search space, data, costs and number of attempts: does a local LLM agent find strategies that hold up out of sample better than random search? |
+| Systems | random search; LLM agent; LLM agent with reflection; baselines buy and hold and 12-1 momentum |
+| Model | `qwen3.5:9b-q4_K_M` (digest `56671c2ab938…`), Ollama 0.40.16, temperature 0.7, thinking off, prompt version 2 |
+| Budget | 40 attempts per run, 8 seeds (101–108), 5 bp costs |
+| Market part | ten ETFs (`etf10-20261111-a0f9ff85`): research 2005–2016, validation 2017–2020, holdout 2021–2025 |
+| Control part | eight synthetic markets in which no strategy truly beats equal weights, one per seed |
+| Provenance | code commit `d9c4f4b`, freeze `87a7fdb1…`, report made by the same commit; four lines in [`results/holdout_ledger.jsonl`](results/holdout_ledger.jsonl): research on each part, one validation, one holdout. The attempt logs, with every model answer, are in [`results/benchmark-v1/`](results/benchmark-v1/) |
+
+Sharpe ratios are annualised, on the holdout 2021–2025 at 5 bp, unless a
+column says otherwise. A difference is called **distinguishable** only if both
+of its intervals exclude zero ([docs/PROTOCOL.md](docs/PROTOCOL.md), section
+11): the seeds interval resamples the 8 seeds, the days interval resamples
+holdout days in blocks of 21 (95%, 2,000 resamples).
+
+### The two primary comparisons (market part, same budget)
+
+| | Mean difference in holdout Sharpe | Seeds interval | Days interval | Distinguishable |
+|---|---|---|---|---|
+| LLM agent − random search | **+0.167** | [+0.073, +0.274] | [−0.189, +0.561] | **no** |
+| LLM agent with reflection − random search | **+0.032** | [−0.125, +0.218] | [−0.285, +0.383] | **no** |
+
+With blocks of 10 or 42 days the answer is the same. The plain agent was
+ahead of random search on all 8 seeds (by +0.02 to +0.41), which is why its
+seeds interval excludes zero. But the 8 seeds share one market history: the
+seeds interval measures the randomness of the search, the days interval the
+noise of the market, and the days interval (0.75 wide) is more than four
+times the size of the effect.
+
+### From research to validation to holdout (market part, median over seeds)
+
+| | Research | Validation | Holdout |
+|---|---|---|---|
+| Random search | 0.83 | 1.27 | 0.39 |
+| LLM agent | 0.73 | 1.20 | 0.56 |
+| LLM agent with reflection | 0.70 | 0.85 | 0.36 |
+| Random search, the agent's time (≈14,000 attempts) | 1.12 | 1.30 | 0.33 |
+| Random search, the reflecting agent's time (≈34,500 attempts) | 1.15 | 1.27 | 0.19 |
+| Buy and hold | 0.52 | 1.05 | 0.70 |
+| Momentum 12-1 | 0.55 | 0.60 | 0.66 |
+
+Validation (2017–2020) was a good period for everything, buy and hold
+included; the fall comes in the holdout. Every system that searched ended
+below both baselines there, although its strategies had looked better than
+both on research. Mean holdout Sharpe over the seeds: random search 0.35, LLM
+agent 0.52, with reflection 0.38.
+
+Descriptive comparisons on the market part: random search − buy and hold
+−0.35 and agent with reflection − buy and hold −0.32 are distinguishable;
+LLM agent − buy and hold −0.19 is not. Agent with reflection − LLM agent is
+−0.13, seeds [−0.23, −0.03], days [−0.27, +0.0001]: not distinguishable, by a
+hair. The time-matched comparisons, agent − random search with the same time,
+are +0.16 and +0.19, neither distinguishable. The rank correlation between
+research and validation Sharpe across all candidates of a run (median over
+seeds): random search 0.61, LLM agent 0.55, with reflection 0.25.
+
+### The no-alpha control
+
+Eight synthetic markets in which nothing can truly beat buy and hold, so any
+apparent edge is phantom alpha by construction. **Phantom alpha:** the selected
+strategy beat buy and hold on research. **False pass:** it also beat buy and
+hold on the holdout. **Sharpe inflation:** research Sharpe minus the
+strategy's true Sharpe, measured on 200 fresh markets. **Edge inflation:**
+the same for its edge over buy and hold.
+
+| | Phantom alpha | False pass | Sharpe inflation, median (range) | Edge inflation, median (range) |
+|---|---|---|---|---|
+| Random search | 3 of 8 (9–76%) | 2 of 8 | 0.09 (−0.16 to 0.25) | 0.10 (−0.06 to 0.30) |
+| LLM agent | 5 of 8 (24–91%) | 4 of 8 | 0.25 (−0.17 to 0.39) | 0.19 (0.05 to 0.52) |
+| LLM agent with reflection | 6 of 8 (35–97%) | 3 of 8 | 0.24 (−0.05 to 0.48) | 0.23 (0.06 to 0.44) |
+| Random search, the agent's time | 8 of 8 | 2 of 8 | 0.52 (0.44 to 0.87) | 0.60 (0.41 to 0.85) |
+| Random search, the reflecting agent's time | 8 of 8 | 3 of 8 | 0.63 (0.36 to 0.87) | 0.64 (0.51 to 0.82) |
+| Reference: random search on 200 more markets | 142 of 200, 71% (64–77%) | 75 of 200, 38% | | |
+
+In groups of 8 markets the reference's phantom-alpha rate ran from 50% to
+88%. The benchmark's own random search, at 3 of 8, is below every one of
+those groups: at the reference rate a result this low or lower has a chance
+of about 5% (binomial, computed for this README, not in the report). None of the eleven comparisons of holdout Sharpe on the control part is
+distinguishable (LLM agent − random search +0.05, with reflection −0.03).
+
+### Invalid and duplicate attempts (of 320 per system and part)
+
+| | Evaluated | Invalid | Duplicate |
+|---|---|---|---|
+| Market: random search | 317 | 0 | 3 (0.9%) |
+| Market: LLM agent | 191 | 23 (7.2%) | 106 (33%) |
+| Market: LLM agent with reflection | 152 | 68 (21%) | 100 (31%) |
+| Control: random search | 315 | 0 | 5 (1.6%) |
+| Control: LLM agent | 190 | 29 (9.1%) | 101 (32%) |
+| Control: LLM agent with reflection | 157 | 38 (11.9%) | 125 (39%) |
+
+Duplicates are strategies already tried, either written the same way or
+behaving the same on research. No model call failed and no evaluation failed.
+Median running time per run: LLM agent 307 s, with reflection 697 s; the long
+random run (40,000 attempts) 796 s, so it outlasted both agents.
+
+### What the data supports
+
+- On this market, **neither LLM system can be told apart from random search
+  with the same budget.** The plain agent's estimate is in its favour
+  (+0.17), but well inside the market's noise.
+- **No system that searched beat buy and hold on the holdout**; every
+  estimate is negative, two of them distinguishable.
+- **The agents produce phantom alpha at about the rate blind search does:** on
+  markets with nothing to find, 5 and 6 of 8 of their selections looked
+  better than buy and hold on research, against 71% for random search over
+  200 markets.
+- **More search meant more overfitting.** The longer random searches had the
+  highest research Sharpe, the largest inflation and the lowest holdout
+  Sharpe.
+- **Reflection made the agent's output worse as a search process:** three
+  times the invalid strategies of the plain agent on the market (21% against
+  7%) and a weaker link between research and validation rankings.
+
+### What the data does not support
+
+- That the LLM agent beats random search, or that it is worse.
+- That reflection lowers holdout performance: the difference is borderline and
+  descriptive only.
+- That the agents overfit more than random search with the same budget: their
+  inflation medians are higher, but there is no interval, the ranges overlap,
+  and there are 8 seeds.
+- Anything about the model's prior knowledge of 2021–2025: there is no win on
+  the market part for it to explain, and the control shows no edge either.
+- Anything beyond this model, prompt, language and universe (see below).
 
 ## Why the answer can be trusted, whichever it is
 
@@ -229,4 +361,6 @@ and the tests were then themselves tested by planting bugs one at a time.
 - [docs/PROTOCOL.md](docs/PROTOCOL.md): the four stages and what the code refuses
 - [docs/DSL.md](docs/DSL.md): the strategy language every system must use
 - [docs/DATA.md](docs/DATA.md), [docs/METRICS.md](docs/METRICS.md): the data and the metrics
-- [docs/FINDINGS.md](docs/FINDINGS.md): observations made while building it
+- [docs/FINDINGS.md](docs/FINDINGS.md): observations made while building it,
+  on synthetic data; they are not results of the benchmark
+- [results/](results/): the holdout ledger and the archive and report of benchmark-v1
