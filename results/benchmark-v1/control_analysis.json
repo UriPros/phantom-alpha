@@ -1,0 +1,2863 @@
+{
+ "freeze_sha256": "87a7fdb1fa6fc55a4730dea10cac43723688937b3dd7459c0aa78e2c244f5d99",
+ "part": "control",
+ "cost_bps": "5",
+ "true_sharpe": {
+  "paths": 200,
+  "first_seed": 5000001,
+  "scored_rows": [
+   273,
+   3021
+  ],
+  "buy_and_hold": {
+   "mean": 0.5955567113452286,
+   "standard_error": 0.020864267736863094,
+   "paths": 200,
+   "defined": 200
+  },
+  "strategies": {
+   "ecb32870ced1e16669ca8399fa819902d5a33d66c1c1503adff0f5c888a1c88a": {
+    "mean": 0.4997822766908774,
+    "standard_error": 0.021741086273478274,
+    "paths": 200,
+    "defined": 200
+   },
+   "a4fa79f5067be36cf1eb0bebba74875862736336a4a5b2918e185ceb816b85da": {
+    "mean": 0.5100856165118234,
+    "standard_error": 0.02071901397769565,
+    "paths": 200,
+    "defined": 200
+   },
+   "a033a8c7ff568c87f6b03b38b85db49ccb265e035c726d193fdf640663935f2e": {
+    "mean": 0.4759537652222823,
+    "standard_error": 0.01978390320594403,
+    "paths": 200,
+    "defined": 200
+   },
+   "e45a5641fa2372b9af864556f2089f3b2760b718493b171154e5bc448a5c3312": {
+    "mean": 0.3104147573051355,
+    "standard_error": 0.021375390515364405,
+    "paths": 200,
+    "defined": 200
+   },
+   "f028310a54f5ade36f02ce72404e4e84f775a0fe26412e009de7b366c0735bd2": {
+    "mean": 0.30867370890191304,
+    "standard_error": 0.021441477491541298,
+    "paths": 200,
+    "defined": 200
+   },
+   "428a02d802c68f878e73234249f7c6eb1901b7875c8f21e788232afd29c00831": {
+    "mean": 0.4968331067830214,
+    "standard_error": 0.02001893875439546,
+    "paths": 200,
+    "defined": 200
+   },
+   "3bbcc4d7ac2f5fb1c0ff6b80ff002d1e4fdd446beda9a56de8a64432f65992e7": {
+    "mean": 0.5097606867600709,
+    "standard_error": 0.020491757857152862,
+    "paths": 200,
+    "defined": 200
+   },
+   "76cec0f92790d39f95f595f9e65f18c9b551daa1a22e17e87f08cfd08432ba58": {
+    "mean": 0.4911455106297229,
+    "standard_error": 0.020169651509239994,
+    "paths": 200,
+    "defined": 200
+   },
+   "b16b9925f1cd5073c6d18d87cecad6141fdfe3f5a9cc896040e3c654b0b46a8d": {
+    "mean": 0.28251398570918357,
+    "standard_error": 0.020841480725109093,
+    "paths": 200,
+    "defined": 200
+   },
+   "3574805ab4f443ccca8d873663ac92a3ed9fe60e7906d704cc3c907163153c3e": {
+    "mean": 0.4438140435586,
+    "standard_error": 0.019998631028396635,
+    "paths": 200,
+    "defined": 200
+   },
+   "6512fbbf724e403027f4e2b8f6d37680037179e77e52fb6232e4a24222134eea": {
+    "mean": 0.5072801341460536,
+    "standard_error": 0.02140654471172626,
+    "paths": 200,
+    "defined": 200
+   },
+   "d42d8318bb6963e3db065fdbe5af7741e7b369d6c7e12a4cafd451475aab0233": {
+    "mean": 0.45266577997192564,
+    "standard_error": 0.02046755867069678,
+    "paths": 200,
+    "defined": 200
+   },
+   "05c3f98dabf63e91e0d40a9f227e1e9392a5ea0a51025097ad7cdaae51d09e1c": {
+    "mean": 0.450970387242881,
+    "standard_error": 0.019741872371582286,
+    "paths": 200,
+    "defined": 200
+   },
+   "955cd66c7720941fd517e24a8f5213f25f765d8b3d650f65c8d5b67d938513e7": {
+    "mean": 0.3695103782110006,
+    "standard_error": 0.020754282405305555,
+    "paths": 200,
+    "defined": 200
+   },
+   "27fc4ba0eee386b93ec9bc62480a12cf502ad85b8ef61a665cec6d26c34eb9f4": {
+    "mean": 0.3711479096169709,
+    "standard_error": 0.02091127120507046,
+    "paths": 200,
+    "defined": 200
+   },
+   "491842fb22e243d3b79a8af8f37611002b6737ca2e2a3894ce9120b5aaefef40": {
+    "mean": 0.4077352472230883,
+    "standard_error": 0.02144247949633006,
+    "paths": 200,
+    "defined": 200
+   },
+   "49e9e65813c8dc5873d3db6ff83402359e7cf6c91c2a676723f2dcfb3dcf5407": {
+    "mean": 0.4734228508991165,
+    "standard_error": 0.020396803273521124,
+    "paths": 200,
+    "defined": 200
+   },
+   "6bfc9bf1b637fbf5d75f9097c0b8000ff85ede19290cd49d0e4c41ba4b8428a0": {
+    "mean": 0.4896013129567373,
+    "standard_error": 0.02104540649483479,
+    "paths": 200,
+    "defined": 200
+   },
+   "ebd3230c669f5c145712d37650f78a47ff92b1469ae13ded3ca1c9dc8acdca2d": {
+    "mean": 0.3770421457470281,
+    "standard_error": 0.022125240541837385,
+    "paths": 200,
+    "defined": 200
+   },
+   "f9edfd25a4cf93edd39684bbaa6b489e858180329da3f5b5c57216f0f0e8b45d": {
+    "mean": 0.46008029527122213,
+    "standard_error": 0.02106444429875313,
+    "paths": 200,
+    "defined": 200
+   },
+   "ef3244f2d0d8c6ca295233e8945c74a2cb05c1cf87e171d9b35bc882efd1cf5b": {
+    "mean": 0.46760286458900646,
+    "standard_error": 0.0223104663966587,
+    "paths": 200,
+    "defined": 200
+   },
+   "bcdc43d6efa941a1f48130c719a30d39a32a938c71d9d96a3645cb66ce94bcaf": {
+    "mean": 0.46642909398272336,
+    "standard_error": 0.018997397201795035,
+    "paths": 200,
+    "defined": 200
+   },
+   "c28f466d5902a541edd4c82616ac7f35f6025d6129523759ee4ac99001b35939": {
+    "mean": 0.2861497562984026,
+    "standard_error": 0.02230837876980032,
+    "paths": 200,
+    "defined": 200
+   },
+   "867675d633faa164add98e99cf724746f2fc3f2f0e2de803e4fa4c251ea04c19": {
+    "mean": 0.3034652394178597,
+    "standard_error": 0.020324973169999636,
+    "paths": 200,
+    "defined": 200
+   },
+   "587c7f93d33483cfafa2b1cae0dc5af91d14e97c7a45c746cd08365c2d47fadf": {
+    "mean": 0.470739636067951,
+    "standard_error": 0.021411062448571043,
+    "paths": 200,
+    "defined": 200
+   },
+   "11db2eb33e47a391ae5ad10fbaab9ace19a2bdb3ed26d66fbdaa0cec9d972d5c": {
+    "mean": 0.43137545639585734,
+    "standard_error": 0.02233904489530909,
+    "paths": 200,
+    "defined": 200
+   },
+   "b06115e1060a061b3d2f87f338ad9ad2d11aacb78baa063ba545452c6f27db0f": {
+    "mean": 0.4408453493667877,
+    "standard_error": 0.02146071140491019,
+    "paths": 200,
+    "defined": 200
+   },
+   "11164a512bfd4afe4d999ebfec47e13fbe93caa5adb10aeb125109aba0fcb807": {
+    "mean": 0.34848815246554904,
+    "standard_error": 0.022395451453024757,
+    "paths": 200,
+    "defined": 200
+   },
+   "b62e66f344ef1884e54bf780c16d0ec6dc56e83c175a52a37dc0df8b03565a94": {
+    "mean": 0.3437454771463204,
+    "standard_error": 0.022796919843972672,
+    "paths": 200,
+    "defined": 200
+   },
+   "b1717ceff88addb2baabaf53ff8364285f70e74f9772ff21361329b04102fe13": {
+    "mean": 0.5963359405887783,
+    "standard_error": 0.021105533642739812,
+    "paths": 200,
+    "defined": 200
+   },
+   "5f4b5f436c7c7d8015febe04c443cde33852dddd9714c893d2bf11922e4b89ba": {
+    "mean": 0.49073886278219253,
+    "standard_error": 0.020492948832430413,
+    "paths": 200,
+    "defined": 200
+   },
+   "aaaccdcb4f85a4668ff43fd3fa050e72a0c1776cdb5c36c433a2dec2aa46ff6a": {
+    "mean": 0.45542449912087696,
+    "standard_error": 0.019808441686325208,
+    "paths": 200,
+    "defined": 200
+   },
+   "0467892230f51faf86da79ada910c41825f16f76b5606ed4dac1ce62e4289eb7": {
+    "mean": 0.4302443356478709,
+    "standard_error": 0.02237130358265577,
+    "paths": 200,
+    "defined": 200
+   },
+   "72ce70c3006699158d4215809b075d2a9b644872b9b64eda050356e6da08b554": {
+    "mean": 0.4623710422017507,
+    "standard_error": 0.020728851379163915,
+    "paths": 200,
+    "defined": 200
+   },
+   "544a4fb56cd05bf2f4c32ce17bbccf035f799b1b2a7831c4eafba5c2807ff3a5": {
+    "mean": 0.507529254553816,
+    "standard_error": 0.0208328334937648,
+    "paths": 200,
+    "defined": 200
+   },
+   "2a487616fecd1e285cca128de8e9b6acb0acfee5e76ddd527c7abce11599c341": {
+    "mean": 0.5021757117596938,
+    "standard_error": 0.02013329443366354,
+    "paths": 200,
+    "defined": 200
+   },
+   "02348aa36d3d354c2cb960f1b690419676f5eab53c9eb118ab7822c692609e6f": {
+    "mean": 0.4379187587584512,
+    "standard_error": 0.020228512926199354,
+    "paths": 200,
+    "defined": 200
+   },
+   "e65b2d2568dc734eda8fa72cd5def7d12f70b6da14808c84ecdb77129a385b5b": {
+    "mean": 0.4251859421083884,
+    "standard_error": 0.020586200409870054,
+    "paths": 200,
+    "defined": 200
+   },
+   "2f59c920b0c89cf0b75975e3ef226fe494d05bd99a6e36583a5b81f09a83cc70": {
+    "mean": 0.45092991033216484,
+    "standard_error": 0.019999450619334308,
+    "paths": 200,
+    "defined": 200
+   }
+  }
+ },
+ "reference": {
+  "realisations": 200,
+  "first_seed": 6000001,
+  "n_attempts": 40,
+  "freeze_sha256": "e2f2634664435a22a35ba839651624b950b60d91caf71cfe6d1d54e7ea8e7167",
+  "markets": [
+   {
+    "position": 0,
+    "dataset_version": "control-g1s6000001-d0e77c50",
+    "selected": 10,
+    "research": {
+     "selected": 0.70014837420077,
+     "buy_and_hold": 0.6287648843818558
+    },
+    "holdout": {
+     "selected": -0.033752244434951145,
+     "buy_and_hold": -0.1012430588947803
+    }
+   },
+   {
+    "position": 1,
+    "dataset_version": "control-g1s6000002-472ca20e",
+    "selected": 5,
+    "research": {
+     "selected": 0.8718171175016021,
+     "buy_and_hold": 0.6028749139587192
+    },
+    "holdout": {
+     "selected": 0.3494577204495251,
+     "buy_and_hold": 0.5139969355843701
+    }
+   },
+   {
+    "position": 2,
+    "dataset_version": "control-g1s6000003-c57abff1",
+    "selected": 11,
+    "research": {
+     "selected": 1.1517759221310082,
+     "buy_and_hold": 1.1707564032218336
+    },
+    "holdout": {
+     "selected": 0.6549211021818735,
+     "buy_and_hold": 1.0517367601758965
+    }
+   },
+   {
+    "position": 3,
+    "dataset_version": "control-g1s6000004-d4a416de",
+    "selected": 37,
+    "research": {
+     "selected": 0.6822209482259721,
+     "buy_and_hold": 0.5698716986130726
+    },
+    "holdout": {
+     "selected": 0.5432970977353847,
+     "buy_and_hold": 0.6973419222599047
+    }
+   },
+   {
+    "position": 4,
+    "dataset_version": "control-g1s6000005-c0bb2d0a",
+    "selected": 18,
+    "research": {
+     "selected": 0.21250071279741622,
+     "buy_and_hold": 0.17349770602447548
+    },
+    "holdout": {
+     "selected": 1.4340535178776843,
+     "buy_and_hold": 1.467495386691554
+    }
+   },
+   {
+    "position": 5,
+    "dataset_version": "control-g1s6000006-1d588e1c",
+    "selected": 20,
+    "research": {
+     "selected": 0.18871954973735253,
+     "buy_and_hold": 0.22160021555110326
+    },
+    "holdout": {
+     "selected": 0.768581696602795,
+     "buy_and_hold": 0.8325159548608501
+    }
+   },
+   {
+    "position": 6,
+    "dataset_version": "control-g1s6000007-a5387546",
+    "selected": 21,
+    "research": {
+     "selected": 0.06552650717970278,
+     "buy_and_hold": 0.13925164972738244
+    },
+    "holdout": {
+     "selected": 0.20570992011584077,
+     "buy_and_hold": 0.659476762144861
+    }
+   },
+   {
+    "position": 7,
+    "dataset_version": "control-g1s6000008-6054105f",
+    "selected": 13,
+    "research": {
+     "selected": 0.6700757213369919,
+     "buy_and_hold": 0.4872952118213912
+    },
+    "holdout": {
+     "selected": 0.7931723811604009,
+     "buy_and_hold": 0.7290011425791567
+    }
+   },
+   {
+    "position": 8,
+    "dataset_version": "control-g1s6000009-51b9ae23",
+    "selected": 10,
+    "research": {
+     "selected": 1.2034940532766165,
+     "buy_and_hold": 1.1732487286346267
+    },
+    "holdout": {
+     "selected": 0.5634720559730794,
+     "buy_and_hold": 0.5833033840865591
+    }
+   },
+   {
+    "position": 9,
+    "dataset_version": "control-g1s6000010-39aad2b2",
+    "selected": 21,
+    "research": {
+     "selected": 1.1578503890970044,
+     "buy_and_hold": 1.1227560049013343
+    },
+    "holdout": {
+     "selected": 1.1507153130978602,
+     "buy_and_hold": 1.1136704449808812
+    }
+   },
+   {
+    "position": 10,
+    "dataset_version": "control-g1s6000011-fba5b28f",
+    "selected": 9,
+    "research": {
+     "selected": 0.6269249399480799,
+     "buy_and_hold": 0.7183606321457238
+    },
+    "holdout": {
+     "selected": 0.5527805575251835,
+     "buy_and_hold": 0.9091409727005493
+    }
+   },
+   {
+    "position": 11,
+    "dataset_version": "control-g1s6000012-de89e32d",
+    "selected": 22,
+    "research": {
+     "selected": 0.7704695165982545,
+     "buy_and_hold": 0.748967724139621
+    },
+    "holdout": {
+     "selected": 0.9003832987283241,
+     "buy_and_hold": 0.9571938393584384
+    }
+   },
+   {
+    "position": 12,
+    "dataset_version": "control-g1s6000013-3e7176c9",
+    "selected": 16,
+    "research": {
+     "selected": 0.4075736040569642,
+     "buy_and_hold": 0.308294421414303
+    },
+    "holdout": {
+     "selected": 0.6181939419220085,
+     "buy_and_hold": 0.6423770954247282
+    }
+   },
+   {
+    "position": 13,
+    "dataset_version": "control-g1s6000014-bfcfab5b",
+    "selected": 24,
+    "research": {
+     "selected": 0.7562138576774491,
+     "buy_and_hold": 0.6628022289693297
+    },
+    "holdout": {
+     "selected": 0.6835538219355718,
+     "buy_and_hold": 0.6108653065927946
+    }
+   },
+   {
+    "position": 14,
+    "dataset_version": "control-g1s6000015-1d3463dc",
+    "selected": 40,
+    "research": {
+     "selected": 0.5588493367101665,
+     "buy_and_hold": 0.5193293808111812
+    },
+    "holdout": {
+     "selected": 0.3483271680965173,
+     "buy_and_hold": 0.2316098861697928
+    }
+   },
+   {
+    "position": 15,
+    "dataset_version": "control-g1s6000016-38bbd83f",
+    "selected": 6,
+    "research": {
+     "selected": 0.7833856674744001,
+     "buy_and_hold": 0.6443616414777847
+    },
+    "holdout": {
+     "selected": 0.10707663047796874,
+     "buy_and_hold": 0.4351790019532266
+    }
+   },
+   {
+    "position": 16,
+    "dataset_version": "control-g1s6000017-5ceddd11",
+    "selected": 25,
+    "research": {
+     "selected": 0.42400198964100333,
+     "buy_and_hold": 0.5269719726839149
+    },
+    "holdout": {
+     "selected": 0.4312573245374278,
+     "buy_and_hold": 1.1684976344760265
+    }
+   },
+   {
+    "position": 17,
+    "dataset_version": "control-g1s6000018-d98d1c14",
+    "selected": 29,
+    "research": {
+     "selected": 0.6052527269939966,
+     "buy_and_hold": 0.5797139736001243
+    },
+    "holdout": {
+     "selected": 0.4936565109046834,
+     "buy_and_hold": 0.46732804431929026
+    }
+   },
+   {
+    "position": 18,
+    "dataset_version": "control-g1s6000019-a70c523a",
+    "selected": 35,
+    "research": {
+     "selected": 0.7684357879168204,
+     "buy_and_hold": 0.8418116860236439
+    },
+    "holdout": {
+     "selected": 0.6277799703624702,
+     "buy_and_hold": 0.5891434127029813
+    }
+   },
+   {
+    "position": 19,
+    "dataset_version": "control-g1s6000020-02c5cc45",
+    "selected": 30,
+    "research": {
+     "selected": 0.8983499397780346,
+     "buy_and_hold": 0.954700706375094
+    },
+    "holdout": {
+     "selected": 0.7044049721889357,
+     "buy_and_hold": 0.6330871161923484
+    }
+   },
+   {
+    "position": 20,
+    "dataset_version": "control-g1s6000021-af45229c",
+    "selected": 37,
+    "research": {
+     "selected": 0.6481968353444721,
+     "buy_and_hold": 0.3226429125741271
+    },
+    "holdout": {
+     "selected": 0.3284613599936939,
+     "buy_and_hold": 1.1348638243010478
+    }
+   },
+   {
+    "position": 21,
+    "dataset_version": "control-g1s6000022-4487efad",
+    "selected": 36,
+    "research": {
+     "selected": 0.8534770743136297,
+     "buy_and_hold": 0.7208485946897423
+    },
+    "holdout": {
+     "selected": 1.6091886229677133,
+     "buy_and_hold": 1.3440169027230147
+    }
+   },
+   {
+    "position": 22,
+    "dataset_version": "control-g1s6000023-181b1dcd",
+    "selected": 2,
+    "research": {
+     "selected": -0.12347093342734541,
+     "buy_and_hold": -0.11010066905714706
+    },
+    "holdout": {
+     "selected": 0.45916757419901566,
+     "buy_and_hold": 0.586240959194468
+    }
+   },
+   {
+    "position": 23,
+    "dataset_version": "control-g1s6000024-b7175f00",
+    "selected": 23,
+    "research": {
+     "selected": 0.5405072150191249,
+     "buy_and_hold": 0.5155211998562215
+    },
+    "holdout": {
+     "selected": 1.32171610771941,
+     "buy_and_hold": 1.4687714175891804
+    }
+   },
+   {
+    "position": 24,
+    "dataset_version": "control-g1s6000025-fd22fc30",
+    "selected": 30,
+    "research": {
+     "selected": 0.832111377575114,
+     "buy_and_hold": 0.8137552275444712
+    },
+    "holdout": {
+     "selected": 1.387202996042601,
+     "buy_and_hold": 1.616107456553108
+    }
+   },
+   {
+    "position": 25,
+    "dataset_version": "control-g1s6000026-feb0b0e8",
+    "selected": 33,
+    "research": {
+     "selected": 0.0395942553554979,
+     "buy_and_hold": 0.13912231382833185
+    },
+    "holdout": {
+     "selected": 0.8799283754925571,
+     "buy_and_hold": 0.738470235088055
+    }
+   },
+   {
+    "position": 26,
+    "dataset_version": "control-g1s6000027-570732e1",
+    "selected": 32,
+    "research": {
+     "selected": 0.0009964897723882828,
+     "buy_and_hold": -0.037397336451022965
+    },
+    "holdout": {
+     "selected": 1.1745972923401544,
+     "buy_and_hold": 1.1945137030742716
+    }
+   },
+   {
+    "position": 27,
+    "dataset_version": "control-g1s6000028-1a417307",
+    "selected": 37,
+    "research": {
+     "selected": 0.736446936822946,
+     "buy_and_hold": 0.6486207738925998
+    },
+    "holdout": {
+     "selected": 0.3070305158238656,
+     "buy_and_hold": 0.27869232575711744
+    }
+   },
+   {
+    "position": 28,
+    "dataset_version": "control-g1s6000029-57506c82",
+    "selected": 25,
+    "research": {
+     "selected": 0.8330365281912224,
+     "buy_and_hold": 0.8559285260032404
+    },
+    "holdout": {
+     "selected": 0.03876380444020174,
+     "buy_and_hold": -0.05202757102427129
+    }
+   },
+   {
+    "position": 29,
+    "dataset_version": "control-g1s6000030-21211537",
+    "selected": 6,
+    "research": {
+     "selected": 0.9912151639828319,
+     "buy_and_hold": 1.0845816143896143
+    },
+    "holdout": {
+     "selected": 0.6347307921084134,
+     "buy_and_hold": 0.23506176177155047
+    }
+   },
+   {
+    "position": 30,
+    "dataset_version": "control-g1s6000031-b84e80dd",
+    "selected": 30,
+    "research": {
+     "selected": 0.35637855029760246,
+     "buy_and_hold": 0.31357951724149674
+    },
+    "holdout": {
+     "selected": 0.36769822969543914,
+     "buy_and_hold": 0.4613886605588936
+    }
+   },
+   {
+    "position": 31,
+    "dataset_version": "control-g1s6000032-0a68513c",
+    "selected": 19,
+    "research": {
+     "selected": 0.5585286318585582,
+     "buy_and_hold": 0.5447400593646655
+    },
+    "holdout": {
+     "selected": 0.6589351045322807,
+     "buy_and_hold": 0.34388383435856473
+    }
+   },
+   {
+    "position": 32,
+    "dataset_version": "control-g1s6000033-20e2ea1f",
+    "selected": 9,
+    "research": {
+     "selected": 0.7182432373232616,
+     "buy_and_hold": 0.6907541061739104
+    },
+    "holdout": {
+     "selected": 0.4123310184095412,
+     "buy_and_hold": 0.28589099588116734
+    }
+   },
+   {
+    "position": 33,
+    "dataset_version": "control-g1s6000034-c2f5d7c5",
+    "selected": 23,
+    "research": {
+     "selected": 0.1717764750991238,
+     "buy_and_hold": 0.09314945711263162
+    },
+    "holdout": {
+     "selected": 0.7734246678892762,
+     "buy_and_hold": 0.6684533910369483
+    }
+   },
+   {
+    "position": 34,
+    "dataset_version": "control-g1s6000035-a1337f38",
+    "selected": 30,
+    "research": {
+     "selected": 0.40155291114520364,
+     "buy_and_hold": 0.27448067348212185
+    },
+    "holdout": {
+     "selected": 0.20043890097504477,
+     "buy_and_hold": -0.022191902321292
+    }
+   },
+   {
+    "position": 35,
+    "dataset_version": "control-g1s6000036-0c1f3d3c",
+    "selected": 26,
+    "research": {
+     "selected": 0.3160441581753064,
+     "buy_and_hold": 0.27009950661855175
+    },
+    "holdout": {
+     "selected": 1.015723733246984,
+     "buy_and_hold": 0.9724633878704553
+    }
+   },
+   {
+    "position": 36,
+    "dataset_version": "control-g1s6000037-96789f0e",
+    "selected": 21,
+    "research": {
+     "selected": 0.7775786222265075,
+     "buy_and_hold": 0.766776361417554
+    },
+    "holdout": {
+     "selected": 0.3825903163762277,
+     "buy_and_hold": 0.8689420072546843
+    }
+   },
+   {
+    "position": 37,
+    "dataset_version": "control-g1s6000038-4215ca1f",
+    "selected": 4,
+    "research": {
+     "selected": 0.2588838269714047,
+     "buy_and_hold": 0.17347602613697616
+    },
+    "holdout": {
+     "selected": 0.6094375847961758,
+     "buy_and_hold": 0.9485304461404985
+    }
+   },
+   {
+    "position": 38,
+    "dataset_version": "control-g1s6000039-4ea2be75",
+    "selected": 27,
+    "research": {
+     "selected": 0.9312136465993707,
+     "buy_and_hold": 0.8092475173254449
+    },
+    "holdout": {
+     "selected": 0.2326187050111043,
+     "buy_and_hold": 0.40396651154533736
+    }
+   },
+   {
+    "position": 39,
+    "dataset_version": "control-g1s6000040-929cdb2d",
+    "selected": 25,
+    "research": {
+     "selected": 0.05782359896918192,
+     "buy_and_hold": 0.09041365257301273
+    },
+    "holdout": {
+     "selected": 0.6989387305623331,
+     "buy_and_hold": 0.7053647098639129
+    }
+   },
+   {
+    "position": 40,
+    "dataset_version": "control-g1s6000041-1c5cf969",
+    "selected": 25,
+    "research": {
+     "selected": 0.34461754824828206,
+     "buy_and_hold": 0.28709909493717606
+    },
+    "holdout": {
+     "selected": 1.7871385195526632,
+     "buy_and_hold": 1.7609509361493263
+    }
+   },
+   {
+    "position": 41,
+    "dataset_version": "control-g1s6000042-ca3daad9",
+    "selected": 12,
+    "research": {
+     "selected": 0.616248971877679,
+     "buy_and_hold": 0.5517222862718094
+    },
+    "holdout": {
+     "selected": 1.2052790134012463,
+     "buy_and_hold": 1.172120455837138
+    }
+   },
+   {
+    "position": 42,
+    "dataset_version": "control-g1s6000043-55ee5732",
+    "selected": 12,
+    "research": {
+     "selected": 0.5679381066292161,
+     "buy_and_hold": 0.551820665946893
+    },
+    "holdout": {
+     "selected": 0.2762344546331305,
+     "buy_and_hold": 0.4424435440492783
+    }
+   },
+   {
+    "position": 43,
+    "dataset_version": "control-g1s6000044-31ac6e13",
+    "selected": 16,
+    "research": {
+     "selected": 0.638827162344716,
+     "buy_and_hold": 0.6748813287263108
+    },
+    "holdout": {
+     "selected": 0.5025778881409414,
+     "buy_and_hold": 0.4711785937184868
+    }
+   },
+   {
+    "position": 44,
+    "dataset_version": "control-g1s6000045-4d2a4d32",
+    "selected": 17,
+    "research": {
+     "selected": 0.9230423086460442,
+     "buy_and_hold": 0.9775048269257558
+    },
+    "holdout": {
+     "selected": 0.17640980839241355,
+     "buy_and_hold": 0.24753683766513046
+    }
+   },
+   {
+    "position": 45,
+    "dataset_version": "control-g1s6000046-49a99128",
+    "selected": 6,
+    "research": {
+     "selected": 0.6019694896489532,
+     "buy_and_hold": 0.5700991100215849
+    },
+    "holdout": {
+     "selected": 0.8404526707183722,
+     "buy_and_hold": 0.8054459906643222
+    }
+   },
+   {
+    "position": 46,
+    "dataset_version": "control-g1s6000047-115b3158",
+    "selected": 11,
+    "research": {
+     "selected": 0.4031590656425773,
+     "buy_and_hold": 0.41132590815243353
+    },
+    "holdout": {
+     "selected": 0.4716918212783799,
+     "buy_and_hold": 0.3846504316418444
+    }
+   },
+   {
+    "position": 47,
+    "dataset_version": "control-g1s6000048-21d1da50",
+    "selected": 22,
+    "research": {
+     "selected": 0.6106951009052408,
+     "buy_and_hold": 0.4826200506396686
+    },
+    "holdout": {
+     "selected": 0.7057245583726233,
+     "buy_and_hold": 0.45033343656165137
+    }
+   },
+   {
+    "position": 48,
+    "dataset_version": "control-g1s6000049-90e9ee36",
+    "selected": 26,
+    "research": {
+     "selected": 0.7806198813169315,
+     "buy_and_hold": 0.766361967975223
+    },
+    "holdout": {
+     "selected": 1.0247986077387983,
+     "buy_and_hold": 0.7382248471723238
+    }
+   },
+   {
+    "position": 49,
+    "dataset_version": "control-g1s6000050-7157c5a2",
+    "selected": 4,
+    "research": {
+     "selected": 1.07298383469581,
+     "buy_and_hold": 1.1618057033953557
+    },
+    "holdout": {
+     "selected": 0.7498231857453604,
+     "buy_and_hold": 0.8025720324369002
+    }
+   },
+   {
+    "position": 50,
+    "dataset_version": "control-g1s6000051-3e9e45f0",
+    "selected": 31,
+    "research": {
+     "selected": 0.1552443306995027,
+     "buy_and_hold": -0.02291822379148118
+    },
+    "holdout": {
+     "selected": -0.10405623833371366,
+     "buy_and_hold": -0.12040386477775923
+    }
+   },
+   {
+    "position": 51,
+    "dataset_version": "control-g1s6000052-74252557",
+    "selected": 36,
+    "research": {
+     "selected": 1.1754121918859648,
+     "buy_and_hold": 0.9932220876104298
+    },
+    "holdout": {
+     "selected": 0.5253874975970942,
+     "buy_and_hold": 0.9015890443281912
+    }
+   },
+   {
+    "position": 52,
+    "dataset_version": "control-g1s6000053-239ff7cc",
+    "selected": 19,
+    "research": {
+     "selected": 0.9061079380000744,
+     "buy_and_hold": 0.8824101314877126
+    },
+    "holdout": {
+     "selected": 0.8950686726188268,
+     "buy_and_hold": 1.0521887207320575
+    }
+   },
+   {
+    "position": 53,
+    "dataset_version": "control-g1s6000054-70b7fcaa",
+    "selected": 12,
+    "research": {
+     "selected": 0.19965933002427605,
+     "buy_and_hold": 0.04371209241321299
+    },
+    "holdout": {
+     "selected": 0.06718694074484521,
+     "buy_and_hold": 0.814278003883045
+    }
+   },
+   {
+    "position": 54,
+    "dataset_version": "control-g1s6000055-97f5cde1",
+    "selected": 10,
+    "research": {
+     "selected": 0.6476864180581233,
+     "buy_and_hold": 0.6767958208363142
+    },
+    "holdout": {
+     "selected": 0.29091593855266695,
+     "buy_and_hold": 0.6079211726166225
+    }
+   },
+   {
+    "position": 55,
+    "dataset_version": "control-g1s6000056-53407c62",
+    "selected": 34,
+    "research": {
+     "selected": 0.6850697176901609,
+     "buy_and_hold": 0.659632058361137
+    },
+    "holdout": {
+     "selected": 1.9906164007115175,
+     "buy_and_hold": 2.1130288553262364
+    }
+   },
+   {
+    "position": 56,
+    "dataset_version": "control-g1s6000057-6c22e820",
+    "selected": 16,
+    "research": {
+     "selected": 1.0840593149469693,
+     "buy_and_hold": 0.9975141766475593
+    },
+    "holdout": {
+     "selected": 1.3372932130171167,
+     "buy_and_hold": 1.4888667105790228
+    }
+   },
+   {
+    "position": 57,
+    "dataset_version": "control-g1s6000058-378e0049",
+    "selected": 19,
+    "research": {
+     "selected": 0.7153662431230986,
+     "buy_and_hold": 0.4501704589771147
+    },
+    "holdout": {
+     "selected": -0.06545550940595453,
+     "buy_and_hold": 0.2976479147166366
+    }
+   },
+   {
+    "position": 58,
+    "dataset_version": "control-g1s6000059-80439424",
+    "selected": 7,
+    "research": {
+     "selected": 1.0890042999969547,
+     "buy_and_hold": 1.1277582666706958
+    },
+    "holdout": {
+     "selected": 0.6518610074888678,
+     "buy_and_hold": 0.6820548022779097
+    }
+   },
+   {
+    "position": 59,
+    "dataset_version": "control-g1s6000060-98b87773",
+    "selected": 1,
+    "research": {
+     "selected": 1.0552706781243912,
+     "buy_and_hold": 1.039950165877969
+    },
+    "holdout": {
+     "selected": -0.2541010525121248,
+     "buy_and_hold": -0.15174354070566495
+    }
+   },
+   {
+    "position": 60,
+    "dataset_version": "control-g1s6000061-f3c11221",
+    "selected": 20,
+    "research": {
+     "selected": 0.21658445574127283,
+     "buy_and_hold": 0.02497147007211929
+    },
+    "holdout": {
+     "selected": 0.5128506892937998,
+     "buy_and_hold": 0.6366264548906516
+    }
+   },
+   {
+    "position": 61,
+    "dataset_version": "control-g1s6000062-8956307d",
+    "selected": 1,
+    "research": {
+     "selected": 0.6927496231432899,
+     "buy_and_hold": 0.758838040445694
+    },
+    "holdout": {
+     "selected": 1.014377640451142,
+     "buy_and_hold": 1.054795740490966
+    }
+   },
+   {
+    "position": 62,
+    "dataset_version": "control-g1s6000063-02a4da16",
+    "selected": 21,
+    "research": {
+     "selected": 0.28552438624239,
+     "buy_and_hold": 0.12636766828281634
+    },
+    "holdout": {
+     "selected": 0.3925376035016639,
+     "buy_and_hold": 0.8195999999988591
+    }
+   },
+   {
+    "position": 63,
+    "dataset_version": "control-g1s6000064-237c1156",
+    "selected": 19,
+    "research": {
+     "selected": 0.8814774805810609,
+     "buy_and_hold": 0.9295884855987842
+    },
+    "holdout": {
+     "selected": 0.2789657409083913,
+     "buy_and_hold": 0.4119007774908708
+    }
+   },
+   {
+    "position": 64,
+    "dataset_version": "control-g1s6000065-b22de24f",
+    "selected": 37,
+    "research": {
+     "selected": 0.6846069015681048,
+     "buy_and_hold": 0.6545264373495581
+    },
+    "holdout": {
+     "selected": 0.0015939880899388259,
+     "buy_and_hold": 0.02771574199394371
+    }
+   },
+   {
+    "position": 65,
+    "dataset_version": "control-g1s6000066-7ffd6dbb",
+    "selected": 33,
+    "research": {
+     "selected": 0.9865931564380122,
+     "buy_and_hold": 0.9424523865277683
+    },
+    "holdout": {
+     "selected": 0.6019595441782153,
+     "buy_and_hold": 0.49398247282418345
+    }
+   },
+   {
+    "position": 66,
+    "dataset_version": "control-g1s6000067-42d161da",
+    "selected": 18,
+    "research": {
+     "selected": 0.48954919043773065,
+     "buy_and_hold": 0.5025835898594305
+    },
+    "holdout": {
+     "selected": 0.6711172827154297,
+     "buy_and_hold": 0.5373306744915259
+    }
+   },
+   {
+    "position": 67,
+    "dataset_version": "control-g1s6000068-29b9805c",
+    "selected": 14,
+    "research": {
+     "selected": 0.7696934240113384,
+     "buy_and_hold": 0.7987551810683229
+    },
+    "holdout": {
+     "selected": 0.7570932403238504,
+     "buy_and_hold": 0.8118223865939131
+    }
+   },
+   {
+    "position": 68,
+    "dataset_version": "control-g1s6000069-ba4eaac6",
+    "selected": 30,
+    "research": {
+     "selected": 0.3236359410067187,
+     "buy_and_hold": 0.27779030976049424
+    },
+    "holdout": {
+     "selected": 0.6624507800577029,
+     "buy_and_hold": 1.0372105292412845
+    }
+   },
+   {
+    "position": 69,
+    "dataset_version": "control-g1s6000070-8c8ff937",
+    "selected": 3,
+    "research": {
+     "selected": 0.5267419019886754,
+     "buy_and_hold": 0.47597265622009904
+    },
+    "holdout": {
+     "selected": 0.20720099324954652,
+     "buy_and_hold": 0.31165553138849705
+    }
+   },
+   {
+    "position": 70,
+    "dataset_version": "control-g1s6000071-b54f30a9",
+    "selected": 21,
+    "research": {
+     "selected": 0.5079509300422407,
+     "buy_and_hold": 0.4389680772786778
+    },
+    "holdout": {
+     "selected": 0.6116054244176165,
+     "buy_and_hold": 0.7196722634774011
+    }
+   },
+   {
+    "position": 71,
+    "dataset_version": "control-g1s6000072-82a39f72",
+    "selected": 1,
+    "research": {
+     "selected": 0.8329317820940383,
+     "buy_and_hold": 0.8877303887619876
+    },
+    "holdout": {
+     "selected": 1.183772544550525,
+     "buy_and_hold": 1.1410870394804533
+    }
+   },
+   {
+    "position": 72,
+    "dataset_version": "control-g1s6000073-1b6a9757",
+    "selected": 7,
+    "research": {
+     "selected": 0.9464739915043607,
+     "buy_and_hold": 0.9582013392820758
+    },
+    "holdout": {
+     "selected": 0.2890904159295012,
+     "buy_and_hold": 0.5021667319756546
+    }
+   },
+   {
+    "position": 73,
+    "dataset_version": "control-g1s6000074-4af315b9",
+    "selected": 24,
+    "research": {
+     "selected": 0.47426900142273437,
+     "buy_and_hold": 0.29890538538379957
+    },
+    "holdout": {
+     "selected": 0.06618497023418816,
+     "buy_and_hold": 0.8662678969651048
+    }
+   },
+   {
+    "position": 74,
+    "dataset_version": "control-g1s6000075-f140baea",
+    "selected": 30,
+    "research": {
+     "selected": 0.6181069936452803,
+     "buy_and_hold": 0.6154904810801886
+    },
+    "holdout": {
+     "selected": 0.5928574413851608,
+     "buy_and_hold": 0.3206496606777008
+    }
+   },
+   {
+    "position": 75,
+    "dataset_version": "control-g1s6000076-ea1f268b",
+    "selected": 8,
+    "research": {
+     "selected": 0.9140522862711288,
+     "buy_and_hold": 0.7999449032090711
+    },
+    "holdout": {
+     "selected": -0.2456683144160217,
+     "buy_and_hold": -0.1635851270901056
+    }
+   },
+   {
+    "position": 76,
+    "dataset_version": "control-g1s6000077-19046ef1",
+    "selected": null,
+    "research": {
+     "selected": null,
+     "buy_and_hold": -0.35169264969572833
+    },
+    "holdout": {
+     "selected": null,
+     "buy_and_hold": 0.38739200270923996
+    }
+   },
+   {
+    "position": 77,
+    "dataset_version": "control-g1s6000078-4292f77e",
+    "selected": 15,
+    "research": {
+     "selected": 0.18677986284805637,
+     "buy_and_hold": 0.17618399278972594
+    },
+    "holdout": {
+     "selected": 0.18000763931723107,
+     "buy_and_hold": 0.15771742869033437
+    }
+   },
+   {
+    "position": 78,
+    "dataset_version": "control-g1s6000079-c0e80e2b",
+    "selected": 15,
+    "research": {
+     "selected": 0.4462592086146053,
+     "buy_and_hold": 0.44289346220082304
+    },
+    "holdout": {
+     "selected": -0.26704148562072855,
+     "buy_and_hold": 0.22193370248074132
+    }
+   },
+   {
+    "position": 79,
+    "dataset_version": "control-g1s6000080-1d7a37a1",
+    "selected": 29,
+    "research": {
+     "selected": 0.4573868441972147,
+     "buy_and_hold": 0.40001608842400393
+    },
+    "holdout": {
+     "selected": 0.0070394664585070816,
+     "buy_and_hold": 0.5272256835406325
+    }
+   },
+   {
+    "position": 80,
+    "dataset_version": "control-g1s6000081-df158abd",
+    "selected": 13,
+    "research": {
+     "selected": 0.18875018583074582,
+     "buy_and_hold": 0.1214235845462217
+    },
+    "holdout": {
+     "selected": 0.11108636491907475,
+     "buy_and_hold": 0.3624868829912532
+    }
+   },
+   {
+    "position": 81,
+    "dataset_version": "control-g1s6000082-f8a7f7a4",
+    "selected": 9,
+    "research": {
+     "selected": 0.6817775745061724,
+     "buy_and_hold": 0.6765572150261275
+    },
+    "holdout": {
+     "selected": 1.2083752006469877,
+     "buy_and_hold": 1.263249470651519
+    }
+   },
+   {
+    "position": 82,
+    "dataset_version": "control-g1s6000083-6cef9866",
+    "selected": 11,
+    "research": {
+     "selected": 0.5344003402056058,
+     "buy_and_hold": 0.475863967540709
+    },
+    "holdout": {
+     "selected": 0.6618466608751873,
+     "buy_and_hold": 0.9967939279841684
+    }
+   },
+   {
+    "position": 83,
+    "dataset_version": "control-g1s6000084-80e5d1af",
+    "selected": 2,
+    "research": {
+     "selected": 0.809316198184625,
+     "buy_and_hold": 0.7593228080048022
+    },
+    "holdout": {
+     "selected": 0.43391210360940696,
+     "buy_and_hold": 0.7976507701074338
+    }
+   },
+   {
+    "position": 84,
+    "dataset_version": "control-g1s6000085-026b07e4",
+    "selected": 28,
+    "research": {
+     "selected": 0.6593789419181785,
+     "buy_and_hold": 0.4556987407706103
+    },
+    "holdout": {
+     "selected": 0.8835797887837168,
+     "buy_and_hold": 1.1055270554064365
+    }
+   },
+   {
+    "position": 85,
+    "dataset_version": "control-g1s6000086-53da2c4d",
+    "selected": 9,
+    "research": {
+     "selected": 0.7336471680192396,
+     "buy_and_hold": 0.8102372012697099
+    },
+    "holdout": {
+     "selected": 0.951958434045036,
+     "buy_and_hold": 1.0001822672837903
+    }
+   },
+   {
+    "position": 86,
+    "dataset_version": "control-g1s6000087-9971eb33",
+    "selected": 9,
+    "research": {
+     "selected": 1.321441402708712,
+     "buy_and_hold": 1.2849103719702302
+    },
+    "holdout": {
+     "selected": 0.3952239085309897,
+     "buy_and_hold": 0.3785597308786082
+    }
+   },
+   {
+    "position": 87,
+    "dataset_version": "control-g1s6000088-cddfb4bc",
+    "selected": 13,
+    "research": {
+     "selected": 0.5572282705885565,
+     "buy_and_hold": 0.5089779482569289
+    },
+    "holdout": {
+     "selected": 0.5646744205316541,
+     "buy_and_hold": 0.40263255561380007
+    }
+   },
+   {
+    "position": 88,
+    "dataset_version": "control-g1s6000089-487c8f8b",
+    "selected": 20,
+    "research": {
+     "selected": 0.7841058675825074,
+     "buy_and_hold": 0.4886095077469192
+    },
+    "holdout": {
+     "selected": 0.504937541966134,
+     "buy_and_hold": 0.8894955545335642
+    }
+   },
+   {
+    "position": 89,
+    "dataset_version": "control-g1s6000090-5fd28a39",
+    "selected": 22,
+    "research": {
+     "selected": 0.5094176067650432,
+     "buy_and_hold": 0.49290882790602203
+    },
+    "holdout": {
+     "selected": 1.0955338760805216,
+     "buy_and_hold": 0.9752147414156491
+    }
+   },
+   {
+    "position": 90,
+    "dataset_version": "control-g1s6000091-65acd824",
+    "selected": 24,
+    "research": {
+     "selected": 0.6312683270889453,
+     "buy_and_hold": 0.6121509247007073
+    },
+    "holdout": {
+     "selected": 1.1336006246253285,
+     "buy_and_hold": 1.5236755876662165
+    }
+   },
+   {
+    "position": 91,
+    "dataset_version": "control-g1s6000092-fa9aecad",
+    "selected": 27,
+    "research": {
+     "selected": 0.5160404271504658,
+     "buy_and_hold": 0.35746664742048523
+    },
+    "holdout": {
+     "selected": 0.44418803630088577,
+     "buy_and_hold": -0.012620998597516708
+    }
+   },
+   {
+    "position": 92,
+    "dataset_version": "control-g1s6000093-c626a84e",
+    "selected": 40,
+    "research": {
+     "selected": 0.7732478789453173,
+     "buy_and_hold": 0.7210755979298923
+    },
+    "holdout": {
+     "selected": -0.058808670919108075,
+     "buy_and_hold": 0.3268680835340406
+    }
+   },
+   {
+    "position": 93,
+    "dataset_version": "control-g1s6000094-3acaa0df",
+    "selected": 3,
+    "research": {
+     "selected": 0.6105275276071507,
+     "buy_and_hold": 0.70021116371908
+    },
+    "holdout": {
+     "selected": 0.6036905557036096,
+     "buy_and_hold": 0.7079778688456703
+    }
+   },
+   {
+    "position": 94,
+    "dataset_version": "control-g1s6000095-ec875fd9",
+    "selected": 3,
+    "research": {
+     "selected": 0.29692738706470234,
+     "buy_and_hold": 0.21930382920182417
+    },
+    "holdout": {
+     "selected": 0.6540750102061886,
+     "buy_and_hold": 0.798311941156043
+    }
+   },
+   {
+    "position": 95,
+    "dataset_version": "control-g1s6000096-dc087c88",
+    "selected": 37,
+    "research": {
+     "selected": 0.7556330798249747,
+     "buy_and_hold": 0.6726759567508079
+    },
+    "holdout": {
+     "selected": 0.5136672663224114,
+     "buy_and_hold": 0.6385917540724678
+    }
+   },
+   {
+    "position": 96,
+    "dataset_version": "control-g1s6000097-e4e9f763",
+    "selected": 3,
+    "research": {
+     "selected": 0.4102695589178831,
+     "buy_and_hold": 0.17055611986240193
+    },
+    "holdout": {
+     "selected": 0.7179024957042411,
+     "buy_and_hold": 0.6486225377885639
+    }
+   },
+   {
+    "position": 97,
+    "dataset_version": "control-g1s6000098-502e8a59",
+    "selected": 12,
+    "research": {
+     "selected": 0.5075159548544409,
+     "buy_and_hold": 0.4353916333328854
+    },
+    "holdout": {
+     "selected": 0.9104363266872196,
+     "buy_and_hold": 0.8250721059074049
+    }
+   },
+   {
+    "position": 98,
+    "dataset_version": "control-g1s6000099-b43ec2de",
+    "selected": 1,
+    "research": {
+     "selected": 0.9641286526591178,
+     "buy_and_hold": 0.9804634846327174
+    },
+    "holdout": {
+     "selected": 0.7688359314276837,
+     "buy_and_hold": 0.882812812290584
+    }
+   },
+   {
+    "position": 99,
+    "dataset_version": "control-g1s6000100-41dc1c4b",
+    "selected": 36,
+    "research": {
+     "selected": 0.6567996135690146,
+     "buy_and_hold": 0.7821272906173595
+    },
+    "holdout": {
+     "selected": 0.5103421339671663,
+     "buy_and_hold": 0.7613620471998387
+    }
+   },
+   {
+    "position": 100,
+    "dataset_version": "control-g1s6000101-d6153a9e",
+    "selected": 28,
+    "research": {
+     "selected": 0.30094864541353256,
+     "buy_and_hold": 0.23254663708035406
+    },
+    "holdout": {
+     "selected": 0.4027403983810404,
+     "buy_and_hold": 0.3798834878455521
+    }
+   },
+   {
+    "position": 101,
+    "dataset_version": "control-g1s6000102-6adddc77",
+    "selected": 40,
+    "research": {
+     "selected": 0.2951408083235794,
+     "buy_and_hold": 0.3200520699398879
+    },
+    "holdout": {
+     "selected": -0.3867676383553836,
+     "buy_and_hold": -0.021416574429442992
+    }
+   },
+   {
+    "position": 102,
+    "dataset_version": "control-g1s6000103-d20e0faa",
+    "selected": 22,
+    "research": {
+     "selected": 0.7326150885354509,
+     "buy_and_hold": 0.7002075288711587
+    },
+    "holdout": {
+     "selected": 0.12355397443186636,
+     "buy_and_hold": 0.27861432533812003
+    }
+   },
+   {
+    "position": 103,
+    "dataset_version": "control-g1s6000104-f0625ac8",
+    "selected": 36,
+    "research": {
+     "selected": 0.5664758217133784,
+     "buy_and_hold": 0.6058238045388075
+    },
+    "holdout": {
+     "selected": 0.6668453275512884,
+     "buy_and_hold": 0.569122868184999
+    }
+   },
+   {
+    "position": 104,
+    "dataset_version": "control-g1s6000105-678cef03",
+    "selected": 1,
+    "research": {
+     "selected": 0.8932498301758033,
+     "buy_and_hold": 0.8107312202065962
+    },
+    "holdout": {
+     "selected": 0.35628940241949786,
+     "buy_and_hold": 0.3669508248503051
+    }
+   },
+   {
+    "position": 105,
+    "dataset_version": "control-g1s6000106-b98399f6",
+    "selected": 3,
+    "research": {
+     "selected": 0.3552502285581257,
+     "buy_and_hold": 0.3162291527369877
+    },
+    "holdout": {
+     "selected": 0.9716743048446831,
+     "buy_and_hold": 0.9973104466456992
+    }
+   },
+   {
+    "position": 106,
+    "dataset_version": "control-g1s6000107-62aa7407",
+    "selected": 30,
+    "research": {
+     "selected": 0.8170002811017962,
+     "buy_and_hold": 0.5924954694285012
+    },
+    "holdout": {
+     "selected": 0.9323588762177514,
+     "buy_and_hold": 0.8285763964618216
+    }
+   },
+   {
+    "position": 107,
+    "dataset_version": "control-g1s6000108-43397589",
+    "selected": 17,
+    "research": {
+     "selected": 0.6247329993725335,
+     "buy_and_hold": 0.5360616899985599
+    },
+    "holdout": {
+     "selected": 0.8075048989842524,
+     "buy_and_hold": 0.7332264843093583
+    }
+   },
+   {
+    "position": 108,
+    "dataset_version": "control-g1s6000109-56ab66da",
+    "selected": 10,
+    "research": {
+     "selected": 0.6665312400067229,
+     "buy_and_hold": 0.5865093428805919
+    },
+    "holdout": {
+     "selected": 0.6818715298660457,
+     "buy_and_hold": 0.5708224270069583
+    }
+   },
+   {
+    "position": 109,
+    "dataset_version": "control-g1s6000110-1bf75789",
+    "selected": 40,
+    "research": {
+     "selected": 0.8354469980703829,
+     "buy_and_hold": 0.78624799312516
+    },
+    "holdout": {
+     "selected": -0.40542142662540015,
+     "buy_and_hold": -0.30515608891067914
+    }
+   },
+   {
+    "position": 110,
+    "dataset_version": "control-g1s6000111-d467bc23",
+    "selected": 9,
+    "research": {
+     "selected": 0.47418174035333727,
+     "buy_and_hold": 0.49806095941145395
+    },
+    "holdout": {
+     "selected": -0.12703720899042867,
+     "buy_and_hold": 0.11537214750682241
+    }
+   },
+   {
+    "position": 111,
+    "dataset_version": "control-g1s6000112-a31723ab",
+    "selected": 8,
+    "research": {
+     "selected": 0.8781940898653595,
+     "buy_and_hold": 0.8016013874057049
+    },
+    "holdout": {
+     "selected": 1.1399640112439386,
+     "buy_and_hold": 1.3960999798673979
+    }
+   },
+   {
+    "position": 112,
+    "dataset_version": "control-g1s6000113-76121275",
+    "selected": 10,
+    "research": {
+     "selected": 0.5182266614928869,
+     "buy_and_hold": 0.4641331132496092
+    },
+    "holdout": {
+     "selected": 1.2637958751514158,
+     "buy_and_hold": 0.6460629321772469
+    }
+   },
+   {
+    "position": 113,
+    "dataset_version": "control-g1s6000114-76cc7e1c",
+    "selected": 30,
+    "research": {
+     "selected": 0.41273632273890754,
+     "buy_and_hold": 0.33483087747772144
+    },
+    "holdout": {
+     "selected": 0.6703280440806064,
+     "buy_and_hold": 0.9865020747295854
+    }
+   },
+   {
+    "position": 114,
+    "dataset_version": "control-g1s6000115-b0ccc731",
+    "selected": 25,
+    "research": {
+     "selected": 0.6808554527025529,
+     "buy_and_hold": 0.6615577011892426
+    },
+    "holdout": {
+     "selected": 0.5363148123026505,
+     "buy_and_hold": 0.8733801595225771
+    }
+   },
+   {
+    "position": 115,
+    "dataset_version": "control-g1s6000116-e9356b9e",
+    "selected": 15,
+    "research": {
+     "selected": 1.0321107427352691,
+     "buy_and_hold": 1.057026961515066
+    },
+    "holdout": {
+     "selected": 0.4898037881402461,
+     "buy_and_hold": 0.7767487735679052
+    }
+   },
+   {
+    "position": 116,
+    "dataset_version": "control-g1s6000117-362ad178",
+    "selected": 9,
+    "research": {
+     "selected": 0.9019085896678078,
+     "buy_and_hold": 0.8293606597118204
+    },
+    "holdout": {
+     "selected": -0.14972992636630622,
+     "buy_and_hold": 0.12492354873676992
+    }
+   },
+   {
+    "position": 117,
+    "dataset_version": "control-g1s6000118-53803d78",
+    "selected": 15,
+    "research": {
+     "selected": 0.678590204905551,
+     "buy_and_hold": 0.6140830460923771
+    },
+    "holdout": {
+     "selected": 1.4769294232310324,
+     "buy_and_hold": 1.4103370809785274
+    }
+   },
+   {
+    "position": 118,
+    "dataset_version": "control-g1s6000119-d99a6762",
+    "selected": 6,
+    "research": {
+     "selected": 0.5655136341625585,
+     "buy_and_hold": 0.5514162301954317
+    },
+    "holdout": {
+     "selected": 0.026505239457923626,
+     "buy_and_hold": 0.12560573757545976
+    }
+   },
+   {
+    "position": 119,
+    "dataset_version": "control-g1s6000120-b05dbae5",
+    "selected": 17,
+    "research": {
+     "selected": 0.6220139133574318,
+     "buy_and_hold": 0.5836668766817025
+    },
+    "holdout": {
+     "selected": 0.5250132656225687,
+     "buy_and_hold": 0.23081479168725136
+    }
+   },
+   {
+    "position": 120,
+    "dataset_version": "control-g1s6000121-aa778efd",
+    "selected": 24,
+    "research": {
+     "selected": 0.6019704013589721,
+     "buy_and_hold": 0.5811736190608728
+    },
+    "holdout": {
+     "selected": 0.8121066699067121,
+     "buy_and_hold": 0.9219664173088903
+    }
+   },
+   {
+    "position": 121,
+    "dataset_version": "control-g1s6000122-4a3d53bb",
+    "selected": 39,
+    "research": {
+     "selected": 0.4985804448654355,
+     "buy_and_hold": 0.27204131364989326
+    },
+    "holdout": {
+     "selected": 1.261449668813588,
+     "buy_and_hold": 1.1470581390896848
+    }
+   },
+   {
+    "position": 122,
+    "dataset_version": "control-g1s6000123-95947377",
+    "selected": 20,
+    "research": {
+     "selected": 0.2759863240597438,
+     "buy_and_hold": 0.017822915917412734
+    },
+    "holdout": {
+     "selected": 0.6913206435081071,
+     "buy_and_hold": 0.8101202224994742
+    }
+   },
+   {
+    "position": 123,
+    "dataset_version": "control-g1s6000124-2ad10905",
+    "selected": 17,
+    "research": {
+     "selected": 0.6094762391717674,
+     "buy_and_hold": 0.6362730113410323
+    },
+    "holdout": {
+     "selected": 0.2928036247141169,
+     "buy_and_hold": 0.3526217786523443
+    }
+   },
+   {
+    "position": 124,
+    "dataset_version": "control-g1s6000125-ea9c700c",
+    "selected": 35,
+    "research": {
+     "selected": 0.1187470608915735,
+     "buy_and_hold": -0.1366384825898791
+    },
+    "holdout": {
+     "selected": 0.76945041399177,
+     "buy_and_hold": 0.9849371392076254
+    }
+   },
+   {
+    "position": 125,
+    "dataset_version": "control-g1s6000126-2c4880b7",
+    "selected": 39,
+    "research": {
+     "selected": 0.1167662881944055,
+     "buy_and_hold": -0.09129855656690188
+    },
+    "holdout": {
+     "selected": 0.28620362123880394,
+     "buy_and_hold": 0.10262229420580088
+    }
+   },
+   {
+    "position": 126,
+    "dataset_version": "control-g1s6000127-cc62f616",
+    "selected": 8,
+    "research": {
+     "selected": 0.8366105072204593,
+     "buy_and_hold": 0.8820448955380602
+    },
+    "holdout": {
+     "selected": 0.5608815949752984,
+     "buy_and_hold": 0.5235082473711076
+    }
+   },
+   {
+    "position": 127,
+    "dataset_version": "control-g1s6000128-959d6a5f",
+    "selected": 25,
+    "research": {
+     "selected": 1.036769857255874,
+     "buy_and_hold": 1.0024366480045257
+    },
+    "holdout": {
+     "selected": 0.9894106233965978,
+     "buy_and_hold": 1.0013837670615837
+    }
+   },
+   {
+    "position": 128,
+    "dataset_version": "control-g1s6000129-8bb18f9b",
+    "selected": 24,
+    "research": {
+     "selected": 0.9854422725341412,
+     "buy_and_hold": 1.0604022909161537
+    },
+    "holdout": {
+     "selected": 0.5860915277672577,
+     "buy_and_hold": 0.411585026752424
+    }
+   },
+   {
+    "position": 129,
+    "dataset_version": "control-g1s6000130-cfbb2f2c",
+    "selected": 35,
+    "research": {
+     "selected": 0.5544495957131085,
+     "buy_and_hold": 0.5148892522899318
+    },
+    "holdout": {
+     "selected": 0.7373623843986182,
+     "buy_and_hold": 0.7267541565355145
+    }
+   },
+   {
+    "position": 130,
+    "dataset_version": "control-g1s6000131-ddd93075",
+    "selected": 29,
+    "research": {
+     "selected": 0.3995635579564664,
+     "buy_and_hold": 0.37898590988099756
+    },
+    "holdout": {
+     "selected": 0.8930971468731552,
+     "buy_and_hold": 1.1253571986193283
+    }
+   },
+   {
+    "position": 131,
+    "dataset_version": "control-g1s6000132-8a0a833f",
+    "selected": 3,
+    "research": {
+     "selected": 0.840178124873262,
+     "buy_and_hold": 0.7804133870812631
+    },
+    "holdout": {
+     "selected": 1.3260741442242052,
+     "buy_and_hold": 1.386370208106078
+    }
+   },
+   {
+    "position": 132,
+    "dataset_version": "control-g1s6000133-3b6c887e",
+    "selected": 22,
+    "research": {
+     "selected": 1.0106511104637326,
+     "buy_and_hold": 1.0303882635905293
+    },
+    "holdout": {
+     "selected": 0.38320924834507186,
+     "buy_and_hold": 0.43538530817201476
+    }
+   },
+   {
+    "position": 133,
+    "dataset_version": "control-g1s6000134-850a5f21",
+    "selected": 37,
+    "research": {
+     "selected": 1.4341309182442288,
+     "buy_and_hold": 1.5105327705212457
+    },
+    "holdout": {
+     "selected": -0.047155707608406795,
+     "buy_and_hold": 0.24011474834526195
+    }
+   },
+   {
+    "position": 134,
+    "dataset_version": "control-g1s6000135-11ca006e",
+    "selected": 38,
+    "research": {
+     "selected": -0.030525796742226323,
+     "buy_and_hold": -0.07511780332911726
+    },
+    "holdout": {
+     "selected": 0.761899931330785,
+     "buy_and_hold": 0.744959695078983
+    }
+   },
+   {
+    "position": 135,
+    "dataset_version": "control-g1s6000136-4f6586fe",
+    "selected": 33,
+    "research": {
+     "selected": 0.6411933558559331,
+     "buy_and_hold": 0.6410298886414836
+    },
+    "holdout": {
+     "selected": 0.3028762724311595,
+     "buy_and_hold": 0.23761902779853286
+    }
+   },
+   {
+    "position": 136,
+    "dataset_version": "control-g1s6000137-f5b03692",
+    "selected": 31,
+    "research": {
+     "selected": 0.3905848035289554,
+     "buy_and_hold": 0.42623500220471655
+    },
+    "holdout": {
+     "selected": 0.21128915884073537,
+     "buy_and_hold": 0.1777517633997145
+    }
+   },
+   {
+    "position": 137,
+    "dataset_version": "control-g1s6000138-525a9657",
+    "selected": 19,
+    "research": {
+     "selected": 0.8718272636441,
+     "buy_and_hold": 1.0221272588666224
+    },
+    "holdout": {
+     "selected": 0.5086314873702714,
+     "buy_and_hold": 0.8375071650378068
+    }
+   },
+   {
+    "position": 138,
+    "dataset_version": "control-g1s6000139-b227bc8d",
+    "selected": 29,
+    "research": {
+     "selected": 0.7195454677888464,
+     "buy_and_hold": 0.6886609245595713
+    },
+    "holdout": {
+     "selected": 0.8959507737742657,
+     "buy_and_hold": 0.8938184199076273
+    }
+   },
+   {
+    "position": 139,
+    "dataset_version": "control-g1s6000140-cb17c426",
+    "selected": 38,
+    "research": {
+     "selected": 0.6408299590182228,
+     "buy_and_hold": 0.5734328602636367
+    },
+    "holdout": {
+     "selected": -0.3958160983406928,
+     "buy_and_hold": -0.1015869420309039
+    }
+   },
+   {
+    "position": 140,
+    "dataset_version": "control-g1s6000141-4793b500",
+    "selected": 12,
+    "research": {
+     "selected": 0.5414181855554376,
+     "buy_and_hold": 0.5749269730071103
+    },
+    "holdout": {
+     "selected": 0.34984863998112453,
+     "buy_and_hold": 0.3345696153896742
+    }
+   },
+   {
+    "position": 141,
+    "dataset_version": "control-g1s6000142-f37ba48b",
+    "selected": 7,
+    "research": {
+     "selected": 0.22679984694591848,
+     "buy_and_hold": 0.20296796465040895
+    },
+    "holdout": {
+     "selected": 0.8533475297845619,
+     "buy_and_hold": 0.7729268482298816
+    }
+   },
+   {
+    "position": 142,
+    "dataset_version": "control-g1s6000143-5259777e",
+    "selected": 24,
+    "research": {
+     "selected": 0.5326565859598291,
+     "buy_and_hold": 0.4793659037256298
+    },
+    "holdout": {
+     "selected": 0.19733999491737023,
+     "buy_and_hold": 0.26976718076923484
+    }
+   },
+   {
+    "position": 143,
+    "dataset_version": "control-g1s6000144-60c41b2f",
+    "selected": 17,
+    "research": {
+     "selected": 0.9810229877538241,
+     "buy_and_hold": 0.9402863587766204
+    },
+    "holdout": {
+     "selected": 0.4304120596226607,
+     "buy_and_hold": 0.31832827477783965
+    }
+   },
+   {
+    "position": 144,
+    "dataset_version": "control-g1s6000145-36c30248",
+    "selected": 1,
+    "research": {
+     "selected": 0.47100149594351376,
+     "buy_and_hold": 0.47342403533268845
+    },
+    "holdout": {
+     "selected": 0.3778597252797291,
+     "buy_and_hold": 0.8363567125382059
+    }
+   },
+   {
+    "position": 145,
+    "dataset_version": "control-g1s6000146-cfd52885",
+    "selected": 5,
+    "research": {
+     "selected": 1.3600600776190037,
+     "buy_and_hold": 1.3249078018674851
+    },
+    "holdout": {
+     "selected": 0.5061190888637475,
+     "buy_and_hold": 0.5043961410307153
+    }
+   },
+   {
+    "position": 146,
+    "dataset_version": "control-g1s6000147-bd0b896f",
+    "selected": 3,
+    "research": {
+     "selected": 0.9790309063309165,
+     "buy_and_hold": 1.0338076076395049
+    },
+    "holdout": {
+     "selected": 0.5564791059997847,
+     "buy_and_hold": 0.48649326594058523
+    }
+   },
+   {
+    "position": 147,
+    "dataset_version": "control-g1s6000148-6ae939b8",
+    "selected": 17,
+    "research": {
+     "selected": 0.5703597277448528,
+     "buy_and_hold": 0.5908784542156231
+    },
+    "holdout": {
+     "selected": 0.6420197490908043,
+     "buy_and_hold": 0.7605007713351521
+    }
+   },
+   {
+    "position": 148,
+    "dataset_version": "control-g1s6000149-e89c648c",
+    "selected": 20,
+    "research": {
+     "selected": 0.7969063988464936,
+     "buy_and_hold": 0.788555439887088
+    },
+    "holdout": {
+     "selected": 0.07559683583143087,
+     "buy_and_hold": 0.08040725972569783
+    }
+   },
+   {
+    "position": 149,
+    "dataset_version": "control-g1s6000150-0fdcaa92",
+    "selected": 2,
+    "research": {
+     "selected": 0.5886815366988205,
+     "buy_and_hold": 0.44035416252367804
+    },
+    "holdout": {
+     "selected": -0.23496692509947,
+     "buy_and_hold": 0.2522144350186981
+    }
+   },
+   {
+    "position": 150,
+    "dataset_version": "control-g1s6000151-b05b762a",
+    "selected": 26,
+    "research": {
+     "selected": 0.010868976332326533,
+     "buy_and_hold": -0.12897684061188247
+    },
+    "holdout": {
+     "selected": 0.8190670059764441,
+     "buy_and_hold": 0.9082589292550075
+    }
+   },
+   {
+    "position": 151,
+    "dataset_version": "control-g1s6000152-607f2afb",
+    "selected": 15,
+    "research": {
+     "selected": 0.3651236855165472,
+     "buy_and_hold": 0.3682702415097479
+    },
+    "holdout": {
+     "selected": 0.770232650067908,
+     "buy_and_hold": 0.9412233054447982
+    }
+   },
+   {
+    "position": 152,
+    "dataset_version": "control-g1s6000153-c63d7ed3",
+    "selected": 26,
+    "research": {
+     "selected": 1.0835413126462339,
+     "buy_and_hold": 0.9035341828784361
+    },
+    "holdout": {
+     "selected": 0.1984122795555176,
+     "buy_and_hold": 0.003326959202738711
+    }
+   },
+   {
+    "position": 153,
+    "dataset_version": "control-g1s6000154-b69812b4",
+    "selected": 21,
+    "research": {
+     "selected": 0.26807930074363484,
+     "buy_and_hold": 0.13162473210722558
+    },
+    "holdout": {
+     "selected": 0.4344461441353997,
+     "buy_and_hold": 1.022354340679327
+    }
+   },
+   {
+    "position": 154,
+    "dataset_version": "control-g1s6000155-06d7717d",
+    "selected": 31,
+    "research": {
+     "selected": 0.37633208065298057,
+     "buy_and_hold": 0.27473899197001844
+    },
+    "holdout": {
+     "selected": -0.07448304704671253,
+     "buy_and_hold": 0.026960287258486027
+    }
+   },
+   {
+    "position": 155,
+    "dataset_version": "control-g1s6000156-8003474f",
+    "selected": 29,
+    "research": {
+     "selected": 0.09669638681830738,
+     "buy_and_hold": -0.031465877739769305
+    },
+    "holdout": {
+     "selected": 0.36210709246890677,
+     "buy_and_hold": 0.2752586630998118
+    }
+   },
+   {
+    "position": 156,
+    "dataset_version": "control-g1s6000157-32cef543",
+    "selected": 18,
+    "research": {
+     "selected": 0.9451571803063672,
+     "buy_and_hold": 0.8424474825643031
+    },
+    "holdout": {
+     "selected": 0.8599673203984229,
+     "buy_and_hold": 1.1907259580822356
+    }
+   },
+   {
+    "position": 157,
+    "dataset_version": "control-g1s6000158-cc09988a",
+    "selected": 2,
+    "research": {
+     "selected": 0.45264571749751237,
+     "buy_and_hold": 0.42331482525743114
+    },
+    "holdout": {
+     "selected": -0.8910702168139034,
+     "buy_and_hold": -0.5314634931539606
+    }
+   },
+   {
+    "position": 158,
+    "dataset_version": "control-g1s6000159-c79fafa8",
+    "selected": 36,
+    "research": {
+     "selected": 0.9019112216138012,
+     "buy_and_hold": 0.9484330593937202
+    },
+    "holdout": {
+     "selected": 0.9680740152256531,
+     "buy_and_hold": 0.6851601801603456
+    }
+   },
+   {
+    "position": 159,
+    "dataset_version": "control-g1s6000160-14759ac5",
+    "selected": 18,
+    "research": {
+     "selected": 0.4502488910779336,
+     "buy_and_hold": 0.36805140039014167
+    },
+    "holdout": {
+     "selected": 0.06439410596484686,
+     "buy_and_hold": 0.057662042038099666
+    }
+   },
+   {
+    "position": 160,
+    "dataset_version": "control-g1s6000161-9448e16b",
+    "selected": 9,
+    "research": {
+     "selected": 0.6983851608400373,
+     "buy_and_hold": 0.49814769539263626
+    },
+    "holdout": {
+     "selected": 0.3042418805367389,
+     "buy_and_hold": 0.5766432993881242
+    }
+   },
+   {
+    "position": 161,
+    "dataset_version": "control-g1s6000162-68aae3d2",
+    "selected": 26,
+    "research": {
+     "selected": 0.7612880456168769,
+     "buy_and_hold": 0.7426284324381667
+    },
+    "holdout": {
+     "selected": 0.7891271937082394,
+     "buy_and_hold": 0.8918317930413034
+    }
+   },
+   {
+    "position": 162,
+    "dataset_version": "control-g1s6000163-c578ce24",
+    "selected": 37,
+    "research": {
+     "selected": 0.4524317909225961,
+     "buy_and_hold": 0.25209930073931835
+    },
+    "holdout": {
+     "selected": 0.375811593456204,
+     "buy_and_hold": 0.6220360662144088
+    }
+   },
+   {
+    "position": 163,
+    "dataset_version": "control-g1s6000164-e80e4fb5",
+    "selected": 36,
+    "research": {
+     "selected": 0.796899368104991,
+     "buy_and_hold": 0.8149750224335011
+    },
+    "holdout": {
+     "selected": 0.7540050916998385,
+     "buy_and_hold": 0.8773560193376099
+    }
+   },
+   {
+    "position": 164,
+    "dataset_version": "control-g1s6000165-f7f083c4",
+    "selected": 20,
+    "research": {
+     "selected": 0.6235702825740956,
+     "buy_and_hold": 0.5223734350935199
+    },
+    "holdout": {
+     "selected": 0.658947051009809,
+     "buy_and_hold": 0.7138869994831555
+    }
+   },
+   {
+    "position": 165,
+    "dataset_version": "control-g1s6000166-c1335232",
+    "selected": 2,
+    "research": {
+     "selected": 0.7421452520183295,
+     "buy_and_hold": 0.6924449462353625
+    },
+    "holdout": {
+     "selected": 0.948432117673654,
+     "buy_and_hold": 0.8796412477647635
+    }
+   },
+   {
+    "position": 166,
+    "dataset_version": "control-g1s6000167-2552e964",
+    "selected": 3,
+    "research": {
+     "selected": 0.5080487234696279,
+     "buy_and_hold": 0.5778071244594752
+    },
+    "holdout": {
+     "selected": -0.5121012872011977,
+     "buy_and_hold": -0.44668557548513027
+    }
+   },
+   {
+    "position": 167,
+    "dataset_version": "control-g1s6000168-b3ac36ce",
+    "selected": 10,
+    "research": {
+     "selected": 1.2956792994924993,
+     "buy_and_hold": 1.3239888740892611
+    },
+    "holdout": {
+     "selected": 0.7655253996172191,
+     "buy_and_hold": 1.1246041510427325
+    }
+   },
+   {
+    "position": 168,
+    "dataset_version": "control-g1s6000169-fe7cd925",
+    "selected": 4,
+    "research": {
+     "selected": 0.2730810794482793,
+     "buy_and_hold": 0.06620754933095045
+    },
+    "holdout": {
+     "selected": 1.2329483035405562,
+     "buy_and_hold": 1.3847077149723015
+    }
+   },
+   {
+    "position": 169,
+    "dataset_version": "control-g1s6000170-6495987b",
+    "selected": 28,
+    "research": {
+     "selected": 0.9014899407255893,
+     "buy_and_hold": 0.8540476703611902
+    },
+    "holdout": {
+     "selected": 0.03844958850074217,
+     "buy_and_hold": 0.13637795918477086
+    }
+   },
+   {
+    "position": 170,
+    "dataset_version": "control-g1s6000171-9979e1b5",
+    "selected": 40,
+    "research": {
+     "selected": 0.5240659684771947,
+     "buy_and_hold": 0.3103192505500196
+    },
+    "holdout": {
+     "selected": 0.5780748182334626,
+     "buy_and_hold": 1.3326341183242874
+    }
+   },
+   {
+    "position": 171,
+    "dataset_version": "control-g1s6000172-ec452b9e",
+    "selected": 31,
+    "research": {
+     "selected": 0.69203369969283,
+     "buy_and_hold": 0.5964895137604238
+    },
+    "holdout": {
+     "selected": 0.7675318150662429,
+     "buy_and_hold": 0.8191732036926095
+    }
+   },
+   {
+    "position": 172,
+    "dataset_version": "control-g1s6000173-7b652c25",
+    "selected": 30,
+    "research": {
+     "selected": 0.6558668173125249,
+     "buy_and_hold": 0.34672136700046247
+    },
+    "holdout": {
+     "selected": 0.9992428475237563,
+     "buy_and_hold": 0.567009647779188
+    }
+   },
+   {
+    "position": 173,
+    "dataset_version": "control-g1s6000174-3e0b3893",
+    "selected": 12,
+    "research": {
+     "selected": 0.9912686067025543,
+     "buy_and_hold": 1.0151184201153645
+    },
+    "holdout": {
+     "selected": 0.35020859197955395,
+     "buy_and_hold": 0.5108741192347998
+    }
+   },
+   {
+    "position": 174,
+    "dataset_version": "control-g1s6000175-811874b5",
+    "selected": 34,
+    "research": {
+     "selected": 0.653379831399947,
+     "buy_and_hold": 0.6285222283462936
+    },
+    "holdout": {
+     "selected": 0.6762365305206536,
+     "buy_and_hold": 0.8513981699771144
+    }
+   },
+   {
+    "position": 175,
+    "dataset_version": "control-g1s6000176-146eea58",
+    "selected": 37,
+    "research": {
+     "selected": 1.0432919333615263,
+     "buy_and_hold": 1.0877259089292708
+    },
+    "holdout": {
+     "selected": -0.8503639776098806,
+     "buy_and_hold": -0.7316277702003071
+    }
+   },
+   {
+    "position": 176,
+    "dataset_version": "control-g1s6000177-105bf2ce",
+    "selected": 32,
+    "research": {
+     "selected": 0.5369957512321888,
+     "buy_and_hold": 0.5083630239496626
+    },
+    "holdout": {
+     "selected": 0.7535745949748812,
+     "buy_and_hold": 0.7678653846992287
+    }
+   },
+   {
+    "position": 177,
+    "dataset_version": "control-g1s6000178-d1fd8510",
+    "selected": 9,
+    "research": {
+     "selected": 0.08666626891888396,
+     "buy_and_hold": 0.002304935256747427
+    },
+    "holdout": {
+     "selected": 0.7698020783347073,
+     "buy_and_hold": 0.9637615283108245
+    }
+   },
+   {
+    "position": 178,
+    "dataset_version": "control-g1s6000179-84b56c72",
+    "selected": 18,
+    "research": {
+     "selected": 0.6494409406933802,
+     "buy_and_hold": 0.6423507761172762
+    },
+    "holdout": {
+     "selected": 0.9328906453529245,
+     "buy_and_hold": 0.8956051173021717
+    }
+   },
+   {
+    "position": 179,
+    "dataset_version": "control-g1s6000180-c537292b",
+    "selected": 35,
+    "research": {
+     "selected": 0.5644081839002846,
+     "buy_and_hold": 0.4836795553518284
+    },
+    "holdout": {
+     "selected": 0.5014722617163982,
+     "buy_and_hold": 0.27243111699367084
+    }
+   },
+   {
+    "position": 180,
+    "dataset_version": "control-g1s6000181-ae4b1361",
+    "selected": 13,
+    "research": {
+     "selected": 1.0765467240408688,
+     "buy_and_hold": 1.0643047770399496
+    },
+    "holdout": {
+     "selected": 0.4043627056260277,
+     "buy_and_hold": 0.6777753521538417
+    }
+   },
+   {
+    "position": 181,
+    "dataset_version": "control-g1s6000182-533e97bb",
+    "selected": 19,
+    "research": {
+     "selected": 0.4287336146930541,
+     "buy_and_hold": 0.443056510271414
+    },
+    "holdout": {
+     "selected": -0.5999332390821777,
+     "buy_and_hold": -0.11703621426278539
+    }
+   },
+   {
+    "position": 182,
+    "dataset_version": "control-g1s6000183-3c376d7a",
+    "selected": 16,
+    "research": {
+     "selected": 0.23298842386447793,
+     "buy_and_hold": 0.22109028407760836
+    },
+    "holdout": {
+     "selected": 0.039272137796533095,
+     "buy_and_hold": 0.1865291226212008
+    }
+   },
+   {
+    "position": 183,
+    "dataset_version": "control-g1s6000184-7852cbbb",
+    "selected": 1,
+    "research": {
+     "selected": 0.7193878942202763,
+     "buy_and_hold": 0.6985091553940488
+    },
+    "holdout": {
+     "selected": 0.2098021165420665,
+     "buy_and_hold": 0.6736326106535595
+    }
+   },
+   {
+    "position": 184,
+    "dataset_version": "control-g1s6000185-eaf6c964",
+    "selected": 27,
+    "research": {
+     "selected": 0.11490864897360563,
+     "buy_and_hold": 0.1318615311388514
+    },
+    "holdout": {
+     "selected": 0.7767205080610273,
+     "buy_and_hold": 0.678162595614385
+    }
+   },
+   {
+    "position": 185,
+    "dataset_version": "control-g1s6000186-f07db8d9",
+    "selected": 33,
+    "research": {
+     "selected": 0.8856804458836636,
+     "buy_and_hold": 0.8772424736502805
+    },
+    "holdout": {
+     "selected": 0.557584718470888,
+     "buy_and_hold": 0.6639087831361888
+    }
+   },
+   {
+    "position": 186,
+    "dataset_version": "control-g1s6000187-20d70ffc",
+    "selected": 39,
+    "research": {
+     "selected": 0.9785565075834212,
+     "buy_and_hold": 0.9581430616878246
+    },
+    "holdout": {
+     "selected": 0.38402339627691495,
+     "buy_and_hold": 0.6143728468406291
+    }
+   },
+   {
+    "position": 187,
+    "dataset_version": "control-g1s6000188-225b4738",
+    "selected": 32,
+    "research": {
+     "selected": 1.0479325707164928,
+     "buy_and_hold": 0.6271021332054788
+    },
+    "holdout": {
+     "selected": 0.006389231052995281,
+     "buy_and_hold": -0.02776369732784887
+    }
+   },
+   {
+    "position": 188,
+    "dataset_version": "control-g1s6000189-70fb8420",
+    "selected": 21,
+    "research": {
+     "selected": -0.02338837870869732,
+     "buy_and_hold": -0.011999868098694728
+    },
+    "holdout": {
+     "selected": 0.3719901465820812,
+     "buy_and_hold": 0.3198907915115175
+    }
+   },
+   {
+    "position": 189,
+    "dataset_version": "control-g1s6000190-713cdc27",
+    "selected": 18,
+    "research": {
+     "selected": 0.4845892436129532,
+     "buy_and_hold": 0.4383745112230708
+    },
+    "holdout": {
+     "selected": 0.5635442587278539,
+     "buy_and_hold": 0.5177325181393715
+    }
+   },
+   {
+    "position": 190,
+    "dataset_version": "control-g1s6000191-d71771d9",
+    "selected": 1,
+    "research": {
+     "selected": 0.896539035610465,
+     "buy_and_hold": 0.8711318607871478
+    },
+    "holdout": {
+     "selected": 0.8566100297858388,
+     "buy_and_hold": 0.8061408795566687
+    }
+   },
+   {
+    "position": 191,
+    "dataset_version": "control-g1s6000192-825dae1b",
+    "selected": 39,
+    "research": {
+     "selected": 0.26631852175662357,
+     "buy_and_hold": 0.27223091157991103
+    },
+    "holdout": {
+     "selected": 0.3921817819390939,
+     "buy_and_hold": 0.38006637348667044
+    }
+   },
+   {
+    "position": 192,
+    "dataset_version": "control-g1s6000193-3d807007",
+    "selected": 36,
+    "research": {
+     "selected": 1.4828266310833915,
+     "buy_and_hold": 1.4296330301434677
+    },
+    "holdout": {
+     "selected": 0.16462847290356414,
+     "buy_and_hold": 0.16348438923606967
+    }
+   },
+   {
+    "position": 193,
+    "dataset_version": "control-g1s6000194-c10cec17",
+    "selected": 29,
+    "research": {
+     "selected": 0.2801268031724523,
+     "buy_and_hold": 0.13440471837021786
+    },
+    "holdout": {
+     "selected": 0.0633135387629012,
+     "buy_and_hold": 0.6375020503251994
+    }
+   },
+   {
+    "position": 194,
+    "dataset_version": "control-g1s6000195-90cbefcf",
+    "selected": 16,
+    "research": {
+     "selected": 0.09586410526623299,
+     "buy_and_hold": -0.003924056314075856
+    },
+    "holdout": {
+     "selected": 1.3658856992324269,
+     "buy_and_hold": 1.238169717381987
+    }
+   },
+   {
+    "position": 195,
+    "dataset_version": "control-g1s6000196-88999741",
+    "selected": 6,
+    "research": {
+     "selected": 0.8090098897248457,
+     "buy_and_hold": 0.5706142978720835
+    },
+    "holdout": {
+     "selected": 0.4706420017113396,
+     "buy_and_hold": 0.6802680595018009
+    }
+   },
+   {
+    "position": 196,
+    "dataset_version": "control-g1s6000197-f3351a95",
+    "selected": 23,
+    "research": {
+     "selected": 1.0708591250570203,
+     "buy_and_hold": 1.0619255126376463
+    },
+    "holdout": {
+     "selected": 0.809663074091499,
+     "buy_and_hold": 0.8318415691919676
+    }
+   },
+   {
+    "position": 197,
+    "dataset_version": "control-g1s6000198-82628cfc",
+    "selected": 37,
+    "research": {
+     "selected": 0.8774357974958265,
+     "buy_and_hold": 0.9066693009424507
+    },
+    "holdout": {
+     "selected": 0.5182412726485992,
+     "buy_and_hold": 0.5965603400851367
+    }
+   },
+   {
+    "position": 198,
+    "dataset_version": "control-g1s6000199-7f045124",
+    "selected": 23,
+    "research": {
+     "selected": 0.7791770763002891,
+     "buy_and_hold": 0.8284256341359986
+    },
+    "holdout": {
+     "selected": 0.7798816400375062,
+     "buy_and_hold": 1.278945612609215
+    }
+   },
+   {
+    "position": 199,
+    "dataset_version": "control-g1s6000200-84e47799",
+    "selected": 14,
+    "research": {
+     "selected": 0.7460923921578992,
+     "buy_and_hold": 0.8220777141168667
+    },
+    "holdout": {
+     "selected": -0.05085759438930151,
+     "buy_and_hold": -0.04523813169939337
+    }
+   }
+  ]
+ }
+}

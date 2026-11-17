@@ -11,12 +11,15 @@ result inspected.
 2026-11-16/17 on Oriol's go, under freeze `87a7fdb1…` and code commit
 `d9c4f4b`. Its ledger, archive and report are committed in `results/`
 (commit `ddfe64f`), and its results are in the README exactly as produced.
-Next: M10, the independent review of the whole repository.**
+M10, the independent review, was made on 2026-11-17: no wrong number, and
+the README's wording aligned with the report and the protocol (D-87).**
 
 In one sentence: neither LLM system could be told apart from random search
 with the same budget on the real holdout, no searching system beat buy and
-hold there, and on the no-alpha control the agents found phantom alpha about
-as often as random search (README, "Results").
+hold there on average (descriptive), and on the no-alpha control the agents
+found phantom alpha on 5 and 6 of 8 markets, close to random search's 71% over
+200 reference markets; the benchmark's own random search did so on 3 of 8
+(README, "Results").
 
 **Nothing that the freeze fixes may change now**: not the code of `src/`,
 `configs/`, `pyproject.toml`, `uv.lock` as it was at `d9c4f4b` for this run,
@@ -58,10 +61,10 @@ D-70), the selection rule (version 1: drawdown 40%, turnover 24, exposure
 | M7 protocol | yes: `bench/` (selection, evaluate, config, datasets, systems, freeze, ledger, protocol), `benchmark` command | 135 tests + 8 for the command; the selection rule and the period evaluator had tests committed before their bodies | demo benchmark run end to end; 57 planted bugs, 3 after a test was added (D-68) |
 | Freeze of the selection rule (D-69) | yes: `ELIGIBILITY_V1`, `SELECTION_V1` | the limits as they were stay in the tests as a fixture, so the hand-computed examples and the pinned prompt hashes are unchanged | demo benchmark run under version 1 |
 | M8 statistics and report | yes: `bench/stats.py`, `timematch.py`, `summary.py`, `control.py`, `analysis.py`, `report.py`; the long random run through the four stages; `report` command | 199 more tests in `tests/bench` (334 in all) and 5 for the command. Statistics, cut and summaries: contract and 84 hand-computed tests committed first (fe1f0fc), bodies after (cf8a49f), no test changed. The two acceptance tests pass: coverage of a known Sharpe at the nominal rate (267 of 300 for a 90% interval), block bootstrap equal to the plain one on independent days | demo benchmark and its report run end to end; the page looked at in a browser (three faults found, fixed, each with a test). 71 planted bugs: 66 caught, 5 after a test was added for each (D-77) |
-| M9 up to the final run | yes: `demo` command, CI step, README without results, `configs/benchmark.toml` (proposed), `configs/pilot.toml` | 6 tests for the demo, 8 for the two configurations (1,452 in total: 127 metrics, 149 data, 130 engine, 143 DSL, 442 agents, 334 bench, 58 architecture, 69 command line and configuration) | `demo` run twice: 30 s, 47 files identical byte for byte. The pilot (`configs/pilot.toml`: the real model, both agents, the long random run, the control analysis; the demo market and two development control markets of the real shape) ran end to end in 24 minutes, 116 model calls, none failed; its logs, its cuts and its report page were inspected |
+| M9 up to the final run | yes: `demo` command, CI step, README (results added after the run), `configs/benchmark.toml` (approved 2026-11-16, used by the final run), `configs/pilot.toml` | 6 tests for the demo, 8 for the two configurations (1,452 in total: 127 metrics, 149 data, 130 engine, 143 DSL, 442 agents, 334 bench, 58 architecture, 69 command line and configuration) | `demo` run twice: 30 s, 47 files identical byte for byte. The pilot (`configs/pilot.toml`: the real model, both agents, the long random run, the control analysis; the demo market and two development control markets of the real shape) ran end to end in 24 minutes, 116 model calls, none failed; its logs, its cuts and its report page were inspected |
 | Independent audit (2026-11-16, before the final run) and its ten findings | yes: code provenance, three kinds of ledger line, the environment in the run header, the `archive` command; the rest is documentation (D-81 to D-86) | 54 more tests (1,506 in all), each new refusal with a test; fifteen existing assertions or set-ups were restated for the new contracts, none relaxed (the commit messages say which) | `archive` run on the pilot (172 kB); the control wording measured on 100 development markets. The final command sequence itself has not been run: a final run on protected data is exercised only by tests on development markets |
 | The final run `benchmark-v1`, README results | yes: research (market 23:24 to about 03:26 UTC, control to about 07:57), freeze, validation, holdout, report, archive; `results/` committed (`ddfe64f`); README "Results" | CI green on the results commit | before committing: the ledger has its four lines (research ×2, validation, holdout) with the freeze hash, which was recomputed from the manifest; the validation and holdout file hashes match the ledger; the report names the frozen commit (`same_code: true`, `evaluated: true`); the 48 archived logs match the freeze's log hashes; `git status` showed only `results/` |
-| M10 independent review | no: next | | |
+| M10 independent review | yes, 2026-11-17, read-only, then README wording corrected on Oriol's decisions (D-87); no code changed | 1,506 tests pass, ruff, format and mypy clean (run during the review) | every README results number checked against `report.json`; the 48 archived logs against the freeze, the freeze hash recomputed, validation and holdout hashes against the ledger, the time cuts recomputed from the archive. Found: the false-pass definition differs from PLAN 8.6; sentences that said more than the data (now corrected) |
 
 No package was installed in M8 or M9. The report is built without jinja2 and
 matplotlib (D-75); the dependency list is unchanged since M6.
@@ -174,9 +177,9 @@ seeds 51, 52, 900.., 950.., 4242 to 4247, 7101 to 7103, 880001.., 890001..,
 - `configs/`: `universe.toml`, `control.toml` (the eight final control
   markets), `llm.toml`, `demo.toml` and `control_demo.toml` (the offline
   demo), `pilot.toml` and `control_pilot.toml` (the dress rehearsal),
-  **`benchmark.toml` (the final run; approved on 2026-11-16, not to be run
-  before Oriol's go)**.
-- `docs/`: `DECISIONS.md` (D-1 to D-86), `PROTOCOL.md`, `DATA.md`,
+  **`benchmark.toml` (the final run `benchmark-v1`; approved on 2026-11-16,
+  run on 2026-11-16/17; never to be run again, CLAUDE.md)**.
+- `docs/`: `DECISIONS.md` (D-1 to D-87), `PROTOCOL.md`, `DATA.md`,
   `METRICS.md`, `DSL.md` (generated), `FINDINGS.md`, `measurements/`,
   `datasets/`.
 - `scripts/`: latency and speed measurements, the demo data's origin, the
@@ -348,14 +351,20 @@ Done: the pre-run audit and its ten findings; Oriol's go; the final run;
 `report.json`; the freeze manifest stays in `runs/`, D-80); the results in
 the README.
 
-1. **M10, the independent review** (PLAN.md section 10): a fresh read of the
-   whole repository, now with its results, against PLAN.md and CLAUDE.md.
-   Problems are reported to Oriol before anything is changed. The pre-run
-   audit of 2026-11-16 does not replace it: it could not check the README's
-   results against `report.json`, nor the run's files against the ledger.
-2. After the review, whatever Oriol decides about its findings. Nothing that
-   the freeze fixes changes; a fix to the code is for a later version and a
-   new run, never for `benchmark-v1`.
+Also done: M10, the independent review (2026-11-17). It was reported to
+Oriol before anything changed; on his decisions the README's wording was
+aligned with `report.json` and PROTOCOL.md, and D-87 records that the
+false-pass rate the code computed differs from the definition in PLAN 8.6.
+The run's `control_analysis.json` was copied into `results/benchmark-v1/` so
+that the reference recount can be checked. No code and no number of the
+report changed.
+
+1. The MVP is complete. Anything further is a new version: a change to the
+   code is for a later version and a new run, never for `benchmark-v1`.
+   Candidates for a second iteration, none decided: the conditional
+   false-pass rate as a computed number (D-87), marking the primary
+   comparisons on the report page, a deflated Sharpe ratio (README, related
+   work).
 
 ## The audit of 2026-11-16 and what was done about it
 
@@ -388,6 +397,9 @@ was touched.
    5% chance at the reference rate of 71%). The README says so. It makes
    random search look better on the control than it usually is; nothing in
    the run suggests a fault.
+3. Resolved 2026-11-17 (D-87): the false-pass rate keeps the code's
+   definition for `benchmark-v1`; the README shows the pre-registered count
+   beside it as a recount.
 
 Three choices made while fixing the audit's findings, which Oriol did not
 overrule before his go and under which the run was made (each is in
@@ -409,10 +421,10 @@ DECISIONS.md):
   cannot reach beyond the smallest and the largest. The plan asked for this
   interval; the page says what it cannot do, and a difference needs the days
   interval to exclude zero as well (D-76).
-- **"Same time" is this machine's time.** The long random run was measured at
-  822 s for 40,000 attempts while other work was running. If the agents turn
-  out slower than that on the real run, the cut is the whole long run and the
-  report says that random search had less time.
+- **"Same time" is this machine's time.** In the final run the long random
+  run took a median of 796 s (market) and 805 s (control) for 40,000
+  attempts, longer than either agent on either part, so no cut was the whole
+  long run (`exhausted` is 0 everywhere).
 - **With the mock model the two LLM systems select the same strategies** (the
   mock's reply depends on the call's seed, which is the same in both
   variants, D-57). In the demo's report their lines lie on top of each other.
@@ -421,7 +433,7 @@ DECISIONS.md):
   a line and no result. The holdout is then refused, by design (D-63).
 - **`results/` is committed and append-only.** `results/holdout_ledger.jsonl`
   has four lines; never edit or delete one. `results/benchmark-v1/` is the
-  archive plus a copy of the report. The default places are relative to the
+  archive plus copies of the report and of `control_analysis.json` (D-87). The default places are relative to the
   working directory: run every command from the repository root.
 - **An update of macOS or of numpy between two sessions** changes the
   environment in the run header; an interrupted run could then not be

@@ -1025,3 +1025,32 @@ runs contain one. *Seed overlaps.* The reference uses run seeds 0 to 199,
 which include 101 to 108 and the development seeds: on other markets, so no
 result repeats, but the proposed strategies do. Attempt 1 of the two agents
 sends the same request for a given seed, in both parts.
+
+**D-87 — The false pass the code computed is not the one PLAN.md 8.6
+pre-registered; the frozen numbers stay, the README states both (Oriol,
+2026-11-17, after the M10 review).**
+PLAN.md 8.6 fixed the false-pass rate as the share of seeds in which the
+selected strategy *also* beats buy and hold on the holdout, that is on
+research and on the holdout. `bench/analysis.py` (`control_summary`) counts
+every holdout win over buy and hold, with or without phantom alpha, and its
+docstring says so ("the same on the HOLDOUT"). The plan's wording and the code
+were never compared before the run; the M10 review found the difference. Under
+the plan's definition the counts would be 0 (not 2) of 8 for random search, 4
+(the same) for the LLM agent, 2 (not 3) for the agent with reflection, 2 and 3
+(the same) for the two time-matched cuts, and 56 (not 75) of 200 for the
+reference. Decision: the frozen numbers are kept, because nothing changes after
+the holdout (CLAUDE.md, rule 7), and no code changes. The README states the
+definition the code used, says that it differs from the pre-registered one,
+and shows the pre-registered counts beside the frozen ones, marked as a
+recount: for the benchmark's systems from the per-seed Sharpe ratios in
+`report.json`, for the reference from the run's `control_analysis.json`
+(`report.json` does not hold the reference market by market). So that the
+recount can be checked from the repository, that file is copied byte for
+byte into `results/benchmark-v1/control_analysis.json` (69,645 bytes, SHA-256
+`f6c2cc2d…`; not compressed, being far below 5 MB); the original stays in
+`runs/final/benchmark-v1/`. A later version that wants the conditional rate
+computes it as a new number in a new experiment. In the same review the
+README's wording was aligned with the report and with PROTOCOL.md: claims
+from descriptive comparisons are labelled as such, the two verdicts that
+depend on the block length are marked, and market and control numbers are
+given separately where they differ. No number of the report changed.
