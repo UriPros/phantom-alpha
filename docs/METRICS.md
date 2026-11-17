@@ -5,10 +5,6 @@ returns one number. The exact formulas and a worked example are in each
 function's docstring; the rules they all follow are in `conventions.py`; the
 tests in `tests/metrics/` derive every expected value by hand in a comment.
 
-This file explains what each metric is for and why it is defined the way it is,
-then lists the Python and numpy used in the code next to the C or Java
-equivalent.
-
 ## 1. What each metric measures, and why it is computed that way
 
 **CAGR (compound annual growth rate).** The constant yearly return that would
@@ -77,25 +73,7 @@ the quadrillions.
 The functions never modify the array they are given, and they return a plain
 Python `float`.
 
-## 3. Reading the code: Python next to C and Java
-
-| Python | C / Java | Note |
-|---|---|---|
-| indentation | `{ }` | The indentation *is* the block. Four spaces. No semicolons. |
-| `def f(x: float) -> float:` | `double f(double x)` | Type hints are checked by `mypy`, not when the program runs. |
-| `x = 3` | `int x = 3;` | No declaration; a name is created by assigning to it. |
-| `if a and not b:` / `elif` / `else:` | `if (a && !b) {} else if {} else {}` | `and`, `or`, `not` are words. |
-| `for r in returns:` | `for (double r : returns)` | Loops over the elements. |
-| `x ** 0.5` | `Math.pow(x, 0.5)` | Power operator. |
-| `a / b` | `(double) a / b` | Always floating-point division. `a // b` is integer division. |
-| `raise ValueError("why")` | `throw new IllegalArgumentException("why")` | |
-| `math.nan` | `Double.NaN` | Test with `math.isnan(x)`. `x == nan` is always false. |
-| `None` | `null` | |
-| `"""text"""` under `def` | Javadoc | The docstring. |
-| `from a.b import f` | `import static a.b.f` | A `.py` file is a module; there is no header file. |
-| a file or function named `_x` | `private` | A convention, not enforced by the language. |
-
-## 4. The numpy used
+## 3. The numpy used
 
 `numpy` (imported as `np`) provides arrays of `double` with operations that
 work on the whole array at once, so most loops disappear.
@@ -125,7 +103,7 @@ For a 2-D array `w` of shape `(T, N)`, `axis` picks the direction:
 `np.sum(w, axis=1)` adds along each row and gives `T` numbers;
 `np.sum(w, axis=0)` adds down each column and gives `N` numbers.
 
-## 5. Mistakes the tests are built to catch
+## 4. Mistakes the tests are built to catch
 
 Each of these was tried on purpose, and at least one test fails for each:
 

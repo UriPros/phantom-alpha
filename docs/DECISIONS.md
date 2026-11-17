@@ -197,7 +197,7 @@ warning that cannot be fixed gets a specific ignore line in `pyproject.toml`.
 **D-26 — The metrics tests were validated against a throwaway reference that is
 not in the repository.**
 Tests for unimplemented functions cannot be run, so a wrong expected value
-would only surface while Oriol is learning from it. A private reference
+would surface only when the bodies are written. A private reference
 implementation was loaded in memory to confirm that all 126 tests can pass,
 and 22 deliberately wrong variants (population standard deviation, arithmetic
 instead of compound growth, missing first-day drawdown, and so on) to confirm

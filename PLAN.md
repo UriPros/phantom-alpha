@@ -3,7 +3,7 @@
 Status: **approved by Oriol on 2026-11-11**, with the section 13 defaults
 accepted as written and four additions: a session priority and stop points
 (section 10), the no-alpha control moved into the MVP (sections 5.7 and 8.6),
-and beginner-friendly metrics material (M1). Later the same day Oriol lifted
+and documented metrics material (M1). Later the same day Oriol lifted
 the rule that reserved the metric bodies for him (D-28); section 6.4 and M1
 below are updated to match. What is implemented so far is tracked in
 [PROGRESS.md](PROGRESS.md), not here.
@@ -965,8 +965,7 @@ Signatures, docstrings and tests with hand-computed examples for the eight
 metrics, written first with every body raising `NotImplementedError`; then the
 bodies (D-28).
 
-The material is written for a reader who knows C and Java and has only read
-Python:
+The material that comes with them:
 - each docstring gives the definition in words, the formula, the conventions
   (what is annualised, which standard deviation) and one worked example with
   small numbers; it says what the function may assume about its input;
@@ -976,8 +975,7 @@ Python:
 - tests go from the simplest case to the edge cases (empty input, a single
   observation, zero variance, no drawdown);
 - `docs/METRICS.md`: what each metric measures and why it is computed that
-  way, and the Python and numpy constructs the code uses, each next to its C or
-  Java equivalent.
+  way, and the numpy constructs the code uses.
 
 - **Accept, contract:** before any body exists, every test fails only for the
   reason "not implemented"; each expected value in the tests is derived by hand
