@@ -8,7 +8,7 @@
 > "found" an edge on 5 and 6 of 8 markets, close to the 71% that random search
 > showed over 200 such markets; the benchmark's own random search, with the
 > same budget, did so on 3 of 8.
-> [Full report](results/benchmark-v1/report.html) · [numbers below](#results)
+> [Paper (PDF)](paper/main.pdf) · [Full report](results/benchmark-v1/report.html) · [numbers below](#results)
 
 Do local LLM agents doing quantitative research find real alpha, or phantom
 alpha: strategies that look good on the data they were tuned on and decay

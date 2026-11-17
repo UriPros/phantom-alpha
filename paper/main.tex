@@ -1,0 +1,1018 @@
+% Phantom Alpha: the paper. Build from this directory with `tectonic main.tex`.
+% Every number about the results of benchmark-v1 is a macro from
+% generated/numbers.tex, written by make_figures.py from results/benchmark-v1.
+\documentclass[10pt]{article}
+
+% ---------------------------------------------------------------- layout
+\usepackage[a4paper,top=2.4cm,bottom=2.4cm,left=2.4cm,right=2.4cm,headheight=14pt]{geometry}
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmathfont{texgyretermes-math.otf}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{array}
+\usepackage{multicol}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage{xurl}
+
+\definecolor{linkblue}{HTML}{1C5CAB}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=4pt}
+\setlist{itemsep=1pt,topsep=3pt,parsep=0pt}
+\setlength{\parskip}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4.5pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Phantom Alpha}}
+\fancyhead[R]{\small A preprint \textperiodcentered{} 17 November 2026}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{firstpage}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\input{generated/numbers.tex}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ie}{i.e.}
+
+\begin{document}
+\thispagestyle{firstpage}
+
+% ---------------------------------------------------------------- title
+\begin{center}
+\rule{\linewidth}{1.5pt}\\[0.6em]
+{\LARGE\bfseries Phantom Alpha: Do Local LLM Agents Find Real Alpha\\[0.15em] or Overfit? A Leakage-Free, Pre-Registered Benchmark\\[0.15em] Against Random Search\par}
+\vspace{0.4em}
+\rule{\linewidth}{0.6pt}\\[1.1em]
+{\large Oriol Pros Fortea}\\[0.2em]
+La Salle -- Universitat Ramon Llull, Barcelona\\[0.2em]
+{\small 17 November 2026}
+\end{center}
+\vspace{0.6em}
+
+\begin{abstract}
+\noindent
+LLM agents are increasingly proposed as automated quantitative researchers. A
+backtest, however, rewards whoever searches hardest: the best of many strategies
+looks good on the data it was chosen on, whether or not it has any edge. This paper
+asks a narrow question under controlled conditions. Given the same strategy
+language, the same data, the same costs and the same number of attempts, does a
+local LLM agent find trading strategies that hold up out of sample better than
+random search does? To answer it I built Phantom Alpha: a daily backtesting engine
+whose freedom from look-ahead is tested, a strategy language that cannot name an
+asset and is shared by every system, and a four-stage protocol (research, freeze,
+validation, holdout) whose order is enforced by the code and recorded in a committed
+ledger. The whole protocol is run a second time on synthetic markets in which
+nothing can beat equal weights, so any edge found there is phantom alpha by
+construction. With a local 9-billion-parameter model (\code{qwen3.5:9b-q4\_K\_M}),
+\NSeeds{} seeds and \NAttempts{} attempts per run, on ten exchange-traded funds
+scored once on 2021--2025, neither of the two comparisons fixed in advance is
+distinguishable from zero. The LLM agent minus random search is \PrimLlmMean{} in
+holdout Sharpe ratio (interval over resampled days \PrimLlmDays{}); the agent with
+reflection minus random search is \PrimReflMean{} (\PrimReflDays{}). Descriptively,
+no system that searched beat buy and hold on the holdout on average, and on the
+no-alpha markets the agents' selections beat buy and hold on the research period on
+\PaLlm{} and \PaRefl{} of 8 markets, against \PaRand{} of 8 for random search with
+the same budget and \RefPaRate{} for random search over \RefMarkets{} further
+markets. The result is negative and is reported as such.
+\end{abstract}
+
+% ================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Language-model agents now write code, run experiments and report findings with
+little human help \citep{lu2024aiscientist,romeraparedes2024funsearch,hogan2026alphalab}.
+Quantitative finance is an obvious target: a strategy is a short program, a
+backtest scores it in milliseconds, and several systems already use LLMs to propose
+and refine alpha factors \citep{wang2023alphagpt,wang2024quantagent,tang2025alphaagent,li2025rdagentquant}.
+The evaluation loop that makes this attractive is also its weakness. An agent that
+proposes a strategy, reads its backtest, and proposes a better one is running a
+multiple-testing procedure on one price history. The best of many backtests is
+biased upwards even when no strategy has an edge
+\citep{bailey2014pseudo,bailey2014deflated,bailey2017pbo}, and the same
+selection effect is behind the wider replication problem in empirical finance
+\citep{harvey2016cross,white2000reality}. A good in-sample Sharpe ratio is
+therefore the expected output of any search, informed or not.
+
+The useful question is not whether an agent's strategies look good, but whether
+they hold up better than those of a search that knows nothing. This paper asks it
+in the narrowest form I could make fair:
+
+\begin{quote}
+\itshape Given the same search space, the same data, the same costs and the same
+number of attempts, does a local LLM agent find trading strategies that hold up out
+of sample better than random search does?
+\end{quote}
+
+The project was built to test whether the AI wins, not to make it win, and ``no
+detectable difference'' was stated in advance as the most likely honest outcome.
+The contributions are the instrument and one measurement made with it:
+
+\begin{enumerate}
+\item A daily backtesting engine in which a decision taken after the close of
+  day~$t$ is executed at the open of day~$t+1$ in one function, with tests that
+  replace every later price by garbage and require every earlier number to stay
+  identical, including a deliberately leaky strategy that the tests must catch.
+\item A bounded strategy language used by every system, which cannot name an asset,
+  a date or a price level, together with anonymised prompts.
+\item A frozen protocol (research, freeze, validation, holdout) whose order is
+  enforced by the files on disk, with a committed ledger that records every search
+  on protected data, every validation and every holdout evaluation, and with the
+  primary comparisons named before any result existed.
+\item A no-alpha control: the whole protocol repeated on synthetic markets in which
+  no rule based on past prices beats equal weights, so that the rate of phantom
+  alpha and its size can be measured against a known truth.
+\item One final run (\code{benchmark-v1}), reported exactly as produced. Neither
+  pre-registered comparison is distinguishable; descriptively, no searching system
+  beat buy and hold on average on the holdout.
+\end{enumerate}
+
+Everything runs on one laptop with free data and a local model, at zero running
+cost. Section~\ref{sec:related} places the work, Section~\ref{sec:method} describes
+the instrument, Section~\ref{sec:setup} the run, Section~\ref{sec:results} the
+results, and Sections~\ref{sec:discussion}--\ref{sec:limits} what they do and do not
+show.
+
+% ================================================================
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Backtest overfitting and data snooping.}
+\citet{white2000reality} formalised the problem of testing the best of many models
+on the data used to find it and proposed a bootstrap ``reality check'';
+\citet{hansen2005spa} refined the test. \citet{bailey2014pseudo} showed how quickly
+the best in-sample Sharpe ratio grows with the number of trials, the probability of
+backtest overfitting \citep{bailey2017pbo} measures how often the in-sample winner
+underperforms out of sample, and the deflated Sharpe ratio \citep{bailey2014deflated}
+corrects a reported Sharpe ratio for the number of trials and for non-normal returns.
+\citet{harvey2016cross} argued that a new factor needs a $t$-statistic well above the
+conventional 2. The statistical properties of the Sharpe ratio itself are given by
+\citet{lo2002sharpe}; \citet{ledoit2008sharpe} compare two Sharpe ratios with a
+time-series bootstrap, and the stationary bootstrap of \citet{politis1994stationary}
+is the resampling scheme used here. Phantom Alpha does not propose a new correction.
+It controls the problem by design instead: one frozen selection rule, one look at the
+holdout, and a control market where the answer is known.
+
+\paragraph{LLM agents for alpha and strategy discovery.}
+Alpha-GPT \citep{wang2023alphagpt} mines formulaic alphas interactively with a human;
+QuantAgent \citep{wang2024quantagent} lets an LLM refine trading ideas against a
+growing knowledge base; AlphaAgent \citep{tang2025alphaagent} adds originality,
+hypothesis-alignment and complexity constraints to counter alpha decay;
+R\&D-Agent-Quant \citep{li2025rdagentquant} optimises factors and models jointly with
+several agents. Formulaic alphas in the style of \citet{kakushadze2016alphas} are the
+common search space of this line of work. AlphaLab \citep{hogan2026alphalab}, from
+Morgan Stanley, is an autonomous multi-agent research harness built on frontier
+hosted models and evaluated on CUDA kernel optimisation, LLM pretraining and traffic
+forecasting; it stresses that a faulty evaluation undermines a whole research
+campaign. Phantom Alpha is far smaller and asks a narrower question: with the
+evaluation fixed and trusted in advance, does a small local model find anything that
+random search does not? It does not try to improve the agent; it measures decay
+against a budget-matched random baseline and a no-alpha control.
+
+\paragraph{Baselines and priors.}
+Random search is a strong baseline for configuration search
+\citep{bergstra2012random}, and comparing an informed search with it at equal budget
+is the cleanest test of whether the information helps. A language model also brings
+knowledge of the market history it was trained on. \citet{glasserman2023lookahead}
+study this look-ahead bias for GPT sentiment signals and use anonymised inputs to
+separate it from other effects; here the strategy language and the prompts are
+anonymised, and the control market removes the history altogether.
+
+% ================================================================
+\section{Method}
+\label{sec:method}
+
+\subsection{Data and splits}
+
+The universe is ten US-listed exchange-traded funds, one per broad asset class and
+each the oldest large fund of its class: US large-cap, growth, small-cap, developed
+ex-US and emerging equities (SPY, QQQ, IWM, EFA, EEM), long and intermediate
+Treasuries (TLT, IEF), investment-grade corporate bonds (LQD), gold (GLD) and US real
+estate (VNQ). Daily bars come from Yahoo Finance through the free \code{yfinance}
+library. The dividend-adjusted close is derived by the project from raw closes and
+dividends, because the vendor's own adjusted column differed between downloads made
+minutes apart; derived this way, repeated downloads produce the same content hash
+(dataset \code{etf10-20261111-a0f9ff85}). A snapshot that an experiment has used is
+immutable and is checked against its SHA-256 on every load. The splits were fixed
+before any experiment (Table~\ref{tab:splits}); the first 273 trading days only fill
+the longest look-back window of the language.
+
+\begin{table}[t]
+\centering
+\caption{Chronological splits of the real dataset (5,283 trading days, 2005-01-03 to
+2025-12-31; \code{docs/DATA.md}). The control markets have the same shape.}
+\label{tab:splits}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Split & Dates & Trading days \\
+\midrule
+Warm-up (never scored) & 2005-01-03 to 2006-02-01 & 273 \\
+Research & 2006-02-02 to 2016-12-30 & 2,748 \\
+Validation & 2017-01-03 to 2020-12-31 & 1,007 \\
+Holdout & 2021-01-04 to 2025-12-31 & 1,255 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{A leakage-free engine}
+
+Strategies and baselines only produce a matrix of target weights in which row~$t$ is
+the decision taken after the close of day~$t$. One function, the backtester, turns
+it into trades. With adjusted close $A_t$, raw open $O_t$ and raw close $C_t$, the
+overnight and intraday returns are $r^{\mathrm{on}}_t = O_t (A_t/C_t)/A_{t-1} - 1$
+and $r^{\mathrm{id}}_t = C_t/O_t - 1$. Holdings drift by $r^{\mathrm{on}}_{t+1}$, the
+portfolio trades to the target at the open of $t+1$ at a cost of 5 basis points of
+the traded notional (purchases plus sales; moving to or from cash is free), and the
+new holdings earn $r^{\mathrm{id}}_{t+1}$. Portfolios are long-only and unlevered;
+uninvested capital earns zero, and the risk-free rate is taken as zero. Every feature
+is a ratio of prices, because an adjusted price \emph{level} depends on dividends paid
+later, while a ratio inside a past window does not.
+
+The tests are the core of the engine. A \emph{future-perturbation} test picks a
+day~$t$, replaces every price after it (the open of $t+1$ included) by garbage, and
+requires every feature, decision and portfolio return up to the close of~$t$ to be
+bit-identical. A \emph{prefix} test requires a backtest on the panel cut at~$t$ to
+equal the first $t$ rows of the full backtest; a \emph{scale} test multiplies an
+asset's prices by a constant and requires identical decisions; a hand-computed
+two-asset example fixes every number of the accounting, costs included. A feature
+that peeks one day ahead is part of the test suite, and the perturbation test must
+fail on it: a leak detector that has never detected a leak proves nothing. The tests
+were run on random weight matrices, on both baselines and on hundreds of sampled
+strategies. They were themselves tested by planting bugs in the code one at a time
+and checking that a test failed; where none did, a test was added
+(\code{docs/DECISIONS.md}, D-36 to D-77).
+
+\subsection{An asset-blind strategy language}
+
+Every system, random search and LLM agents alike, proposes strategies in one JSON
+language and in nothing else (Appendix~\ref{app:dsl}). A strategy has a
+\emph{signal}, an expression that gives one score per asset and day; a
+\emph{portfolio} rule that holds the $k$ highest-scoring assets in equal or
+inverse-volatility weights; and a \emph{rebalance} interval. The leaves are four
+features of one asset's past prices (return, volatility, price relative to a moving
+average, drawdown) and constants; the operators are arithmetic, comparisons and two
+cross-sectional transforms (rank and $z$-score). An expression has at most 4 levels
+and 12 nodes. A strategy is data, validated against fixed tables and interpreted by
+a fixed set of functions, never executed as code.
+
+The language cannot name an asset. One expression scores every asset and the
+portfolio rule looks only at scores. Assets with exactly equal scores share the
+remaining slots equally, because breaking ties by position would let a constant
+score hold ``the first $k$ assets'', which is naming assets through the back door; a
+test reorders the assets of a panel and requires the weights to be reordered and
+otherwise identical to the last bit, on hundreds of random strategies. The prompts
+carry no ticker, asset class, date or price: the model is told it designs strategies
+for ``10 anonymous liquid assets'' over a numbered stretch of days, and a guard
+refuses any outgoing prompt that contains a ticker, a four-digit year or a month name.
+
+Two hashes identify a strategy. The \emph{canonical hash} is computed on a normal form
+(defaults filled in, keys sorted, operands of commutative operators ordered); the
+\emph{behaviour hash} on the strategy's research-period decisions rounded to nine
+decimals, so that $\mathrm{rank}(x)$ and $\mathrm{rank}(2x)$ coincide. An attempt
+whose hash was already seen in the run is a duplicate: it uses up an attempt and is
+never counted as a discovery. Random search draws from a versioned distribution
+(Appendix~\ref{app:dsl}) that is uniform wherever there is no structural reason for
+anything else and was not tuned on market data.
+
+\subsection{Systems compared}
+
+Table~\ref{tab:systems} lists the systems. All searching systems run through one
+research loop: evaluation, logging, duplicate detection and budget accounting are
+shared code. The LLM agent receives a system prompt with the task, the eligibility
+limits, the budget and the full language specification (generated from the same
+tables the validator reads), and, in each round, its own earlier strategies with
+their research-period metrics or the reason they were rejected. The reflecting
+variant first writes a free-text critique of its attempts so far, which is carried
+into the next round, and then proposes. A reply that is not valid JSON or not a valid
+strategy consumes an attempt, as it would cost a human researcher time, and the error
+is fed back. The two baselines are buy and hold (equal weights at the start, never
+rebalanced) and 12-1 momentum (the three assets with the highest return over a year,
+leaving out the last month, rebalanced every 21 days; \citealp{jegadeesh1993momentum}),
+with parameters taken from the literature and not tuned.
+
+\begin{table}[t]
+\centering
+\caption{Systems compared. Every searching system gets the same 40 attempts per run.}
+\label{tab:systems}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+System & Feedback used & Model calls per attempt \\
+\midrule
+Buy and hold; 12-1 momentum & no search & 0 \\
+Random search & none & 0 \\
+LLM agent & its earlier strategies and their research metrics & 1 \\
+LLM agent + reflection & the same, plus a written critique carried between rounds & 2 (1 for the first) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{A frozen protocol and a public ledger}
+\label{sec:protocol}
+
+A benchmark runs four stages in a fixed order, enforced by what is on disk
+(\code{docs/PROTOCOL.md}).
+\emph{Research:} every system and every seed makes one run of the loop. The evaluator
+is built on a panel cut at the end of the research period, so validation and holdout
+prices are not in the process.
+\emph{Freeze:} a manifest records the configuration, the selection rule, the versions
+of the language, sampler and prompt, the git commit of the code, and for every run its
+dataset hash, the hash of its header (model, digest, full system prompt), the SHA-256
+of its attempt log and the canonical hash of every candidate. Its SHA-256 identifies
+the experiment, and research refuses to continue once it exists.
+\emph{Validation:} the frozen selection rule (Appendix~\ref{app:rule}) is applied to
+each run. A strategy is eligible if its maximum drawdown is at most 40\%, its turnover
+at most 24 per year and its mean exposure at least 20\%; the shortlist is the 5
+eligible strategies with the highest research Sharpe ratio; the run selects the one
+with the highest validation Sharpe ratio among those still eligible on validation.
+\emph{Holdout:} each selected strategy and each baseline is evaluated once.
+
+The selection rule was frozen on 2026-11-13, before any search on the real data. Its
+drawdown limit was raised from a provisional 30\% to 40\% because buy and hold itself
+lost 37.1\% in the research period; that figure came from the baseline alone, and an
+offered count of eligible random strategies on the real data was declined so that no
+search of any kind preceded the final run (D-69, D-71). The agents are told the limits;
+no validation or holdout number ever reaches a prompt. Real data and the eight final
+control markets are \emph{protected}: an exploratory run on them stops after research,
+so that the developer cannot become the leak by looking at validation numbers while
+changing prompts.
+
+The holdout ledger, \code{results/holdout\_ledger.jsonl}, is committed to git. It
+receives a line when a final run begins its search on a protected part, when
+validation results are written and when the holdout is evaluated, each line before
+the file it announces. Re-running a stage returns the stored result after checking
+its hash against the ledger; a different freeze is a new experiment and a new line.
+The ledger does not make a second look impossible; it makes every look public. ``The
+code'' of a run is the newest commit that changed the source, the configuration or the
+lockfile; a final run refuses uncommitted changes there, and the freeze refuses runs
+made by different code (D-81).
+
+\subsection{Statistics}
+\label{sec:stats}
+
+Performance is the annualised Sharpe ratio of daily returns (sample standard
+deviation, 252 days, zero risk-free rate). Two kinds of uncertainty are kept apart.
+The \emph{seeds interval} resamples the 8 per-seed differences: it says how repeatable
+a system's advantage is across the randomness of the search, on this one market
+history, and with 8 seeds it is somewhat too narrow, since it cannot reach beyond the
+smallest and largest seed. The \emph{days interval} is a paired stationary block
+bootstrap \citep{politis1994stationary} of the holdout days, with a mean block of
+\MeanBlock{} days (10 and 42 as sensitivity checks): the same resampled days are used
+for both systems and for every seed, and the statistic is the difference of the mean
+Sharpe ratios over seeds. It measures the noise of the market. Both are 95\%
+percentile intervals from \NResamples{} resamples with one fixed seed. A difference is
+called \emph{distinguishable} only if both intervals exclude zero. A run that selects
+nothing would hold cash and count as a Sharpe ratio of 0 (D-73); this did not occur.
+
+The report computes 22 comparisons, 11 per part. Two were named \emph{primary} on
+2026-11-16, before any result: each LLM system against random search with the same
+budget, on the market part. Only these carry a claim about the research question
+(D-85). All others (the agents against each other, every system against each
+baseline, the time-matched comparisons, and everything on the control part) are
+\emph{descriptive}: they say what happened and support no claim on their own. With 22
+comparisons at 95\%, about \ExpectedByChance{} would exclude zero by chance alone if no
+system differed from another.
+
+A five-year holdout estimates a Sharpe ratio near 0.5 with a standard error of about
+\HoldoutSe{} \citep{lo2002sharpe}. Differences between strategies scored on the same
+days are estimated more tightly than that, but only large ones can be told from noise.
+
+\subsection{The no-alpha control}
+\label{sec:control}
+
+The control markets have the shape of the real dataset (10 assets, the same split
+lengths) and come from a generator in which every asset has the same expected return
+(6\% a year), volatility (16\%) and pairwise correlation (0.3), and every day is drawn
+independently of the past. No rule based on past prices can then have a higher
+expected Sharpe ratio than equal weights. Buy and hold starts in equal weights and
+drifts; a strategy with a constant score holds all ten assets rebalanced, which is
+equal weights itself, and on 100 development markets its Sharpe ratio minus buy and
+hold's was $+0.002$ with a standard error of $0.005$ (D-86). ``Nothing truly beats buy
+and hold'' holds to that precision. The generator uses only uniform random numbers and
+exact arithmetic, so a seed gives the same market on any machine, and tests check
+equal moments, the absence of autocorrelation in returns and squared returns, and the
+absence of momentum. Seed $i$ of every system runs on control market $i$, so each seed
+is an independent world.
+
+Four quantities are reported per system. \emph{Phantom alpha}: the selected strategy
+beat buy and hold on research. \emph{False pass}: in the frozen code, the selected
+strategy beat buy and hold on the holdout (Section~\ref{sec:res-control} explains why
+this differs from the definition fixed in advance). \emph{Sharpe inflation}: the
+selected strategy's research Sharpe ratio minus its true Sharpe ratio, the mean over
+the research rows of \TruePaths{} fresh markets from the same generator.
+\emph{Edge inflation}: the same for its edge over buy and hold, which removes the luck
+of the one market the search ran on. As a \emph{reference}, random search with the
+same budget and selection rule is run through the same four stages on \RefMarkets{}
+further markets.
+
+% ================================================================
+\section{Experimental setup}
+\label{sec:setup}
+
+Table~\ref{tab:setup} gives the configuration of the final run. The model is
+\code{qwen3.5:9b-q4\_K\_M} \citep{qwen2026qwen35}, a 9-billion-parameter model
+quantised to 4 bits, served by Ollama \OllamaVersion{} on the loopback interface;
+the configuration loader refuses any other host and any cloud model, so the run used
+no paid service. Thinking mode was off: in a latency measurement before the benchmark,
+with thinking on the model spent its whole token allowance on reasoning and returned
+no strategy. The prompt is version~\PromptVersion{}, its one revision before it was
+frozen. The seeds are \SeedFirst--\SeedLast{}, not used by any development run.
+
+\begin{table}[t]
+\centering
+\caption{Configuration of the final run \code{benchmark-v1}, from \code{report.json}.}
+\label{tab:setup}
+\small
+\begin{tabular}{@{}lp{12.6cm}@{}}
+\toprule
+Model & \code{qwen3.5:9b-q4\_K\_M}, digest \code{\ModelDigestShort\ldots}, Ollama \OllamaVersion \\
+Sampling & temperature \Temperature, thinking off, context \NumCtx{} tokens, replies at most \ProposeMaxTokens{} (proposal) / \ReflectMaxTokens{} (reflection) tokens \\
+Budget & \NAttempts{} attempts per run, \NSeeds{} seeds (\SeedFirst--\SeedLast), both parts \\
+Costs & \CostBps{} bp of traded notional; selections also scored at 0 and 10 bp, without re-selection \\
+Market part & dataset \code{etf10-20261111-a0f9ff85}, splits of Table~\ref{tab:splits} \\
+Control part & eight synthetic markets, one per seed \\
+Time-matched run & random search, \LongBudget{} attempts per seed and part, cut at each agent's median running time \\
+Control analysis & true Sharpe on \TruePaths{} fresh markets; reference on \RefMarkets{} markets \\
+Statistics & \NResamples{} resamples, mean block \MeanBlock{} days (also 10, 42), 95\%, \NComparisons{} comparisons \\
+Provenance & code commit \code{\CommitShort}, freeze \code{\FreezeShort\ldots}, frozen \FrozenUtc \\
+Environment & Python \PythonVersion, numpy \NumpyVersion, Apple M2 Pro, 16 GB, macOS 27 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The time-matched analysis.}
+An attempt costs an LLM agent seconds and random search milliseconds, so a secondary
+question was also fixed in advance: does the agent beat random search given the same
+\emph{time}? Random search makes one more run per seed and part, with the same seed
+and \LongBudget{} attempts; its first attempts are therefore exactly those of the
+equal-budget run. In the validation stage this long run is cut at the median running
+time of each LLM system on the same part, and the same selection rule, with the same
+shortlist of 5, is applied to the attempts finished by then (D-72). On the market part
+the cuts held a median of \TmAttemptsMktLlm{} attempts (agent's time, \TmLimitMktLlm{}~s)
+and \TmAttemptsMktRefl{} (reflecting agent's time, \TmLimitMktRefl{}~s). The
+comparison therefore asks whether the agent beats the same rule applied to a longer
+random search, not the best a longer search could do.
+
+\paragraph{Compute.}
+Counted from the archived attempt logs, the two LLM systems made \ModelCalls{} model
+calls over both parts, with \PromptTokensM{} million prompt tokens and \OutputTokensK{}
+thousand output tokens, for \ModelHours{} hours of model time. No call was retried and
+none failed. The median running time of one 40-attempt run on the market part was
+\SecsMktLlm{}~s for the agent and \SecsMktRefl{}~s with reflection; a 40-attempt random
+search took about \SecsMktRand{}~s, and the long random run \SecsMktLong{}~s, longer
+than either agent, so no time-matched cut ran out of attempts. The whole run was made
+on 2026-11-16 and 17 on one laptop; the final freeze, validation and holdout stages
+took minutes.
+
+% ================================================================
+\section{Results}
+\label{sec:results}
+
+All numbers in this section are holdout Sharpe ratios (2021--2025, 5 bp) unless
+stated otherwise. Each is read from the frozen report by the script that makes the
+figures (\code{paper/make\_figures.py}).
+
+\subsection{The two primary comparisons}
+
+\begin{table}[t]
+\centering
+\caption{The two primary comparisons: market part, same budget. Mean over 8 seeds of
+the difference in holdout Sharpe ratio; 95\% intervals over seeds and over holdout
+days (stationary block bootstrap, mean block 21 days).}
+\label{tab:primary}
+\small
+\input{generated/tab_primary.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_holdout.pdf}
+\caption{Holdout Sharpe ratio of the strategy each run selected on the market part,
+one point per seed, with its 95\% block-bootstrap interval over holdout days (mean
+block 21). Black bars: mean over seeds. Dashed and dotted lines: the two baselines.
+Every interval is wide compared with the differences between systems.}
+\label{fig:holdout}
+\end{figure}
+
+Table~\ref{tab:primary} and Figures~\ref{fig:holdout} and \ref{fig:comparisons} give
+the answer to the research question. \textbf{Neither LLM system can be told apart
+from random search with the same budget.} The plain agent's estimate is in its favour,
+\PrimLlmMean{}, and it was ahead of random search on all \PrimLlmSeedsPositive{} seeds
+(by \PrimLlmSeedMin{} to \PrimLlmSeedMax), which is why its seeds interval
+\PrimLlmSeeds{} excludes zero. But the 8 seeds share one market history. The days
+interval \PrimLlmDays{} is \PrimLlmDaysWidth{} wide, about \PrimLlmWidthRatio{} times
+the size of the effect, and includes zero. The agent with reflection is \PrimReflMean{}
+ahead, ahead on only \PrimReflSeedsPositive{} of 8 seeds, and both of its intervals
+include zero. Both verdicts are the same with mean blocks of 10 and 42 days
+(days intervals \PrimLlmDaysTen{} and \PrimLlmDaysFortyTwo{} for the agent,
+\PrimReflDaysTen{} and \PrimReflDaysFortyTwo{} with reflection).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\linewidth]{figures/fig_comparisons.pdf}
+\caption{All 22 comparisons of the report, as the mean difference in holdout Sharpe
+ratio over seeds, with the seeds interval (thick) and the days interval (thin). Only
+the two comparisons in bold (orange) are primary; every other one is descriptive.}
+\label{fig:comparisons}
+\end{figure}
+
+\subsection{From research to validation to holdout}
+
+\begin{table}[t]
+\centering
+\caption{Median Sharpe ratio over the 8 seeds of each run's selected strategy, on
+each period, and the mean holdout Sharpe ratio on the market part. Baselines are the
+same on every seed of the market part.}
+\label{tab:decay}
+\small
+\input{generated/tab_decay.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_decay.pdf}
+\caption{Median Sharpe ratio over seeds of the selected strategies, from research to
+validation to holdout. On the market part every searching system starts above both
+baselines and ends below both; validation (2017--2020) was a good period for every
+strategy, buy and hold included.}
+\label{fig:decay}
+\end{figure}
+
+Table~\ref{tab:decay} and Figure~\ref{fig:decay} follow the selected strategies
+through the three periods (descriptive). On the market part the selections of random
+search, the agent and the reflecting agent had median research Sharpe ratios of
+\MedMktRandResearch, \MedMktLlmResearch{} and \MedMktReflResearch, above both buy and
+hold (\MedMktBhResearch) and momentum (\MedMktMomResearch). Validation was a good
+period for everything, buy and hold included (\MedMktBhValidation). The fall came in
+the holdout: \MedMktRandHoldout, \MedMktLlmHoldout{} and \MedMktReflHoldout, below
+both buy and hold (\MedMktBhHoldout) and momentum (\MedMktMomHoldout). The mean
+holdout Sharpe ratios were \MeanMktRandHoldout, \MeanMktLlmHoldout{} and
+\MeanMktReflHoldout. At 0 and 10 bp the order of the systems on the holdout is the
+same (agent \CostZeroMktLlm{} and \CostTenMktLlm, random search \CostZeroMktRand{} and
+\CostTenMktRand, reflection \CostZeroMktRefl{} and \CostTenMktRefl).
+
+How well research results predicted validation results is measured by the rank
+correlation between the two across all evaluated candidates of a run. Its median over
+seeds was \RankMktRand{} for random search, \RankMktLlm{} for the agent and
+\RankMktRefl{} for the reflecting agent on the market part, and \RankCtlRand,
+\RankCtlLlm{} and \RankCtlRefl{} on the control part, with wide differences between
+seeds (\RankRangeMktRefl{} for the reflecting agent on the market part). No test was
+made of these differences.
+
+The \MarketSelections{} selections of the three systems on the market part are not
+\MarketSelections{} independent results: counted for this paper from the per-seed
+selections, they give only \DistinctHoldouts{} different holdout Sharpe ratios. Several
+seeds of the agents selected the same strategy, or strategies that decide the same,
+and random search's selections on seeds 101 and 106 are two formulas whose score is
+constant in effect (\code{abs(gt(vol,~$-$1.15))} and \code{gt(drawdown,~1.3)}), so
+both hold all ten funds weighted by inverse volatility.
+
+\subsection{Descriptive comparisons}
+
+\begin{table}[t]
+\centering
+\caption{All comparisons of the report. Mean difference in holdout Sharpe ratio over
+seeds, 95\% seeds interval and days interval (mean block 21), and whether the
+difference is distinguishable (both intervals exclude zero) with mean blocks of 10, 21
+and 42 days. $^{\ast}$Primary. $^{\dagger}$Secondary, time-matched: random search cut
+at the running time of the agent named first. All others descriptive.}
+\label{tab:comparisons}
+\small
+\input{generated/tab_comparisons.tex}
+\end{table}
+
+Table~\ref{tab:comparisons} lists all 22 comparisons; none of the following supports a
+claim on its own. On the market part every mean difference between a searching system
+and buy and hold is negative. Random search minus buy and hold, \DRandBhMean{}, and
+the reflecting agent minus buy and hold, \DReflBhMean{}, are distinguishable with
+blocks of 21 days; the first is not with blocks of 10 days (days interval
+\DRandBhDaysTen). The agent minus buy and hold, \DLlmBhMean{}, is not distinguishable.
+The reflecting agent minus the plain agent is \DReflLlmMean, seeds interval
+\DReflLlmSeeds, days interval \DReflLlmDays: not distinguishable with blocks of 21
+days, by a hair, and it would be with blocks of 42 days (\DReflLlmDaysFortyTwo). These
+are the only two verdicts that change with the block length. The
+time-matched comparisons, each agent minus random search with the same time, are
+\DLlmRandLlmMean{} and \DReflRandReflMean, neither distinguishable. On the control
+part none of the eleven comparisons is distinguishable with any block length (agent
+minus random search \CtlLlmRandMean, reflection minus random search
+\CtlReflRandMean). In total \DistinguishableTwentyOne{} of the 22 comparisons are
+distinguishable with the main block length, against about \ExpectedByChance{} expected
+by chance if nothing differed.
+
+\subsection{The no-alpha control}
+\label{sec:res-control}
+
+\begin{table}[t]
+\centering
+\caption{The control part: eight synthetic markets in which nothing truly beats buy
+and hold. Counts of seeds, with exact 95\% intervals for the phantom-alpha rate;
+inflation as median (minimum, maximum) over seeds. The pre-registered false pass
+(research \emph{and} holdout win) is a recount made for this paper, not part of the
+frozen analysis (D-87).}
+\label{tab:control}
+\small
+\input{generated/tab_control.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_control.pdf}
+\caption{The control part. Left: research Sharpe ratio of each selected strategy
+against its true Sharpe ratio (mean over 200 fresh markets); the grey line is
+research = true, and the dashed line is buy and hold's true Sharpe ratio. No
+selection is truly better than buy and hold by more than \MaxTrueGap. Right: phantom-alpha rate
+per system (8 markets each) with exact 95\% intervals, against the rate of random
+search over \RefMarkets{} reference markets (line) and its interval (band).}
+\label{fig:control}
+\end{figure}
+
+Table~\ref{tab:control} and Figure~\ref{fig:control} give the control part; all of it
+is descriptive. In these markets the true Sharpe ratio of buy and hold is \BhTrue{}
+(standard error \BhTrueSe). Of the \ControlSelections{} strategies the five systems
+selected, \SelectionsAboveBhTrue{} had a true Sharpe ratio above it, by \MaxTrueGap,
+well inside its standard error: whatever a selection showed beyond buy and hold was
+luck.
+
+The agents' selections beat buy and hold on the research period on \PaLlm{} and
+\PaRefl{} of 8 markets, close to the \RefPaRate{} (\RefPaCi) of random search over the
+\RefMarkets{} reference markets. The benchmark's own random search, with the same
+budget, did so on \PaRand{} of 8, and the time-matched cuts on 8 of 8. In groups of 8
+reference markets the rate ran from \RefGroupMin{} to \RefGroupMax, so random search's
+\PaRand{} of 8 is below every group. At a rate of exactly \RefPaRate{} a count this
+low or lower has a probability of about \BinomAtRate, and between \BinomAtHigh{} and
+\BinomAtLow{} across the reference interval (binomial; computed for this paper, not in
+the report). Median Sharpe inflation was \InflRand{} for random search, \InflLlm{} for
+the agent and \InflRefl{} with reflection, and \InflRandLlm{} and \InflRandRefl{} for
+the time-matched cuts; edge inflation shows the same order. The intervals of the
+agents and of random search overlap widely and there are 8 seeds per system.
+
+\paragraph{The false pass is not the one fixed in advance.}
+The plan (\code{PLAN.md}, section 8.6) defined the false-pass rate as the share of
+seeds in which the selected strategy \emph{also} beats buy and hold on the holdout:
+on research \emph{and} on the holdout. The code (\code{bench/analysis.py}) counts
+every holdout win, and the frozen numbers use the code's definition. They are not
+changed after the results: nothing changes after the holdout has been seen. The
+difference was found by the independent review after the run (D-87). The counts under
+the pre-registered definition are shown beside the frozen ones in
+Table~\ref{tab:control} as a recount, not as part of the frozen analysis. For the
+benchmark's systems the recount compares, seed by seed, the selected strategy's
+research and holdout Sharpe ratios with buy and hold's, as stored in \code{report.json};
+for the reference it uses each market's research and holdout Sharpe ratios of the
+selected strategy and of buy and hold in \code{control\_analysis.json}, a byte-for-byte
+copy of the file the report was made from. Under the pre-registered definition random
+search had no false pass (\FpPreRand{} of 8, against \FpRand{} frozen): both of its
+holdout wins came on markets where it had not beaten buy and hold on research. The
+agent's count is unchanged (\FpPreLlm), the reflecting agent's falls from \FpRefl{} to
+\FpPreRefl, and the reference's from \RefFp{} to \RefFpPre{} of \RefMarkets. In the
+reference \RefSelected{} of the \RefMarkets{} runs selected a strategy; the one that
+did not counts as ``no'' in both rates. Whether the agents are fooled more or less
+often than random search therefore depends on which definition is used, and with 8
+seeds neither supports a claim.
+
+\subsection{The time-matched analysis and the cost of search}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_curves.pdf}
+\caption{Median over seeds of the best eligible research Sharpe ratio found so far,
+by attempt (top) and by running time on this laptop (bottom, log scale). The long
+random run begins with exactly the attempts of the 40-attempt random search, whose
+curve it covers in the bottom panels. On the control part every research Sharpe ratio
+above buy and hold is luck.}
+\label{fig:curves}
+\end{figure}
+
+Figure~\ref{fig:curves} shows how fast each search finds a good-looking research
+number. After 40 attempts the median best eligible research Sharpe ratio on the market
+part was \BestMktRand{} for random search and \BestMktLlm{} for both agents; on the
+control part, where nothing is to be found, \BestCtlRand, \BestCtlLlm{} and
+\BestCtlRefl. Given time instead of attempts, the long random run passed the agents'
+final level after \LongPassMkt~s on the market part and \LongPassCtl~s on the control
+part, and ended at \BestMktLong{} and \BestCtlLong.
+
+What that bought out of sample is descriptive and differs by part. On the market part
+the time-matched selections had the highest median research Sharpe ratios of all
+systems (\MedMktRandLlmResearch{} and \MedMktRandReflResearch) and the lowest holdout
+Sharpe ratios (\MedMktRandLlmHoldout{} and \MedMktRandReflHoldout). On the control
+part they also had the highest research Sharpe ratios (\CtlLongResearchRandLlm{} and
+\CtlLongResearchRandRefl), phantom alpha on 8 of 8 markets and the largest inflation;
+on the holdout the longer of the two had the highest median (\MedCtlRandReflHoldout,
+against \MedCtlBhHoldout{} for buy and hold) and the other was in the middle
+(\MedCtlRandLlmHoldout).
+
+\subsection{Invalid and duplicate attempts}
+
+\begin{table}[t]
+\centering
+\caption{How the 320 attempts per system and part ended (8 seeds $\times$ 40), and the
+median running time of one run. Duplicates are strategies already tried in the run,
+either written the same way or deciding the same on research. No model call and no
+evaluation failed.}
+\label{tab:attempts}
+\small
+\input{generated/tab_attempts.tex}
+\end{table}
+
+Table~\ref{tab:attempts} shows where the budget went. Random search spent almost all
+of it on new strategies. The agents spent about a third on duplicates
+(\DupPctMktLlm{} and \DupPctMktRefl{} on the market part) and some on invalid
+strategies: the reflecting agent wrote more of them than the plain one, \InvPctMktRefl{}
+against \InvPctMktLlm{} on the market part and \InvPctCtlRefl{} against
+\InvPctCtlLlm{} on the control part. Of their 320 attempts on the market part the
+agents had \OkMktLlm{} and \OkMktRefl{} strategies evaluated, against \OkMktRand{} for
+random search. Of the \InvalidAll{} invalid replies of the agents over both parts,
+\InvalidJson{} were not valid JSON; all others were strategies the language does not
+allow.
+
+% ================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{The answer.}
+On this market, with this model, prompt and language, the measurement cannot tell
+either LLM system from random search with the same budget. The plain agent's point
+estimate favours it, and the estimate was repeatable across the eight seeds, but the
+holdout's own noise is several times larger than the effect. A negative result of
+this kind is not evidence that the agent is no better than random search; it is
+evidence that any advantage it has is too small to be seen in one five-year holdout of
+ten funds. The descriptive picture is consistent with that and slightly bleaker: on
+average no searching system beat buying and holding the ten funds, although each had
+looked better than both baselines on the research period.
+
+\paragraph{Seeds are not markets.}
+The plain agent's comparison shows why the distinction of Section~\ref{sec:stats}
+matters. Reported with the seeds interval alone, \PrimLlmSeeds, it would read as a
+significant win. That interval only says that, on this one history, the agent's
+selections came out ahead whatever the randomness of the search. Whether a different
+five years would agree is what the days interval estimates, and it does not exclude
+zero. Reporting variability over seeds or runs as if it were sampling uncertainty over
+markets is an easy way to overstate a backtest.
+
+\paragraph{Search manufactures research Sharpe.}
+The control part shows how cheaply a good-looking number is made. With 40 attempts the
+agents' selections beat buy and hold on research on most markets, as random search did
+on \RefPaRate{} of the reference markets; with thousands of attempts random search did so on
+every market and with the largest inflation. On the market part the same long searches
+had the highest research and the lowest holdout Sharpe ratios. This is the selection
+effect that the deflated Sharpe ratio and the probability of backtest overfitting were
+designed to measure \citep{bailey2014deflated,bailey2017pbo}, reproduced here by
+construction. One reading of the time-matched result is that a fixed shortlist of five
+selects ever more strongly for research noise as the search grows, which is a
+property of the selection rule as much as of the searcher (D-86).
+
+\paragraph{Reflection did not help here.}
+The reflecting agent made twice the model calls and took more than twice the time.
+Descriptively it wrote more invalid strategies, its research results ranked its
+validation results less well, and its holdout difference from random search was close
+to zero. During development, a reflection note on the demo data once reported as fact
+the result of a strategy that had never been evaluated, and carried it forward for
+several rounds (\code{docs/FINDINGS.md}); such notes can turn a plan into apparent
+evidence. That observation comes from one development run and is a hypothesis to test,
+not a result of the benchmark.
+
+\paragraph{Priors.}
+The holdout lies inside the model's training period, so a win on the market part could
+have reflected what the model knew about 2021--2025 rather than search. There is no
+such win to explain, and the control part, where there is nothing to remember, shows
+no edge either.
+
+% ================================================================
+\section{Limitations and threats to validity}
+\label{sec:limits}
+
+\begin{itemize}
+\item \textbf{One holdout is short.} Five years estimate a Sharpe ratio with a standard
+  error of about 0.5. Only large differences between systems can be told from noise.
+\item \textbf{Eight seeds are one market observation.} Seeds measure how repeatable a
+  system is on this history, not how it would do in another decade, and some seeds
+  selected strategies that behave the same (\DistinctHoldouts{} distinct holdout
+  results from \MarketSelections{} selections).
+\item \textbf{The holdout lies inside the model's training period.} 2021--2025 is out
+  of sample for the search, not for the model's priors. The market part alone cannot
+  separate skill from memory; the control part is the answer to this confound, and the
+  two are read together.
+\item \textbf{The language cannot name an asset, but it can describe one.} The funds
+  are of different kinds, and a feature such as volatility tells them apart: ``the
+  three calmest assets'' are nearly always the bond funds. A model that knows which
+  kind of asset did well can aim at it through its behaviour.
+\item \textbf{Random search draws from part of the language.} Both sides write the same
+  language and pass the same validator, but the sampler places constants only as a
+  second operand and never alone. It still reaches strategies whose score is constant
+  in effect, two of which it selected.
+\item \textbf{One model, one prompt, one language, one universe.} A larger model, a
+  richer language or another universe could give a different answer. The prompt had
+  exactly one revision before it was frozen.
+\item \textbf{Data.} The universe was chosen in 2026 from funds that survived and grew;
+  choosing by asset class reduces that bias without removing it. Prices come from one
+  free source and were not compared with an independent one, which limits statements
+  about absolute performance more than comparisons between systems. The risk-free rate
+  is zero, costs are a flat 5 basis points, and strategies are long-only.
+\item \textbf{The control resolves large differences only.} With 8 seeds a rate is
+  known to about $\pm 0.3$.
+\item \textbf{``Same time'' is this laptop's time}: model calls on its GPU against
+  single-threaded Python. The time-matched comparison keeps the shortlist of five, so
+  it tests one selection rule on a longer search, not the best such a search could do.
+\item \textbf{One definition differs from the plan.} The frozen false-pass count is not
+  the pre-registered one (D-87); both are reported.
+\item \textbf{Multiplicity.} Only the two primary comparisons carry a claim. The other
+  twenty are descriptive, and about one of the 22 would exclude zero by chance.
+\end{itemize}
+
+% ================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Phantom Alpha measures whether a local LLM agent finds trading strategies that last
+better than random search does, with the search space, the data, the costs and the
+budget held equal, a protocol that cannot be quietly repeated, and a control market
+where the truth is known. In its one final run neither agent could be told apart from
+random search, no searching system beat buy and hold on average on the holdout, and on
+markets with nothing to find every search produced research results that looked like
+an edge. The instrument, the attempt logs with every model answer, the ledger and the
+report are public, so the same question can be asked again with a stronger model, a
+richer language or more markets, as a new experiment with its own ledger lines.
+
+% ================================================================
+\section*{Reproducibility statement}
+
+The code that produced every result is commit \code{\CommitShort} of the repository
+(\url{https://github.com/UriPros/phantom-alpha}), and two hashes identify the run and its data:
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+Freeze (SHA-256 of the manifest) & \code{\FreezeFull} \\
+Real dataset (content SHA-256) & \code{\DatasetHash} \\
+\end{tabular}
+\end{center}
+\noindent The four
+ledger lines of the run, its report (\code{report.json}, \code{report.html}), the
+control analysis and an archive with all \ArchivedLogs{} equal-budget attempt logs,
+byte for byte the logs the freeze hashed, and the running time of each long random run
+at every attempt are committed under \code{results/}. Prices are not redistributed;
+\code{phantom-alpha data fetch} downloads them and reports whether the content hash
+matches, which holds for as long as the vendor does not revise history. The control
+markets are regenerated from their seeds and checked against committed hashes. The
+commands as they were run are listed in the repository's \code{CLAUDE.md}; the
+offline demo (\code{phantom-alpha demo}) runs the whole protocol with a mock model in
+under a minute and gives the same files every time. Model sampling is seeded per call,
+but exact replies are not guaranteed across Ollama versions, which is why the replies
+themselves are archived. Every number in this paper about the results of the run is
+written by \code{paper/make\_figures.py} from \code{report.json},
+\code{control\_analysis.json} and the archive, which also checks that each count it can
+recompute agrees with the report; numbers that describe the design and its development
+(data splits, language limits, measurements made before the run) are quoted from the
+repository's documents and decision log.
+
+\section*{Statement on AI assistance}
+
+This project is AI-assisted and says so openly. The implementation, including the code,
+the tests and much of the documentation, was written with Claude Code (Anthropic),
+working under rules recorded in the repository: tests and contracts before the code of
+anything that produces a reported number, no result claimed without being run, no test
+weakened to pass, and a fixed protocol order. The author owns the research question,
+the experimental design and every decision; each non-obvious decision is recorded with
+its reason in \code{docs/DECISIONS.md} for review, and the stop points (the engine, the
+language limits, the selection rule, the final configuration and the go for the final
+run) were his. This paper was drafted with the same assistance, from the repository's
+documents and results.
+
+% ================================================================
+\begingroup\footnotesize
+\setlength{\columnsep}{1.5em}
+\setlength{\bibsep}{2pt plus 1pt}
+\begin{multicols}{2}
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{multicols}
+\endgroup
+
+% ================================================================
+\appendix
+
+\section{The strategy language (version 1)}
+\label{app:dsl}
+
+The full reference, generated from the code, is \code{docs/DSL.md}. A strategy is one JSON object with a \code{signal}, a \code{portfolio} and a \code{rebalance} key; the 12-1 momentum baseline, for example, is the signal \code{ret(252, skip 21)} with the 3 highest-scoring assets held in equal weights and rebalanced every 21 days.
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\centering
+\centering
+\captionof{table}{Operators. Leaves are computed for each asset from prices up to the close of
+the day. No operator looks across days: only the leaves do, and only backwards.}
+\label{tab:dsl-ops}
+\small
+\begin{tabular}{@{}lp{10.5cm}@{}}
+\toprule
+Leaves & \code{ret(window, skip)} total return over \code{window} days ending \code{skip}
+  days ago; \code{vol(window)} standard deviation of daily returns;
+  \code{sma\_ratio(window)} price over its moving average, minus 1;
+  \code{drawdown(window)} price over its highest close in the window, minus 1;
+  \code{const(value)} \\
+One operand & \code{neg}, \code{abs}, \code{sign}, \code{cs\_rank} (rank across the
+  assets of the day, 0 to 1, ties equal), \code{cs\_zscore} (across the assets of the
+  day) \\
+Two operands & \code{add}, \code{sub}, \code{mul}, \code{div} (missing where the divisor
+  is below $10^{-12}$ in magnitude), \code{min}, \code{max}, \code{gt} (1 if $a>b$,
+  else 0) \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\centering
+\centering
+\captionof{table}{Allowed values and limits, and the distribution random search draws from
+(sampler version 1).}
+\label{tab:dsl-values}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+What & Allowed & Random search draws \\
+\midrule
+\code{window} & 5, 10, 21, 42, 63, 126, 189, 252 days & uniform \\
+\code{skip} (only \code{ret}) & 0, 5, 21 & uniform \\
+\code{const} value & $-2$ to 2 in steps of 0.05 & only as second operand (25\%), uniform \\
+Expression & depth $\le 4$, at most 12 nodes & two operands 35\%, one 35\%, leaf 30\% \\
+\code{k} & 1 to 5 & uniform \\
+\code{weighting} & equal, inverse\_vol (63-day volatility) & uniform \\
+\code{min\_score} & null, or a value of the constant grid & null 80\%, 0 15\%, grid 5\% \\
+\code{every} & 1, 5, 21 trading days & uniform \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent An asset with a missing score cannot be held that day. Unused slots stay in
+cash. Assets with exactly equal scores competing for too few slots share them equally.
+Weights are between 0 and 1 and sum to at most 1.
+
+\section{Selection rule (version 1, frozen 2026-11-13)}
+\label{app:rule}
+
+Applied to each run separately and identically for every system:
+\begin{enumerate}
+\item \textbf{Eligible} on a period: maximum drawdown at most 40\%; turnover at most 24
+  per year (purchases plus sales as a multiple of the portfolio value, \ie{} replacing
+  the whole portfolio once a month); mean exposure at least 20\%; all eight metrics
+  (CAGR, volatility, Sharpe, Sortino, maximum drawdown, Calmar, turnover, exposure)
+  defined.
+\item \textbf{Shortlist:} the 5 strategies with the highest research Sharpe ratio among
+  those eligible on research; ties go to the earlier attempt.
+\item \textbf{Selection:} among the shortlist, the strategy with the highest validation
+  Sharpe ratio that is also eligible on validation; ties go to the earlier attempt. If
+  none is eligible the run selects nothing and holds cash on the holdout.
+\end{enumerate}
+Every evaluated strategy is also scored on validation, for the rank correlation of
+research and validation results; only shortlisted ones can be selected.
+
+\section{Key decisions}
+\label{app:decisions}
+
+Each entry of the decision log (\code{docs/DECISIONS.md}) states what was chosen, what
+was not and why. Table~\ref{tab:decisions} lists those that bear most on the results.
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\captionof{table}{Decisions that shape the results, from the decision log.}
+\label{tab:decisions}
+\small
+\footnotesize
+\begin{tabular}{@{}lp{13.4cm}@{}}
+\toprule
+D-5 & Thinking mode off: with it on, the model used its whole token allowance on reasoning and returned no strategy. \\
+D-7 & Splits 2005--2016 / 2017--2020 / 2021--2025, fixed before any experiment. \\
+D-9 & Costs of 5 bp one-way on traded notional; 0 and 10 bp reported without re-selection. \\
+D-10 & The language cannot name an asset, and prompts are anonymised. \\
+D-14 & An invalid LLM reply consumes one attempt, and its error is fed back. \\
+D-18 & A synthetic no-alpha control is part of the minimum product, not a later extension. \\
+D-30 & The adjusted close is derived from raw closes and dividends, so repeated downloads give one hash. \\
+D-39 & Tied scores share portfolio slots instead of being ranked by position. \\
+D-59, D-70 & Prompt version 2: one revision before the freeze; not reverted after one worse validation run, which would choose the prompt by its outcome. \\
+D-69, D-71 & Selection rule v1 frozen before any search on real data; drawdown limit 40\% because buy and hold lost 37.1\% in research. \\
+D-72 & Time-matched random search: one long run per seed with the same seed, cut at each agent's median running time, same shortlist of 5. \\
+D-73 & A run that selects nothing counts as a Sharpe ratio of 0, not left out. \\
+D-76 & Statistics fixed before any result: 2,000 resamples, mean block 21 (10, 42), distinguishable only if both intervals exclude zero. \\
+D-81, D-82 & One commit for every run of a freeze; the ledger records every search on protected data, every validation and every holdout. \\
+D-85 & Two primary comparisons, named before any result; the other twenty are descriptive. \\
+D-86 & Written down after the audit: holdout inside the model's training period; volatility identifies asset classes; the sampler covers part of the language. \\
+D-87 & The frozen false pass counts any holdout win, not the pre-registered research-and-holdout win; frozen numbers kept, recount reported beside them. \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\end{document}

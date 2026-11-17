@@ -1,0 +1,15 @@
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+& & & & & \multicolumn{3}{c}{Duplicates} & \\
+\cmidrule(lr){6-8}
+Part & System & Evaluated & Eligible & Invalid & Written & Behaviour & Share & Median s \\
+\midrule
+Market & Random search & 317 & 90 & 0 (0.0\%) & 0 & 3 & 0.9\% & 1 \\
+Market & LLM agent & 191 & 141 & 23 (7.2\%) & 73 & 33 & 33.1\% & 307 \\
+Market & LLM agent + reflection & 152 & 117 & 68 (21.2\%) & 31 & 69 & 31.2\% & 697 \\
+\midrule
+Control & Random search & 315 & 152 & 0 (0.0\%) & 0 & 5 & 1.6\% & 1 \\
+Control & LLM agent & 190 & 175 & 29 (9.1\%) & 69 & 32 & 31.6\% & 328 \\
+Control & LLM agent + reflection & 157 & 144 & 38 (11.9\%) & 32 & 93 & 39.1\% & 701 \\
+\bottomrule
+\end{tabular}
