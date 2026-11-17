@@ -13,20 +13,14 @@ as it is.
 
 ## The owner
 
-Oriol is a 3rd-year AI & Data Science student, strong in C and Java, who reads
-Python but has not written it from scratch. This is a portfolio project and he
-must be able to defend every design decision in an interview.
+Oriol Pros is an AI & Data Science student at La Salle (URL, Barcelona). Phantom Alpha is his portfolio project at the intersection of quantitative finance and LLM agents.
 
-The project is AI-assisted and says so. Oriol owns the design decisions, not
-every line: Claude may write any code in the repository, and every decision
-goes through him or is recorded in `docs/DECISIONS.md` for him to overrule.
+The project is AI-assisted and says so openly. Oriol owns the research question, the experimental design and every decision: Claude may write code anywhere in the repository, but each design choice goes through him or is recorded in `docs/DECISIONS.md` for him to review and overrule.
 
-- Explain each non-obvious design choice and each Python idiom the first time it
-  appears (in a short code comment or in the milestone summary). Relate idioms
-  to C/Java where that helps (`Protocol` is a structural interface, a
-  `dataclass(frozen=True)` is an immutable record, and so on).
-- Prefer plain, explicit code over clever code. No metaclasses, no decorators
-  that hide control flow, no deep inheritance.
+Conventions for every contributor, human or AI:
+
+- Explain each non-obvious design choice where it appears (a short code comment or the milestone summary), so every decision can be defended.
+- Prefer plain, explicit code over clever code. No metaclasses, no decorators that hide control flow, no deep inheritance.
 
 ## Non-negotiable rules
 
