@@ -148,7 +148,8 @@ Without `--final` a benchmark stops after research on protected data (real
 data, the control markets of `configs/control.toml`). The selection rule is
 frozen as version 1 since 2026-11-13 (D-69: drawdown 40%, turnover 24,
 exposure 20%, shortlist 5), so `--final` is no longer refused by the code:
-**the final run is started by Oriol's explicit OK and by nothing else.** A
+**a final run is started by Oriol's explicit OK and by nothing else** (the
+one final run so far, `benchmark-v1`, is done; see below). A
 final run appends to `results/holdout_ledger.jsonl`, which is committed; never
 edit or delete a line of it. The ledger has three kinds of line (D-82): a
 final run's first research command on protected data, every validation,
@@ -195,9 +196,21 @@ with a specific `filterwarnings` line in `pyproject.toml`, never a blanket one.
 ruff is configured not to format Markdown (it would reflow the hand-aligned
 code sketches in `PLAN.md`).
 
-**The final run. Not to be started without Oriol's explicit go.** He approved
-the configuration on 2026-11-16 (D-80) and is auditing the repository first;
-an approved configuration is not a go. The commands, for when he gives it:
+**The final run `benchmark-v1` has been made (2026-11-16/17), on Oriol's
+explicit go.** Freeze `87a7fdb1…`, code commit `d9c4f4b`; its ledger lines,
+archive and report are committed in `results/`, and its results are in the
+README as produced. It is never made again: a new search on the protected
+data is a new experiment (new run name, new configuration, Oriol's go, new
+ledger lines), never a repair of this one. Keep `runs/final/benchmark-v1/`:
+its freeze manifest exists only there (D-80).
+
+Re-running the commands below computes no new search, validation or holdout
+result and appends no ledger line: the two research commands are refused
+(the run is frozen); the full `--final` command checks the stored files
+against the freeze and the ledger and shows them; `report` writes
+`report.json` and `report.html` again from the stored files, and only while
+the code is still the frozen commit; `archive` finds the archive and writes
+nothing. The commands as they were run:
 
 ```bash
 uv run phantom-alpha benchmark --config configs/benchmark.toml --final --stage research --part market
@@ -207,10 +220,14 @@ uv run phantom-alpha report runs/final/benchmark-v1
 uv run phantom-alpha archive runs/final/benchmark-v1                     # into results/benchmark-v1/, then commit results/
 ```
 
-Before the first of them: `git status` shows nothing under `src/`, `configs/`,
+For any future final run, the same holds as it did for this one: before the
+first command `git status` shows nothing under `src/`, `configs/`,
 `pyproject.toml`, `uv.lock`. Every run header records Python, numpy and the
 platform (D-84), so do not let macOS update itself between the first research
-command and the freeze: an interrupted run could not be continued.
+command and the freeze: an interrupted run could not be continued. A commit
+that changes those four paths after `d9c4f4b` is allowed (it is a new version
+of the code), but from then on `report runs/final/benchmark-v1` is refused
+unless `d9c4f4b` is checked out.
 
 Do not run `configs/benchmark.toml` without `--final` either: an exploratory
 run would still be a search on the real dataset, and none has ever been made.

@@ -380,11 +380,9 @@ was touched.
 
 ## Open questions for Oriol
 
-1. **CLAUDE.md still describes the final run as waiting for a go** (the
-   section "The final run. Not to be started…"). The commands are safe to
-   repeat (they show what is stored and compute nothing new), but the text is
-   out of date. Not changed here because CLAUDE.md holds Oriol's rules; for
-   him to decide, or for M10 to report.
+1. Resolved 2026-11-17: CLAUDE.md now marks the final run as done (with
+   Oriol's permission); every rule is kept, and it says what re-running the
+   final commands does.
 2. **The benchmark's own random search found phantom alpha on 3 of 8 control
    markets**, below every group of 8 in the reference (50% to 88%; about a
    5% chance at the reference rate of 71%). The README says so. It makes
