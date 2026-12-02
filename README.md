@@ -1,29 +1,30 @@
 # Phantom Alpha
 
-> **Result of the final run (benchmark-v1, 2026-11-17).** On ten real ETFs,
-> scored once on 2021–2025, neither LLM agent could be told apart from random
-> search given the same 40 attempts (the two comparisons fixed in advance).
-> Descriptively, no system that searched beat simply buying and holding on
-> average. On synthetic markets where there was nothing to find, the agents
-> "found" an edge on 5 and 6 of 8 markets, close to the 71% that random search
-> showed over 200 such markets; the benchmark's own random search, with the
-> same budget, did so on 3 of 8.
-> [Paper (PDF)](paper/main.pdf) · [Full report](results/benchmark-v1/report.html) · [numbers below](#results)
+[![CI](https://github.com/UriPros/phantom-alpha/actions/workflows/ci.yml/badge.svg)](https://github.com/UriPros/phantom-alpha/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Do local LLM agents doing quantitative research find real alpha, or phantom
-alpha: strategies that look good on the data they were tuned on and decay
-afterwards?
+**Do local LLM agents doing quantitative research find real alpha, or phantom alpha:**
+strategies that look good on the data they were tuned on and decay afterwards?
 
-> Given the same search space, the same data, the same costs and the same
-> number of attempts, does a local LLM agent find trading strategies that hold
-> up out of sample better than random search does?
+Phantom Alpha is the instrument to measure it: a leakage-free backtesting engine,
+one strategy language for every system and a frozen protocol. A local LLM agent and
+random search get the same data, the same costs and the same number of attempts.
+It runs on one laptop, with free data and a local model, at zero cost.
 
-Phantom Alpha is the measuring instrument for that question: a leakage-free
-daily backtesting engine, a bounded strategy language shared by every system,
-and a frozen benchmark protocol. It runs on one laptop, with free data and a
-local model, at zero running cost. **It is built to test whether the AI wins,
-not to make it win.** "No detectable difference" is a valid result and is
-reported as it is.
+<p align="center"><img src="docs/fig_decay.png" width="85%"/></p>
+
+**Result of the final run** (benchmark-v1, 2026-11-17):
+
+- On ten real ETFs, scored once on 2021–2025, neither LLM agent could be told apart from random search with the same 40 attempts.
+- No system that searched beat simply buying and holding on average (descriptive).
+- On synthetic markets with nothing to find, the agents still "found" an edge on 5 and 6 of 8 markets.
+
+**[Paper (PDF)](paper/main.pdf) · [Full report](https://uripros.github.io/phantom-alpha/results/benchmark-v1/report.html) · [All the numbers](#results)**
+
+It is built to test whether the AI wins, not to make it win. "No detectable difference"
+is a valid result and is reported as it is.
+
 
 ## Status
 
